@@ -218,6 +218,11 @@ the entire cart resource. The provided resource replaces the existing cart
 state on the Business side. For `line_items`, Cart follows
 [Checkout's nested line item submission rules](../checkout/index.md#submission).
 
+Captured `buyer.consent` is an exception when the buyer-consent capability is
+active: an update that omits `consent` MUST NOT clear previously submitted
+consent. See [Buyer Consent](../extensions/buyer-consent.md#normative-requirements) for
+the persistence rule.
+
 * [REST Binding](rest.md#update-cart)
 * [MCP Binding](mcp.md#update_cart)
 
