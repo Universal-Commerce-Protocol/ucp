@@ -13,7 +13,6 @@
     "ambiguous_reference",
     "unsupported_combination",
     "batch_limit_applied",
-    "wallet_state_required",
     "wallet_state_optional"
   ]
 }
