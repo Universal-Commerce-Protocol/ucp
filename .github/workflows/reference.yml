@@ -19,6 +19,12 @@ permissions: {}
 
 on:
   workflow_dispatch:
+    inputs:
+      ucp-schema-version:
+        description: 'ucp-schema release to test; empty selects latest'
+        type: string
+        required: false
+        default: ""
 
   push:
     branches:
@@ -50,6 +56,8 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-build-env
+        with:
+          ucp-schema-version: ${{ inputs.ucp-schema-version }}
 
       # Generates routes and types from this commit's schemas, runs the
       # example Platform against the example Business over REST and MCP, and
