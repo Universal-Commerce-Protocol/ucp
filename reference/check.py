@@ -397,6 +397,19 @@ def check_negotiation() -> None:
   expect(set(relevant(full, CART)) == {CART, DISCOUNT}, "relevance: cart")
   expect(set(relevant(full, SEARCH)) == {SEARCH}, "relevance: catalog")
 
+  # Discount stays active through Cart, but cannot stand in for Checkout.
+  cart_active = negotiate(
+    business, platform({CART: [VERSION], DISCOUNT: [VERSION]})
+  )
+  expect(
+    set(relevant(cart_active, CART)) == {CART, DISCOUNT},
+    "relevance: cart without checkout",
+  )
+  expect(
+    relevant(cart_active, CHECKOUT) == {},
+    "relevance: checkout was not negotiated",
+  )
+
 
 async def funnel(transport: str, name: str, bundle: Bundle):
   """Run the shopping funnel and check every call it made."""
@@ -624,6 +637,75 @@ async def edges(transport: str, bundles: dict[str, Bundle]):
     keep(other, "core", last=False)
     keep(platform, "discount")
   return calls, log
+
+
+async def check_cart_conversion(transport: str, bundle: Bundle):
+  """Exercise cart precedence, conversion retries and cancellation."""
+  line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
+  inline = {
+    "line_items": [{**line, "quantity": 2}],
+    "buyer": BUYER,
+    "context": {"country": "CA"},
+    "discounts": {"codes": ["WELCOME10"]},
+  }
+  async with world(transport, "discount") as platform:
+    # Empty values are authoritative too; they must not fall back to inline
+    # line items, Buyer, context or discount codes.
+    for items in ([line], []):
+      cart = await platform.send("create_cart", {"line_items": items})
+      body = {"cart_id": cart["id"], **inline}
+      key = str(uuid.uuid5(uuid.NAMESPACE_URL, cart["id"]))
+      once = await platform.send("create_checkout", body, key=key)
+      for field in ("buyer", "context", "discounts"):
+        expect(field not in once, f"conversion: inline {field} leaked")
+      expect(
+        once["line_items"] == cart["line_items"],
+        "conversion: inline line items replaced cart contents",
+      )
+      expect(once["status"] == "incomplete", "conversion: Buyer leaked")
+
+      # Distinct requests still resolve to the same active checkout.
+      twice = await platform.send("create_checkout", {"cart_id": cart["id"]})
+      expect(once == twice, "conversion: a cart became two checkouts")
+
+      await platform.send("cancel_cart", id=cart["id"])
+      missing = await platform.send("create_checkout", {"cart_id": cart["id"]})
+      expect(platform.status == 200, "conversion: not_found is not HTTP 200")
+      expect(missing["ucp"]["status"] == "error", "conversion: cart survived")
+      expect(
+        first_message(missing) == ("error", "not_found"),
+        "conversion: a canceled cart reused its checkout",
+      )
+
+      # Deleting the cart neither deletes its checkout nor changes a replay
+      # of the original request with the original idempotency key.
+      existing = await platform.send("get_checkout", id=once["id"])
+      expect(existing == once, "conversion: canceling cart changed checkout")
+      replay = await platform.send("create_checkout", body, key=key)
+      expect(replay == once, "conversion: idempotent replay changed")
+
+    # The other branch still uses the inline inputs normally.
+    checkout = await platform.send("create_checkout", inline)
+    expect(checkout["buyer"] == BUYER, "inline checkout: Buyer differs")
+    expect(
+      checkout["context"] == inline["context"],
+      "inline checkout: context differs",
+    )
+    expect(
+      checkout["discounts"]["codes"] == inline["discounts"]["codes"],
+      "inline checkout: discount codes differ",
+    )
+    expect(
+      checkout["line_items"][0]["quantity"] == 2, "inline checkout: quantity"
+    )
+    expect(
+      checkout["status"] == "ready_for_complete", "inline checkout: status"
+    )
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/cart-conversion #{index} {call['operation']}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+    return platform.calls
 
 
 # --- transcripts ------------------------------------------------------------
@@ -877,8 +959,12 @@ async def main(update: bool) -> None:
       transport, bundles
     )
     print(f"ok  {transport}-errors: protocol errors and error responses")
+    calls[f"{transport}-conversion"] = await check_cart_conversion(
+      transport, bundles["discount"]
+    )
+    print(f"ok  {transport}-conversion: cart precedence and lifecycle")
 
-  for name in ("core", "discount", "errors"):
+  for name in ("core", "discount", "errors", "conversion"):
     same = calls[f"rest-{name}"] == calls[f"mcp-{name}"]
     expect(same, f"{name}: REST and MCP carried different payloads")
   print("ok  REST and MCP carried identical payloads")

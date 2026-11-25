@@ -224,6 +224,8 @@ def relevant(active: dict[str, dict], root: str) -> dict[str, list[dict]]:
   A response lists the root capability and the active extensions of it,
   and nothing else from the negotiated set.
   """
+  if root not in active:
+    return {}
   return {
     name: [{"version": entry["version"]}]
     for name, entry in active.items()

@@ -404,28 +404,26 @@ def _offered(response: models.Checkout, payment: models.Payment) -> bool:
 @operation(CHECKOUT)
 def create_checkout(call: Call) -> models.Checkout:
   """Start a checkout from line items or from a cart."""
-  cart_id = call.body.cart_id  # the request has line items, a cart id, or both
-  checkout = _requested(call, StoredCheckout)
+  cart_id = getattr(call.body, "cart_id", None)
   if cart_id is not None:
     if CART not in call.active:
       raise OutcomeError(
         "capabilities_incompatible",
         "cart_id needs the Cart capability, which was not negotiated.",
       )
+    cart = _stored(call.store.carts, cart_id, "Cart")
     for checkout_id, existing in call.store.checkouts.items():
       if existing.cart_id == cart_id and existing.status == "open":
         return _checkout(call, checkout_id)  # converting twice is idempotent
-    cart = _stored(call.store.carts, cart_id, "Cart")
-    # The cart wins over overlapping checkout fields, and its discount codes
-    # carry forward.
-    checkout = replace(
-      checkout,
-      line_items=cart.line_items or checkout.line_items,
-      codes=cart.codes or checkout.codes,
-      buyer=cart.buyer or checkout.buyer,
-      context=cart.context or checkout.context,
+    checkout = StoredCheckout(
+      line_items=cart.line_items,
+      codes=cart.codes,
+      buyer=cart.buyer,
+      context=cart.context,
       cart_id=cart_id,
     )
+  else:
+    checkout = _requested(call, StoredCheckout)
   _priced(call, checkout)
   checkout_id = call.store.new_id("chk")
   call.store.checkouts[checkout_id] = checkout
