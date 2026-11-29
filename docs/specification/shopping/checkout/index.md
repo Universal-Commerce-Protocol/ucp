@@ -478,6 +478,31 @@ still reports `complete_in_progress`. Cancellation can race completion; the
 Platform **MUST NOT** treat the Checkout as canceled unless the Business reports
 `status: canceled`.
 
+### Example: revalidating counterparty screening evidence
+
+In this example, the Business requires a signed screening attestation
+carried in a namespaced [Signal](#signals). The attestation must cover the
+current Checkout and be valid when the Business accepts
+[Complete Checkout](#complete-checkout).
+
+1. **The shipping destination changes from D to D2.** On Update Checkout,
+    the Business recomputes the digest of the covered facts. The attestation
+    for D no longer applies, so the Business returns `incomplete` with a
+    recoverable `signal` error identifying the required evidence. The
+    Platform submits a fresh attestation for D2 through Update Checkout.
+2. **The attestation expires after `ready_for_complete`.** With no
+    intervening Update Checkout, the Business checks expiry before accepting
+    Complete Checkout. If the attestation has expired, the Business returns
+    `incomplete` with the same recoverable `signal` error. The Platform
+    refreshes the evidence through Update Checkout. Once the Checkout
+    returns to `ready_for_complete`, the Platform submits a new Complete
+    Checkout with a fresh idempotency key.
+
+Under the policy in this example, expiry after acceptance leaves an
+[accepted operation](#accepted-completion) in progress. The Business can also
+warn the Platform before the attestation expires so it has time to refresh
+the evidence.
+
 ### Error Handling
 
 The `messages` array contains errors, warnings, and informational messages
