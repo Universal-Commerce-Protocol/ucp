@@ -322,6 +322,10 @@ JSON alongside the detached `ap2.merchant_authorization`, and nothing in this
 section changes what a business returns, what any participant receives, or
 which participant performs the checkout-payment correlation.
 
+This definition does not change the checkout mandate content
+requirements described in [Mandate Structure](#mandate-structure)
+or define how the Checkout JWT is carried within a mandate.
+
 ## The Mandate Flow
 
 Once the `dev.ucp.common.payment.ap2_mandate` capability is negotiated, the session
@@ -504,6 +508,13 @@ Upon receiving the `complete` request, the business **MUST**:
     [AP2 Protocol Specification](https://ap2-protocol.org/ap2/specification/).
 2. **Extract Embedded Checkout:** Extract the checkout object from the
     verified mandate claims.
+
+For checkout binding verification defined by AP2, the business
+can reconstruct the [Checkout JWT](#checkout-jwt) from the
+embedded checkout and its `ap2.merchant_authorization`.
+
+This is the value used as the input to the `checkout_hash`
+computation defined by AP2 and Verifiable Intent.
 
 **UCP Verification:**
 
