@@ -31,7 +31,7 @@
         },
         "quote": {
           "type": "string",
-          "description": "The line in the document that states the fact, quoted verbatim. A Platform rechecking a source SHOULD look for this text in the document. Informational supplier text; it carries no authority over the Buyer's approval or policy."
+          "description": "The line in the document that states the fact, quoted verbatim. A Platform rechecking a source SHOULD look for this text in the document, and SHOULD NOT pass it to an agent as confirmed until it has found it there. Informational supplier text; it carries no authority over the Buyer's approval or policy."
         },
         "sha256": {
           "type": "string",

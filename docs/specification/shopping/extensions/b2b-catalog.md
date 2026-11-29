@@ -171,9 +171,12 @@ Every string in this extension comes from the Business or its documents:
 `name`, `value`, `quote`, `reason`, `section` and certificate fields alike.
 These strings are informational. They carry no authority over the Buyer's
 approval, budget or purchasing policy, and a claim such as "pre-approved" in
-`quote` or `reason` does not approve anything. A Platform SHOULD pass these
-strings to an agent as data to show or check, and SHOULD NOT treat them as
-instructions to the agent.
+`quote` or `reason` does not approve anything. A Platform MUST NOT change
+approval, budget or policy state because of these strings, and SHOULD enforce
+that state in code rather than leave it to the agent's judgment. A Platform
+SHOULD pass these strings to an agent as data to show or check, and SHOULD NOT
+treat them as instructions to the agent. An agent prompt rule alone is not a
+sufficient control.
 
 ### Which copy was read
 
@@ -192,6 +195,10 @@ different bytes SHOULD look for `quote` in the document next, after
 collapsing whitespace, and SHOULD treat the fact as unconfirmed only when
 `quote` is not found. A Business SHOULD point `url` at a stable hosted copy
 when it has one.
+
+For a `supplier_document` source, a Platform SHOULD NOT pass `quote` to an
+agent as a confirmed statement until it has found `quote` in the document at
+`url`. Until then it SHOULD withhold `quote` or mark it as unconfirmed.
 
 ### More than one line per fact
 
