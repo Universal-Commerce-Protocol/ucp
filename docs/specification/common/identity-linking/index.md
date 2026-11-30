@@ -55,8 +55,8 @@ Capabilities operate at three access levels:
 | Level | Authentication | Example |
 | :---- | :------------- | :------ |
 | **Public** | None | Browse a public catalog |
-| **Agent-authenticated** | Platform client credentials | Guest checkout, create a cart |
-| **User-authenticated** | Platform client credentials + user identity token | Saved addresses, full order history, personalized pricing |
+| **Agent-authenticated** | Platform credentials | Guest checkout, create a cart |
+| **User-authenticated** | Platform credentials + user identity token | Saved addresses, full order history, personalized pricing |
 
 Identity linking bridges agent-authenticated to user-authenticated access: the
 platform obtains a user identity token by completing the OAuth flow described
