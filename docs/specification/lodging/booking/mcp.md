@@ -663,7 +663,7 @@ Maps to the [Complete Booking Session](index.md#complete-booking-session) operat
                   "display": {
                     "brand": "mastercard",
                     "last_digits": "5678",
-                    "card_art": "https://cart-art-1.html",
+                    "card_art": "https://platform.example/cards/mastercard.png",
                     "description": "Vendor Pay •••• 5678"
                   },
                   "billing_address": {
