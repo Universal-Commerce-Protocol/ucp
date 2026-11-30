@@ -1209,7 +1209,7 @@ new data with existing state.
     solely on the message.
 2. **Auth:** host performs User Authorization via the Payment Handler.
 3. **AP2 Integration (Optional):** If `ucp.ap2_mandate` is active (see
-    **[AP2 extension](https://ap2-extension.org/)**), the host generates the
+    **[AP2 extension](../../payment/extensions/ap2-mandates.md)**), the host generates the
     `payment_mandate` here using trusted user interface.
 
 ## Fulfillment Extension
@@ -1303,6 +1303,7 @@ method.
                     {
                         "id": "method_1",
                         "type": "shipping",
+                        "line_item_ids": ["li_1"],
                         "selected_destination_id": "address_123",
                         "destinations": [
                             {
@@ -1350,6 +1351,7 @@ rather than attempting to merge the new data with existing state.
                     {
                         "id": "method_1",
                         "type": "shipping",
+                        "line_item_ids": ["li_1"],
                         "selected_destination_id": "address_789",
                         "destinations": [
                             {
