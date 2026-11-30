@@ -18,8 +18,7 @@
               "description": "Transport protocol for this service binding."
             },
             "endpoint": {
-              "type": "string",
-              "format": "uri",
+              "$ref": "common/types/https_url.json",
               "description": "Endpoint URL for this transport binding."
             }
           }

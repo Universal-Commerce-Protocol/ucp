@@ -263,8 +263,8 @@ All capabilities, services, and handlers extend a common `entity` base schema:
 | Field | Type | Description |
 | ----- | ---- | ----------- |
 | `version` | string | Entity version (`YYYY-MM-DD`) — always required |
-| `spec` | URI | Human-readable specification |
-| `schema` | URI | JSON Schema URL |
+| `spec` | HTTPS URL | Human-readable specification |
+| `schema` | HTTPS URL | JSON Schema URL |
 | `id` | string | Instance identifier (handlers only) |
 | `config` | object | Entity-specific configuration |
 

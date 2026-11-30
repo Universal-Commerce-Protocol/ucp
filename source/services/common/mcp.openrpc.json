@@ -31,8 +31,7 @@
             "required": ["profile"],
             "properties": {
               "profile": {
-                "type": "string",
-                "format": "uri",
+                "$ref": "../../schemas/common/types/https_url.json",
                 "description": "URL to the Platform's UCP profile document."
               }
             }
