@@ -421,10 +421,12 @@ permitted. The Business **MUST** publish every file over HTTPS; a Platform
 **MUST** treat that snapshot as incomplete.
 
 `digest` is an [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530)
-`Content-Digest` dictionary value over the file's bytes as served, for
-example `sha-256=:BASE64:`, the same syntax UCP uses for `Content-Digest` in
-signing. The digest binds the expected bytes regardless of URL reuse. The
-Business **MUST** include `digest` for every file served at a mutable URL.
+`Content-Digest` dictionary value, for example `sha-256=:BASE64:`, with the
+same syntax and meaning UCP uses for `Content-Digest` in signing: it hashes
+the raw body bytes of the response, before any decoding. The digest binds
+the expected bytes regardless of URL reuse. The Business **MUST** include
+`digest` for every file served at a mutable URL.
+
 For immutable files, the Business **SHOULD** include `digest`, unless the
 serving path re-encodes the bytes in transit so that a digest of the bytes as
 served cannot be computed in advance. The Platform **MUST** verify every
