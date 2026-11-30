@@ -20,10 +20,11 @@
 
 A catalog feed is a materialized catalog: the Products a Platform would find
 through [Catalog Search](search.md), published in bulk as files so the Platform
-can index, embed, and rank them offline, then call Catalog Search and
-[Catalog Lookup](lookup.md) at serving time for the authoritative price and
-availability. The feed and the live catalog are complementary: the feed is
-point-in-time, the live operations are authoritative.
+can index, embed, and rank them offline, and, when advertised, call Catalog
+Search and [Catalog Lookup](lookup.md) at serving time for the authoritative
+price and availability. When paired, the feed and the live catalog are
+complementary: the feed is point-in-time, the live operations are
+authoritative.
 
 This capability extends the **[Feed capability](../../common/feed/index.md)**
 (`dev.ucp.common.feed`) with a record type. Discovery, the feed list,
@@ -39,7 +40,7 @@ and the `filters` this capability adds to a catalog manifest.
 ## Discovery
 
 A shopping Business that publishes catalog feeds declares two entries in its
-profile, beside its Catalog Search and Catalog Lookup entries:
+profile, beside any Catalog Search and Catalog Lookup entries:
 `dev.ucp.common.feed`, whose `config.endpoint` serves the feed list, and
 `dev.ucp.shopping.catalog.feed`, which declares `extends:
 "dev.ucp.common.feed"` and carries no `config`. A Platform activates

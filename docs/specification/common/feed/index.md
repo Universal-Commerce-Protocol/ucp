@@ -196,8 +196,9 @@ entries with the same `id` **MUST NOT** consume either.
 
 `manifest` is the absolute HTTPS URL of the feed's current manifest. The
 Business **MUST** issue a distinct manifest URL for each snapshot and **MUST
-NOT** change the document at a manifest URL once published; a snapshot is
-immutable at its URL. The Business **MAY** host the manifest on any HTTPS
+NOT** change the document at a manifest URL once published; a snapshot's content
+is immutable at its URL for as long as it is retrievable (see
+[Retention](#retention)). The Business **MAY** host the manifest on any HTTPS
 origin; the URL is trusted because the feed list obtained from the Business's
 declared `config.endpoint` returned it, not because of its hostname (see
 [Access and Provenance](#access-and-provenance)). A Platform **MUST NOT**
@@ -461,9 +462,9 @@ present records from a feed scoped to a postal code as valid for the whole
 country.
 
 The Business **MAY** publish a record with the same identifier in more than one
-feed. Each feed is authoritative for its own context, and no cross-feed merge
-is defined. A Platform **MUST NOT** infer removal of a record from its absence
-in a different feed.
+feed. Feeds are independent unless one extends another: no merge between
+them is defined. A Platform **MUST NOT** infer removal of a record from its
+absence in a different feed.
 
 The Business **MAY** reference the same files from two feed entries when their
 resolved content is identical. Each entry still has its own manifest, because
