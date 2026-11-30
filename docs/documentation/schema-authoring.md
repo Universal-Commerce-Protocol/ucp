@@ -188,7 +188,7 @@ by `name` rather than arrays of objects with `name` fields.
     ]
   },
   "payment_handlers": {
-    "com.google.pay": [{"id": "gpay_1234", "version": "{{ ucp_version }}", "available_instruments": [{"type": "google_pay_card"}]}]
+    "com.google.pay": [{"id": "gpay_1234", "version": "{{ gpay_handler_version }}", "available_instruments": [{"type": "google_pay_card"}]}]
   }
 }
 ```
@@ -780,11 +780,15 @@ aid clarity; default to strict JSON otherwise.
 Block comments (`/* */`) are **not** supported. Use multiple `//` lines if you
 need a multi-line note.
 
-#### Template variable
+#### Template variables
 
-Exactly one variable is substituted: `{{ ucp_version }}` becomes a valid date
-stamp. No other template variables are recognized — any other `{{ name }}`
-will survive into JSON parse and fail.
+The validator recognizes three version variables: `{{ ucp_version }}` becomes
+a valid date stamp for schema validation, while `{{ gpay_handler_version }}`
+and `{{ shop_pay_handler_version }}` use the provider's published date from
+`mkdocs.yml`'s `extra` block. Provider versions are independent of UCP and must
+remain quoted date strings in that block. These variables can be reused in a
+handler's `version` field and the versioned portions of its `spec` and `schema`
+URLs. Other template variables are not substituted.
 
 #### HTTP envelope
 
@@ -872,7 +876,8 @@ string* or *an object with one key.* Prefer the bare form in new examples.
 - **Block comments** `/* */`.
 - **JSON5 features**: single-quoted strings, unquoted keys, hex literals,
   `NaN` / `Infinity`, multi-line strings.
-- **Multiple template variables** beyond `{{ ucp_version }}`.
+- **Template variables** other than `{{ ucp_version }}`,
+  `{{ gpay_handler_version }}`, and `{{ shop_pay_handler_version }}`.
 - **Interior bare ellipsis** `[a, ..., b]`.
 
 ### Skip reasons

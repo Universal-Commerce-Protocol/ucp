@@ -737,17 +737,17 @@ example:
       "com.google.pay": [
         {
           "id": "gpay_1234",
-          "version": "2026-01-23",
-          "spec": "https://pay.google.com/gp/p/ucp/2026-01-23/",
-          "schema": "https://pay.google.com/gp/p/ucp/2026-01-23/schemas/config.json"
+          "version": "{{ gpay_handler_version }}",
+          "spec": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/",
+          "schema": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/schemas/config.json"
         }
       ],
       "dev.shopify.shop_pay": [
         {
           "id": "shop_pay_1234",
-          "version": "2026-04-08",
-          "spec": "https://shopify.dev/ucp/shop-pay-handler/2026-04-08/spec.md",
-          "schema": "https://shopify.dev/ucp/shop-pay-handler/2026-04-08/schema.json",
+          "version": "{{ shop_pay_handler_version }}",
+          "spec": "https://shopify.dev/ucp/shop-pay-handler/{{ shop_pay_handler_version }}/spec.md",
+          "schema": "https://shopify.dev/ucp/shop-pay-handler/{{ shop_pay_handler_version }}/schema.json",
           "available_instruments": [
             {"type": "shop_pay"}
           ]
