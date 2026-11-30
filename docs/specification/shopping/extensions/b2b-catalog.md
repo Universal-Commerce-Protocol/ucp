@@ -197,8 +197,11 @@ collapsing whitespace, and SHOULD treat the fact as unconfirmed only when
 when it has one.
 
 For a `supplier_document` source, a Platform SHOULD NOT pass `quote` to an
-agent as a confirmed statement until it has found `quote` in the document at
-`url`. Until then it SHOULD withhold `quote` or mark it as unconfirmed.
+agent until it has found `quote` in the document at `url`. Until then it
+SHOULD withhold `quote` from the agent; marking it as unconfirmed is not
+enough, because an agent may still act on the text. The fact itself stays
+available in `value` and `numeric_value`. A Platform MAY show an unconfirmed
+`quote` to a person, marked as unconfirmed.
 
 ### More than one line per fact
 
