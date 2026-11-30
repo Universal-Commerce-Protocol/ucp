@@ -65,7 +65,12 @@
       ],
       "result": {
         "name": "response",
-        "schema": {"$ref": "../../schemas/common/location_search.json#/$defs/search_response"}
+        "schema": {
+          "oneOf": [
+            { "$ref": "../../schemas/common/location_search.json#/$defs/search_response" },
+            { "$ref": "../../schemas/common/types/error_response.json" }
+          ]
+        }
       }
     },
     {
@@ -86,7 +91,12 @@
       ],
       "result": {
         "name": "response",
-        "schema": {"$ref": "../../schemas/common/location_lookup.json#/$defs/lookup_response"}
+        "schema": {
+          "oneOf": [
+            { "$ref": "../../schemas/common/location_lookup.json#/$defs/lookup_response" },
+            { "$ref": "../../schemas/common/types/error_response.json" }
+          ]
+        }
       }
     },
     {
@@ -107,7 +117,12 @@
       ],
       "result": {
         "name": "response",
-        "schema": {"$ref": "../../schemas/common/ask.json#/$defs/ask_response"}
+        "schema": {
+          "oneOf": [
+            { "$ref": "../../schemas/common/ask.json#/$defs/ask_response" },
+            { "$ref": "../../schemas/common/types/error_response.json" }
+          ]
+        }
       }
     }
   ]
