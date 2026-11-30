@@ -445,10 +445,18 @@ members its feeds use and what each means. A Business that materializes more
 than one `context` publishes separate feeds, one per `context`, or one per
 `context` and `format` where it offers more than one format.
 
-A Platform serves a feed's records only under conditions that match the feed's
-`context`. A Platform **MUST NOT** consume a feed whose `context` carries a
-member it does not honor when serving, because it cannot reproduce the
-conditions under which the records were resolved.
+When the Business answers a request, it resolves the Buyer's context itself.
+When it publishes a feed, it relies on the Platform to do so. The Platform
+**MUST** honor the feed's `context`: it **SHOULD NOT** present the feed's records
+to a Buyer as resolved for a `context` other than the feed's. For example, it
+**SHOULD** show a product or promotion that the Business made available for one
+geography to Buyers in that geography.
+
+If the Platform cannot match or understand a member of a feed's `context`, it
+**SHOULD NOT** present the feed's records as though that member were absent. For
+example, a Platform that can tell only a Buyer's country **SHOULD NOT** not
+present records from a feed scoped to a postal code as valid for the whole
+country.
 
 The Business **MAY** publish a record with the same identifier in more than one
 feed. Each feed is authoritative for its own context, and no cross-feed merge
