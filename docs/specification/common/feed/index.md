@@ -393,12 +393,11 @@ the feed's data-use terms.
 `messages`, when present, carries errors, warnings, or informational notices
 about the snapshot in the shape UCP responses use.
 
-The extensions a snapshot can declare are bounded by the Business's profile: a
-Platform reads the profile to learn which extensions the Business's feeds *may*
-carry, and a manifest's `ucp.capabilities` to learn which ones a snapshot
-*does* carry. The Business **MUST NOT** declare in a manifest a capability or
-extension that its profile does not advertise; a Platform that finds one
-**MUST NOT** consume the snapshot.
+A manifest's `ucp.capabilities` says which capabilities and extensions a
+snapshot carries. The Business **SHOULD** also advertise them in its profile,
+so that a Platform can learn what the Business's feeds may carry before it
+fetches one. A manifest can declare one that the profile does not advertise,
+for example an extension the Business offers to one Platform.
 
 A `format` value identifies the file contract, not record conformance, which
 is declared by `ucp.capabilities` (see [Formats](#formats)). A Platform
