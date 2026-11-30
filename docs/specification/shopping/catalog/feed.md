@@ -104,9 +104,12 @@ Catalog Feed defines two representation profiles:
 
 * `dev.ucp.shopping.catalog.jsonl`: One Product encoded as JavaScript
   Object Notation (JSON) per line; files are gzip-compressed.
-* `dev.ucp.shopping.catalog.parquet`: One Product per row, with nested
-  Variants and other structures represented as nested columns per the declared
-  schemas; compression is internal to Parquet.
+* `dev.ucp.shopping.catalog.parquet`: One Product per row, with nested Variants
+  and other structures represented as nested columns per the declared schemas;
+  compression is internal to Parquet. A `NULL` value means the member is absent.
+  In a supplemental feed, the file's columns are the members its records carry:
+  a `NULL` removes the base member, and a member the file has no column for is
+  untouched.
 
 A snapshot may span several files. A Platform consuming Catalog Feed
 **SHOULD** support both profiles unless the Business and Platform have agreed
