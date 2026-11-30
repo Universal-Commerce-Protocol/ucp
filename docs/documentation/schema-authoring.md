@@ -745,6 +745,12 @@ comment. Unannotated blocks fail CI.
 | `def`         | no                | —          | Pull `$defs/<name>` out of the schema and validate against that            |
 | `skip reason` | yes (with skip)   | —          | Free-form prose explaining why this block can't be validated               |
 
+JSONPath here is a small subset: dot-separated bare names with an optional
+array index (`$.a.b[0]`), plus bracket-quoted names for keys that are not
+bare-legal (`$.a['dev.ucp.common.identity_linking'][0]`). Use the quoted form
+for reverse-domain keys and scope tokens, whose dots and colons would
+otherwise be read as path separators.
+
 #### Placement rules
 
 - The annotation **MUST** appear on its own line preceding the ` ```json `
@@ -773,11 +779,6 @@ aid clarity; default to strict JSON otherwise.
 
 Block comments (`/* */`) are **not** supported. Use multiple `//` lines if you
 need a multi-line note.
-
-**Limitation:** the `//` stripper tracks string boundaries per-line and is
-approximate. An example containing a string literal with an escaped backslash
-followed by `//` will be misparsed. No corpus example currently triggers this;
-if you hit it, restructure the example.
 
 #### Template variable
 
@@ -906,6 +907,12 @@ payload for the named operation.
 <!-- ucp:example schema=shopping/cart op=create direction=request -->
 ```
 
+The coverage check runs on the authored example before any scaffold merge:
+every required field must be present or elided (an elided field counts as
+acknowledged), and where the schema offers required-key `anyOf` alternatives,
+at least one alternative must be satisfied by the example's own keys. Scaffold
+data cannot satisfy missing required-key coverage.
+
 **Sub-tree with surrounding context.** Use `target=` when the example focuses
 on one field. The example is spliced into a known-valid scaffold at that
 target path; the rest uses the scaffold's defaults.
@@ -939,8 +946,11 @@ a profile's `business_schema`, or a named sub-type — select it explicitly with
 <!-- ucp:example schema=transports/jsonrpc def=error_response op=read -->
 ```
 
-**Empty body.** A `{}` payload (e.g. cancel, GET) validates trivially against
-the matching op + direction. No special syntax needed.
+**Empty body.** A `{}` example annotated with `op=read` or `op=cancel` and
+`direction=request`, with no `def=` or `target=`, passes without body
+validation: those operations have no request body. Every other `{}` payload
+(a response, any other operation, or an explicit `def=` or `target=`
+selection) is validated normally against its schema. No special syntax needed.
 
 **Extension fields.** Capability schemas are open, so a field that only an
 extension defines (e.g. `fulfillment` or `discounts` on checkout) would pass
@@ -1016,7 +1026,9 @@ python3 scripts/validate_examples.py --schema-base source/schemas/ --audit
 
 The `--audit` mode lists blocks without validating them — useful for counting
 skips and identifying unannotated blocks. `--file` accepts one or more paths
-for incremental validation.
+for incremental validation. Blocks are validated concurrently by default
+(`--jobs`, default `min(8, CPU count)`); pass `--jobs 1` for serial execution.
+Reporting order and exit codes are identical either way.
 
 #### What runs automatically
 
