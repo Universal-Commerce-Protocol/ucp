@@ -1,0 +1,405 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/shopping/b2b_reconciliation.json",
+  "name": "dev.ucp.shopping.b2b_reconciliation",
+  "title": "B2B Reconciliation Extension (Working Draft)",
+  "description": "Working Draft for #1153. Extends Order with Buyer goods receipts, Business invoices, the result of a deterministic match of each invoice against the Order and its receipts, and a machine-readable hold when the match fails.",
+  "$defs": {
+    "tolerance": {
+      "title": "Match Tolerance",
+      "description": "How far an invoice may differ from the expected values and still match. Both default to 0, which means an exact match.",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "amount": {
+          "$ref": "../common/types/amount.json",
+          "description": "Largest allowed absolute difference between the invoiced and the expected amount, in the Order currency's minor units. Default 0."
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Largest allowed number of steps by which billed quantity on a line may exceed accepted quantity. Default 0."
+        }
+      }
+    },
+    "receipt_line": {
+      "title": "Receipt Line",
+      "description": "What the Buyer accepted and rejected of one Order line in one delivery.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "accepted",
+        "rejected"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Order line item ID."
+        },
+        "accepted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Quantity accepted in this receipt, in steps of the line's `quantity_unit`."
+        },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Quantity received but rejected in this receipt, in steps of the line's `quantity_unit`."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why quantity was rejected or is missing. Well-known values: `short_delivery`, `damaged`, `wrong_item`, `quality`. Open vocabulary."
+        }
+      }
+    },
+    "receipt": {
+      "title": "Goods Receipt",
+      "description": "A Buyer-authored record of goods received against the Order. Accepted quantities add up across receipts.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "received_at",
+        "line_items"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Receipt identifier, assigned by the Buyer and unique within the Order."
+        },
+        "received_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp when the goods were received."
+        },
+        "fulfillment_event_id": {
+          "type": "string",
+          "description": "ID of the `fulfillment.events[]` entry this receipt records, when known."
+        },
+        "line_items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/receipt_line"
+          },
+          "minItems": 1,
+          "description": "Lines received in this delivery."
+        }
+      }
+    },
+    "invoice_line": {
+      "title": "Invoice Line",
+      "description": "Quantity and amount an invoice bills for one Order line.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "quantity",
+        "amount"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Order line item ID."
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Quantity billed, in steps of the line's `quantity_unit`."
+        },
+        "amount": {
+          "$ref": "../common/types/amount.json",
+          "description": "Amount billed for this line before tax and fees, in minor units."
+        }
+      }
+    },
+    "invoice": {
+      "title": "Invoice",
+      "description": "A Business-authored invoice against the Order. It bills either Order lines or one schedule of the accepted payment term.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "issued_at",
+        "currency",
+        "amount",
+        "status",
+        "match"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Invoice number, unique per Business across all its Orders."
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp when the invoice was issued."
+        },
+        "currency": {
+          "type": "string",
+          "description": "ISO 4217 currency code of the invoice."
+        },
+        "amount": {
+          "$ref": "../common/types/amount.json",
+          "description": "Amount billed before tax and fees, in minor units. When `line_items` is present, it equals the sum of their amounts."
+        },
+        "schedule_id": {
+          "type": "string",
+          "description": "ID of the schedule in `payment.accepted_term.schedules[]` this invoice bills. Present when the invoice bills a payment milestone rather than lines."
+        },
+        "line_items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/invoice_line"
+          },
+          "description": "Lines billed. Present when the invoice bills Order lines."
+        },
+        "status": {
+          "type": "string",
+          "description": "Invoice state. Well-known values: `held` (failed the match or under review, never payable), `payable` (matched, or released by a two-party resolution), `paid`, `void`. A Platform MUST treat an unrecognized value as not payable."
+        },
+        "match": {
+          "$ref": "#/$defs/match_result",
+          "description": "Result of matching this invoice against the Order and its receipts."
+        },
+        "hold": {
+          "$ref": "#/$defs/hold",
+          "description": "Present while the invoice is held, and kept after release with its `resolution`."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "schedule_id"
+          ],
+          "not": {
+            "required": [
+              "line_items"
+            ]
+          }
+        },
+        {
+          "required": [
+            "line_items"
+          ],
+          "not": {
+            "required": [
+              "schedule_id"
+            ]
+          }
+        }
+      ]
+    },
+    "match_result": {
+      "title": "Match Result",
+      "description": "Outcome of the checks in the order the spec page defines. Computed from records on the Order, never from an agent's judgment.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "result",
+        "expected_amount",
+        "tolerance"
+      ],
+      "properties": {
+        "result": {
+          "type": "string",
+          "enum": [
+            "matched",
+            "failed"
+          ],
+          "description": "`matched` when every check passed, `failed` when one did."
+        },
+        "failed_check": {
+          "type": "string",
+          "description": "Name of the first check that failed. Well-known values, in check order: `bill_target_exists`, `trigger_occurred`, `currency_match`, `invoice_id_unique`, `already_billed`, `quantity_match`, `amount_match`. Present when `result` is `failed`."
+        },
+        "expected_amount": {
+          "$ref": "../common/types/amount.json",
+          "description": "Amount the invoice should bill under the expected-amount rule, in minor units."
+        },
+        "tolerance": {
+          "$ref": "#/$defs/tolerance",
+          "description": "Tolerance applied to this match."
+        },
+        "matched_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp when the match was computed."
+        }
+      },
+      "if": {
+        "properties": {
+          "result": {
+            "const": "failed"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "then": {
+        "required": [
+          "failed_check"
+        ]
+      }
+    },
+    "hold": {
+      "title": "Invoice Hold",
+      "description": "Why an invoice is not payable and what happens next. Field names follow the failed term and next action direction agreed in #845.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "failed",
+        "next_action"
+      ],
+      "properties": {
+        "failed": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": [
+            "check"
+          ],
+          "properties": {
+            "check": {
+              "type": "string",
+              "description": "The check that failed, as in `match.failed_check`, or `review` for a hold the Business placed without a failed check."
+            },
+            "line_item_id": {
+              "type": "string",
+              "description": "Order line the failure is on, when it is on one line."
+            },
+            "expected": {
+              "type": "integer",
+              "description": "Expected value for the failed check (an amount in minor units or a quantity in steps)."
+            },
+            "actual": {
+              "type": "integer",
+              "description": "Value found on the invoice for the failed check."
+            }
+          },
+          "description": "What failed."
+        },
+        "next_action": {
+          "type": "string",
+          "description": "What happens next. Well-known values: `await_corrected_invoice` (the Business must void and reissue), `await_receipt` (the billed goods are not yet received), `await_review` (both parties review; neither a retry nor a new invoice helps until it ends), `none` (nothing can be done on this invoice). A Platform MUST treat an unrecognized value as `await_review`."
+        },
+        "description": {
+          "$ref": "../common/types/description.json",
+          "description": "Buyer-facing explanation of the hold."
+        },
+        "resolution": {
+          "$ref": "#/$defs/resolution",
+          "description": "How the hold ended. Absent while the hold is active."
+        }
+      }
+    },
+    "resolution": {
+      "title": "Hold Resolution",
+      "description": "The outcome both parties agreed for a held invoice.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "outcome",
+        "resolved_at",
+        "confirmed_by"
+      ],
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "upheld",
+            "adjusted",
+            "withdrawn"
+          ],
+          "description": "`upheld`: the hold stands and the invoice is void. `adjusted`: the invoice becomes payable at `adjusted_amount`. `withdrawn`: the hold is lifted and the invoice becomes payable unchanged."
+        },
+        "adjusted_amount": {
+          "$ref": "../common/types/amount.json",
+          "description": "Agreed amount, in minor units. Required when `outcome` is `adjusted`."
+        },
+        "resolved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp when the second party confirmed."
+        },
+        "confirmed_by": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "uniqueItems": true,
+          "description": "Parties that confirmed the outcome. MUST contain both `buyer` and `business`."
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "adjusted"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "then": {
+        "required": [
+          "adjusted_amount"
+        ]
+      }
+    },
+    "reconciliation": {
+      "title": "Order Reconciliation",
+      "description": "Receipts, invoices and match results for the Order.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "tolerance"
+      ],
+      "properties": {
+        "tolerance": {
+          "$ref": "#/$defs/tolerance",
+          "description": "Tolerance the Business applies to every invoice on this Order, as agreed with the Buyer."
+        },
+        "receipts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/receipt"
+          },
+          "description": "Buyer goods receipts, in the order they were recorded."
+        },
+        "invoices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/invoice"
+          },
+          "description": "Business invoices, in the order they were issued."
+        }
+      }
+    },
+    "dev.ucp.shopping.order": {
+      "title": "Order with B2B Reconciliation",
+      "description": "Order extended with receipts, invoices and match results.",
+      "allOf": [
+        {
+          "$ref": "order.json"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reconciliation": {
+              "$ref": "#/$defs/reconciliation",
+              "description": "Receipts, invoices and match results for this Order.",
+              "ucp_response": "optional"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
