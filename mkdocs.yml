@@ -61,6 +61,7 @@ nav:
                   - MCP: specification/common/ask/mcp.md
           - Extensions:
               - Loyalty: specification/common/extensions/loyalty.md
+              - RFQ (Working Draft): specification/common/extensions/rfq.md
       - Shopping:
           - Checkout Capability:
               - Overview: specification/shopping/checkout/index.md
@@ -444,6 +445,14 @@ plugins:
               for memberships, tiers, benefits, and reward earning forecasts
               while managing provisional eligibility claims and enforcing
               data-minimization privacy rules.
+          - specification/common/extensions/rfq.md: >-
+              RFQ Extension (Working Draft for #1172), letting a Platform send
+              one sealed request for quotation to several Businesses on their
+              own Checkouts, with a response deadline, need-by date, accepted
+              payment timing and award rule, compare the quotations by ordered
+              named checks and a declared ranking rule in code, award by
+              accepted quotation id, and send every other Business a closed
+              notice that never reveals the budget.
         Location Capability:
           - specification/common/location/index.md: >-
               Core Location Capability, detailing physical Location discovery,

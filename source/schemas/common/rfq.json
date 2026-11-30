@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/rfq.json",
+  "name": "dev.ucp.common.rfq",
+  "title": "RFQ Extension (Working Draft)",
+  "description": "Working Draft for #1172. Extends Checkout with a sealed request for quotation that a Platform sends to each of several invited Businesses, answered with a quotation under the Quote extension, and extends Order with a reference to the request it was awarded from.",
+  "$defs": {
+    "rfq_payment": {
+      "title": "RFQ Payment Requirement",
+      "description": "Payment timing the Buyer accepts.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "max_upfront_percent"
+      ],
+      "properties": {
+        "max_upfront_percent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Largest share of the total, in percent, the Buyer will pay at completion. Upfront means payment schedules with `type: \"immediate\"`."
+        }
+      }
+    },
+    "rfq": {
+      "title": "RFQ",
+      "description": "A sealed request for quotation. The Platform sends it on create and does not change it afterwards, except to close it. The Business echoes it on every response.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "sealed",
+        "currency",
+        "response_by",
+        "award_by",
+        "need_by",
+        "payment",
+        "award_rule"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Platform-issued identifier, scoped to this Business. A Platform SHOULD NOT reuse one `id` across Businesses."
+        },
+        "sealed": {
+          "type": "boolean",
+          "description": "`true`: one quotation per Business, no counter-offers, and the sealing rules apply. The one exception is a quotation re-issued after a price fall at award."
+        },
+        "currency": {
+          "type": "string",
+          "description": "ISO 4217 currency code every quotation must be in."
+        },
+        "response_by": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp. A quotation whose `status` is not `quoted` when the Platform reads the Checkout at this time is late and takes no part."
+        },
+        "award_by": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp by which the Platform will decide. A Business SHOULD set the quotation's `expires_at` no earlier than this."
+        },
+        "need_by": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp. Latest acceptable delivery time."
+        },
+        "payment": {
+          "$ref": "#/$defs/rfq_payment",
+          "description": "Payment timing the Buyer accepts."
+        },
+        "award_rule": {
+          "type": "string",
+          "description": "The rule the Platform ranks passing quotations by. Never carries the Buyer's budget. Well-known values: `lowest_compliant_total`."
+        },
+        "message": {
+          "type": "string",
+          "description": "Buyer note to the Business. Informational."
+        },
+        "status": {
+          "type": "string",
+          "description": "State of the request. Well-known values: `open` (quotations are being taken), `closed` (closed without an award to this Business), `awarded` (this Business's quotation was awarded). The Platform sets `closed` or `awarded` on Update Checkout; the Business echoes it.",
+          "ucp_request": {
+            "create": "omit",
+            "update": "optional"
+          }
+        },
+        "outcome": {
+          "type": "string",
+          "description": "Result for this Business once `status` is `closed`. Well-known values: `not_awarded`, sent the same way whether or not any Business won.",
+          "ucp_request": {
+            "create": "omit",
+            "update": "optional"
+          }
+        },
+        "failed_check": {
+          "type": "string",
+          "not": {
+            "const": "max_value"
+          },
+          "description": "The first check this Business's quotation failed, when it failed one: `on_time`, `currency_match`, `lines_match`, `valid_through_award`, `delivery_by` or `payment_terms`. Never `max_value`, which would reveal the Buyer's budget. Absent when the quotation passed every check or failed only `max_value`.",
+          "ucp_request": {
+            "create": "omit",
+            "update": "optional"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "const": "closed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "failed_check"
+            ]
+          },
+          "then": {
+            "properties": {
+              "outcome": {
+                "const": "not_awarded"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          }
+        }
+      ]
+    },
+    "order_rfq": {
+      "title": "Order RFQ",
+      "description": "The request for quotation the Order was awarded from.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The `rfq.id` from the awarded Checkout."
+        }
+      }
+    },
+    "dev.ucp.shopping.checkout": {
+      "title": "Checkout with RFQ",
+      "description": "Checkout extended with a sealed request for quotation.",
+      "allOf": [
+        {
+          "$ref": "../shopping/checkout.json"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rfq": {
+              "$ref": "#/$defs/rfq",
+              "description": "The request for quotation this Checkout answers. Sent on create; on update only to close it.",
+              "ucp_request": {
+                "create": "optional",
+                "update": "optional",
+                "complete": "omit"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "dev.ucp.shopping.order": {
+      "title": "Order with RFQ",
+      "description": "Order extended with the request for quotation it was awarded from.",
+      "allOf": [
+        {
+          "$ref": "../shopping/order.json"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rfq": {
+              "$ref": "#/$defs/order_rfq",
+              "description": "The request for quotation this Order was awarded from.",
+              "ucp_response": "optional"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
