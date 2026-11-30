@@ -799,6 +799,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#client-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Client Identity
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4614,6 +4625,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#client-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Client Identity
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5111,7 +5133,7 @@ browser-based flow when they already hold a suitable upstream token.</p>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Agent-authenticated</strong></td>
-<td style="text-align: left;">Platform credentials (<code>client_id</code> / <code>client_secret</code>)</td>
+<td style="text-align: left;">Platform credentials</td>
 <td style="text-align: left;">Guest checkout, create a cart</td>
 </tr>
 <tr>
@@ -5402,11 +5424,22 @@ comparison.</p>
 and 3. An entry that fails either step (for example, because its metadata
 reports a different <code>issuer</code>) <strong>MUST</strong> be discarded and <strong>MUST NOT</strong>
 by itself cause discovery to fail. Platforms <strong>MAY</strong> also exclude entries
-for authorization servers at which they cannot act as a client (for
-example, because they hold no client registration there). Among the
-remaining entries, platforms <strong>SHOULD</strong> prefer array order, which
-expresses the business's preference. Discovery fails only when no entry
-remains.</p>
+for authorization servers at which they cannot act as a client (see
+<a href="#client-identity">Client Identity</a>). Among the remaining entries,
+platforms <strong>SHOULD</strong> prefer array order, which expresses the business's
+preference. Discovery fails only when no entry remains.</p>
+<h3 id="client-identity">Client Identity<a class="headerlink" href="#client-identity" title="Permanent link">&para;</a></h3>
+<p>This specification does not define client registration. A platform
+acts as an OAuth client of the business's authorization server using a
+client identity it has either registered out of band with that server
+or established through a client identification method the server
+advertises in its metadata — for example, Client ID Metadata Documents
+(<a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document" target="_blank">draft-ietf-oauth-client-id-metadata-document</a>),
+where <code>client_id</code> is an HTTPS URL at which the platform publishes its
+redirect URIs and public keys. Either way, the platform authenticates
+at the token endpoint with a method the server lists in
+<code>token_endpoint_auth_methods_supported</code> (see
+<a href="#for-platforms">For Platforms</a>).</p>
 <h2 id="account-linking-flow">Account Linking Flow<a class="headerlink" href="#account-linking-flow" title="Permanent link">&para;</a></h2>
 <p>Identity linking uses the OAuth 2.0 Authorization Code flow with PKCE.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Platform                              Business AS
@@ -6267,16 +6300,23 @@ Business redirects to:</p>
 </span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>  &amp;iss=https://merchant.example.com
 </span></code></pre></div>
 <p>Platform validates <code>state</code> matches and <code>iss</code> equals the discovered <code>issuer</code>.</p>
-<p><strong>Step 5 — Token exchange.</strong> Platform calls token endpoint:</p>
+<p><strong>Step 5 — Token exchange.</strong> Platform calls the token endpoint,
+authenticating with <code>private_key_jwt</code>
+(<a href="https://datatracker.ietf.org/doc/html/rfc7523#section-2.2" target="_blank">RFC 7523 §2.2</a>):</p>
 <div class="language-http highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="err">POST https://merchant.example.com/oauth2/token</span>
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="err">Authorization: Basic &lt;base64(client_id:client_secret)&gt;</span>
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="err">Content-Type: application/x-www-form-urlencoded</span>
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>
-</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="err">grant_type=authorization_code</span>
-</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="err">&amp;code=&lt;auth-code&gt;</span>
-</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="err">&amp;redirect_uri=https://agent.example.com/callback</span>
-</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="err">&amp;code_verifier=&lt;verifier&gt;</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="err">Content-Type: application/x-www-form-urlencoded</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="err">grant_type=authorization_code</span>
+</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="err">&amp;code=&lt;auth-code&gt;</span>
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="err">&amp;redirect_uri=https://agent.example.com/callback</span>
+</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="err">&amp;code_verifier=&lt;verifier&gt;</span>
+</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="err">&amp;client_id=platform-client-id</span>
+</span><span id="__span-12-9"><a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="err">&amp;client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer</span>
+</span><span id="__span-12-10"><a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="err">&amp;client_assertion=&lt;signed-jwt&gt;</span>
 </span></code></pre></div>
+<p>A public client would instead identify itself with <code>client_id</code> alone
+(no client assertion) and rely on PKCE as proof of possession of the
+authorization code (see <a href="#for-platforms">For Platforms</a>).</p>
 <p>Business validates <code>code_verifier</code> against stored <code>code_challenge</code>, returns:</p>
 <!-- ucp:example skip reason="OAuth metadata, not UCP payload" -->
 <div class="language-json highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span>
