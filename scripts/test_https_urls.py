@@ -199,8 +199,10 @@ class HttpsUrlTests(unittest.TestCase):
     """Accept HTTPS strings, not other schemes or relative references."""
     for value, valid in (
       ("https://example.com/resource", True),
+      ("HTTPS://example.com/resource", True),
+      ("hTtPs://example.com/resource", True),
       ("http://example.com/resource", False),
-      ("HTTPS://example.com/resource", False),
+      ("//example.com/resource", False),
       ("javascript:alert(1)", False),
       ("/relative", False),
       (42, False),
@@ -211,6 +213,13 @@ class HttpsUrlTests(unittest.TestCase):
   def test_stronger_permalink_constraint(self):
     """The shared ref must not replace existing endpoint restrictions."""
     location = "schemas/shopping/permalink.json#/$defs/endpoint"
+    for value in (
+      "https://example.com/resource",
+      "HTTPS://example.com/resource",
+      "hTtPs://example.com/resource",
+    ):
+      with self.subTest(value=value):
+        self.assertTrue(self.validate_node(location, value))
     for value in (
       "https://example.com/",
       "https://user@example.com/resource",

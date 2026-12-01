@@ -7,7 +7,7 @@
   "$defs": {
     "endpoint": {
       "$ref": "../common/types/https_url.json",
-      "pattern": "^https://[^/?#\\s\\\\@]+(?:/[^?#\\s\\\\]*[^/?#\\s\\\\])?$",
+      "pattern": "^[hH][tT][tT][pP][sS]://[^/?#\\s\\\\@]+(?:/[^?#\\s\\\\]*[^/?#\\s\\\\])?$",
       "description": "Absolute HTTPS browser endpoint with a non-empty authority and without userinfo, query, fragment, whitespace, backslashes, or trailing slash. Optional compact item path and query parameters are appended to this endpoint."
     },
     "config": {
