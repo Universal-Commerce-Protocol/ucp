@@ -379,6 +379,12 @@ Handling](../checkout/index.md#error-handling) flow.
    or checkout updates that omit `consent`, and MUST NOT reset it to
    advertised defaults, so that an update sent for an unrelated field (for
    example a fulfillment change) does not silently discard captured consent.
+   This holds whether or not the updating request negotiated this capability.
+   A platform that did not negotiate Buyer Consent cannot resend `consent`, so
+   conditioning retention on negotiation would discard the captured state in
+   exactly the case the rule exists for: a second platform acting for the same
+   buyer, updating an unrelated field on a cart or checkout that already
+   carries the buyer's choice.
    When submitting `consent`,
    platforms MUST include every advertised
    purpose and segment key, carrying both `granted` and `source` for each.
