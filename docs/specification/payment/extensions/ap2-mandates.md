@@ -884,6 +884,16 @@ the money has already moved:
     chain for the same `mandate_ref`. Only a party that kept the receipts it
     was sent can show the difference, which is why platforms **MUST** retain
     them.
+* **Movements the Order never reports are invisible to the platform.** A
+    refund made at the processor and never reported on the Order cannot be
+    detected from receipts. A business **SHOULD** compare its receipt chains
+    against its processor's records of captures and refunds: a `succeeded`
+    movement with no mandate-bound receipt is unaccounted-for movement.
+* **Refusals are not receipts.** A platform or agent that refuses to request
+    a movement moves no money, so no receipt is issued. A platform that records
+    such a refusal **SHOULD** include the `mandate_ref`, and the
+    `event.ref.adjustment_id` where one applies, that the movement would have
+    cited, so the refusal can be matched to any later dispute.
 
 ### Edge Cases
 
