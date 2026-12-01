@@ -40,8 +40,9 @@ covers the competitive case without a new quote object and without a new
 endpoint. The Platform opens one Checkout at each invited Business and asks
 for a quotation with an empty `quote.proposal`. One property, `rfq`, rides on
 that Checkout. It tells the Business it is answering a sealed request: the
-response deadline, the need-by date, the payment terms the Buyer accepts and
-the award rule. Each Business answers with an ordinary quotation. At the
+response deadline, the need-by date, the trade term, the payment terms the
+Buyer accepts, the requirements every quotation is checked against and the
+award rule. Each Business answers with an ordinary quotation. At the
 deadline the Platform runs named checks in a fixed order, ranks what passes
 by the stated rule, and awards by sending `quote.accepted_id` to the winner.
 Every other Business gets a closed notice.
@@ -110,6 +111,14 @@ Businesses advertise the extension next to the Quote extension:
 
 {{ extension_schema_fields('rfq.json#/$defs/rfq', 'common/extensions/rfq') }}
 
+### RFQ Trade Terms
+
+{{ extension_schema_fields('rfq.json#/$defs/rfq_trade_terms', 'common/extensions/rfq') }}
+
+### RFQ Requirement
+
+{{ extension_schema_fields('rfq.json#/$defs/rfq_requirement', 'common/extensions/rfq') }}
+
 ### RFQ Payment Requirement
 
 {{ extension_schema_fields('rfq.json#/$defs/rfq_payment', 'common/extensions/rfq') }}
@@ -130,12 +139,43 @@ Business:
   `{}`. A proposed subtotal would leak the Buyer's target or budget.
 - `rfq` carries the rest.
 
-The Platform **MUST NOT** change `rfq` after create, except to close it (see
-[Closed notice](#closed-notice)). The Business echoes `rfq` on every response
-and adds `status: "open"`. A Business that will not quote answers
-`quote_unavailable`, as the Quote extension allows.
+The Platform **MUST NOT** change `rfq` after create, except to amend it (see
+[Questions and amendments](#questions-and-amendments)), cancel it or close it
+(see [Closed notice](#closed-notice)). Anything a quotation can fail belongs in
+`rfq.requirements`, not in `rfq.message`, which is never checked.
+
+`rfq.trade_terms` fixes the Incoterm and named place every quotation is
+compared on, in the same shape as the catalog bracket pricing proposed in
+[#1110](https://github.com/Universal-Commerce-Protocol/ucp/issues/1110). It
+fixes what the comparable amount covers, and where `need_by` is measured:
+under `FOB`, it is the time the goods are on board at the named port, not the
+arrival time. A request carries one trade term.
+
+`rfq.quantity_rounding` is `exact` by default. Under `up_to_order_multiple` a
+Business **MAY** revise a line's quantity up to its next order multiple, as a
+visible revision with a warning, in the way Checkout already revises a
+quantity it converts to another unit.
 
 ## Answering
+
+The Business echoes `rfq` on every response and adds `status: "open"`. In the
+echo it states what it is answering on:
+
+- `trade_terms` as quoted, and
+- an `answer` on each requirement, `accepted` or `declined`.
+
+These are fixed values, so no Business text reaches a check.
+
+A Business that will not quote answers `quote_unavailable`, as the Quote
+extension allows. A Business that can't give a firm quotation, but would quote
+on other terms, answers `rfq.status: "cannot_quote"` with a `reason`:
+`below_minimum_quantity`, `order_multiple`, `trade_terms_unsupported` or
+`site_visit_required`. It **MAY** add `minimum_quantity` or `order_multiple`.
+This lets the Buyer change the quantity or arrange a visit, rather than read
+the answer as no answer. A `cannot_quote` answer is not ranked. Ranges and
+estimates are out of scope, since a rule-based award needs a firm number.
+
+### The quotation
 
 Each Business answers as the Quote extension defines: `pending` while a person
 reviews, then `quoted` with an immutable `id`, a `subtotal` and an
@@ -168,10 +208,22 @@ Until the RFQ closes, and after it:
 - A Platform **SHOULD NOT** give quotation amounts to an agent before close.
   A count of sealed quotations is enough to report progress.
 
+### Questions and amendments
+
+The Buyer's answer to a Business's question goes to every invited Business,
+without naming who asked, so no Business prices on less information. An
+answer that changes lines, quantities or requirements is an amendment. The
+Platform sends it to every invited Business as an Update Checkout with
+`rfq.revision` raised by one. Earlier quotations stop applying under the Quote
+extension's scope rule when lines change, and the Platform **MUST** move
+`response_by` so every Business has time to quote again. A sent request is
+never rewritten without a new `revision`. How a Business sends a question is
+an open question.
+
 ## Close, checks and award
 
 At `response_by`, or earlier once every invited Business is `quoted` or has
-answered `quote_unavailable`, the Platform reads each Checkout once with Get
+answered `cannot_quote` or `quote_unavailable`, the Platform reads each Checkout once with Get
 Checkout. Those reads are the input.
 
 ### Checks
@@ -183,7 +235,9 @@ recorded by name, and later checks do not run.
 | --- | --- |
 | `on_time` | `quote.status` is not `quoted` at the closing read |
 | `currency_match` | Checkout `currency` differs from `rfq.currency` |
-| `lines_match` | line items or quantities differ from what the Platform requested |
+| `trade_terms_match` | the echoed `rfq.trade_terms` differ from the request's, when the request set one |
+| `lines_match` | line items or quantities differ from what the Platform requested, beyond the rounding `rfq.quantity_rounding` allows |
+| `requirements_met` | any requirement is answered `declined` or left unanswered |
 | `valid_through_award` | `quote.expires_at` is earlier than `rfq.award_by` |
 | `delivery_by` | the selected fulfillment option has no `latest_fulfillment_time`, or it is later than `rfq.need_by` |
 | `payment_terms` | the selected term's schedules with `type: "immediate"` exceed `rfq.payment.max_upfront_percent` of the term's total |
@@ -253,6 +307,18 @@ whether or not any Business won.
   of quotations.
 - The Business **MAY** release capacity and let the Checkout expire.
 
+There is no separate "no award" outcome. A Business that passed every check it
+can see and then heard "no award" would know it failed the budget.
+
+### Cancelled before close
+
+Before `response_by` the Buyer **MAY** withdraw the request. Every invited
+Business then gets one Update Checkout with `rfq.status: "cancelled"`, so a
+person still pricing can stop. No check has run, so the notice reveals nothing
+about the ceiling. After `response_by` there is no cancelled notice: every
+Business that did not win gets `not_awarded`, since a later cancellation would
+leak the budget in the same way as a "no award" outcome.
+
 ## Order
 
 The Order carries `rfq.id` next to the accepted `quote` and the accepted
@@ -273,22 +339,32 @@ The request carries an empty `quote.proposal` and no budget.
   "quote": { "proposal": {} },
   "rfq": {
     "id": "rfq_b7_2f9c",
+    "revision": 1,
     "sealed": true,
     "currency": "INR",
+    "trade_terms": { "incoterm": "DDP", "named_place": "INBOM" },
     "response_by": "2026-12-10T17:00:00Z",
     "award_by": "2026-12-17T17:00:00Z",
     "need_by": "2027-01-15T00:00:00Z",
     "payment": { "max_upfront_percent": 0 },
+    "quantity_rounding": "exact",
+    "requirements": [
+      {
+        "id": "mtc",
+        "text": "Mill test certificate (EN 10204 3.1) with delivery."
+      },
+      { "id": "unload", "text": "Unloading at site included." }
+    ],
     "award_rule": "lowest_compliant_total",
-    "message": "Mill test certificate required with delivery."
+    "message": "Deliveries Monday to Friday, 9:00 to 17:00."
   }
 }
 ```
 
 ### Quotation in answer
 
-The Business echoes `rfq` and answers with an ordinary quotation that is
-valid through `award_by`.
+The Business echoes `rfq`, accepts both requirements, and answers with an
+ordinary quotation that is valid through `award_by`.
 
 <!-- ucp:example schema=shopping/checkout op=read -->
 ```json
@@ -309,14 +385,56 @@ valid through `award_by`.
   },
   "rfq": {
     "id": "rfq_b7_2f9c",
+    "revision": 1,
     "sealed": true,
     "currency": "INR",
+    "trade_terms": { "incoterm": "DDP", "named_place": "INBOM" },
+    "response_by": "2026-12-10T17:00:00Z",
+    "award_by": "2026-12-17T17:00:00Z",
+    "need_by": "2027-01-15T00:00:00Z",
+    "payment": { "max_upfront_percent": 0 },
+    "quantity_rounding": "exact",
+    "requirements": [
+      {
+        "id": "mtc",
+        "text": "Mill test certificate (EN 10204 3.1) with delivery.",
+        "answer": "accepted"
+      },
+      {
+        "id": "unload",
+        "text": "Unloading at site included.",
+        "answer": "accepted"
+      }
+    ],
+    "award_rule": "lowest_compliant_total",
+    "message": "Deliveries Monday to Friday, 9:00 to 17:00.",
+    "status": "open"
+  }
+}
+```
+
+### Cannot quote the requested quantity
+
+A Business whose minimum order is above the requested quantity says so,
+instead of answering `quote_unavailable`. It is not ranked.
+
+<!-- ucp:example schema=common/rfq def=rfq op=read extract=$.rfq -->
+```json
+{
+  "rfq": {
+    "id": "rfq_b7_91c4",
+    "revision": 1,
+    "sealed": true,
+    "currency": "INR",
+    "trade_terms": { "incoterm": "DDP", "named_place": "INBOM" },
     "response_by": "2026-12-10T17:00:00Z",
     "award_by": "2026-12-17T17:00:00Z",
     "need_by": "2027-01-15T00:00:00Z",
     "payment": { "max_upfront_percent": 0 },
     "award_rule": "lowest_compliant_total",
-    "status": "open"
+    "status": "cannot_quote",
+    "reason": "below_minimum_quantity",
+    "minimum_quantity": 1000
   }
 }
 ```
@@ -385,3 +503,8 @@ A Business that failed only `max_value` gets the same notice without
    `payment_terms` can check net terms and not only the upfront share?
 6. **Lines outside the catalog.** Do made-to-spec parts and Business-proposed
    alternates need a line shape now, or in a later version?
+   `rfq.requirements` covers conditions on a catalog line, such as
+   certificates or unloading, but not a line with no catalog item.
+7. **Questions from a Business.** There is no Business-to-Platform channel
+   for a question during the window. A field on the Checkout response, a
+   webhook, or out of band for this version?

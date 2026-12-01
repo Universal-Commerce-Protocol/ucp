@@ -22,9 +22,58 @@
         }
       }
     },
+    "rfq_trade_terms": {
+      "title": "RFQ Trade Terms",
+      "description": "The trade term every quotation is compared on. Fixes what the comparable amount covers and where `need_by` is measured.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "incoterm",
+        "named_place"
+      ],
+      "properties": {
+        "incoterm": {
+          "type": "string",
+          "description": "Incoterms rule, for example `FOB`, `CIF` or `DDP`. Under `FOB`, `need_by` is the time the goods are on board at the named port, not the arrival time."
+        },
+        "named_place": {
+          "type": "string",
+          "description": "The place the rule names, as a UN/LOCODE where one exists, for example `INBOM`."
+        }
+      }
+    },
+    "rfq_requirement": {
+      "title": "RFQ Requirement",
+      "description": "A condition every quotation is checked against. Anything a quotation can fail belongs here, not in `message`.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "text"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Platform-issued identifier, unique within the request."
+        },
+        "text": {
+          "type": "string",
+          "description": "The condition, written for the person pricing the quotation."
+        },
+        "answer": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "declined"
+          ],
+          "description": "The Business's answer. A fixed value, so no Business text reaches a check. An absent answer counts as unanswered and fails `requirements_met`.",
+          "ucp_request": "omit"
+        }
+      }
+    },
     "rfq": {
       "title": "RFQ",
-      "description": "A sealed request for quotation. The Platform sends it on create and does not change it afterwards, except to close it. The Business echoes it on every response.",
+      "description": "A sealed request for quotation. The Platform sends it on create and changes it afterwards only to amend it (raising `revision`), close it or cancel it. The Business echoes it on every response.",
       "type": "object",
       "additionalProperties": true,
       "required": [
@@ -42,6 +91,12 @@
           "type": "string",
           "description": "Platform-issued identifier, scoped to this Business. A Platform SHOULD NOT reuse one `id` across Businesses."
         },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "Starts at 1 and goes up with each amendment. An amendment that changes lines, quantities or requirements is sent to every invited Business with a later `response_by`."
+        },
         "sealed": {
           "type": "boolean",
           "description": "`true`: one quotation per Business, no counter-offers, and the sealing rules apply. The one exception is a quotation re-issued after a price fall at award."
@@ -49,6 +104,10 @@
         "currency": {
           "type": "string",
           "description": "ISO 4217 currency code every quotation must be in."
+        },
+        "trade_terms": {
+          "$ref": "#/$defs/rfq_trade_terms",
+          "description": "The trade term every quotation is compared on. One term per request. The Business echoes the term it quoted on."
         },
         "response_by": {
           "type": "string",
@@ -69,21 +128,50 @@
           "$ref": "#/$defs/rfq_payment",
           "description": "Payment timing the Buyer accepts."
         },
+        "quantity_rounding": {
+          "type": "string",
+          "default": "exact",
+          "description": "Whether a Business may round a line's quantity. Well-known values: `exact` (quote the requested quantity), `up_to_order_multiple` (the Business MAY revise a line's quantity up to its next order multiple, as a visible revision with a warning, and `lines_match` accepts it)."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rfq_requirement"
+          },
+          "description": "Conditions every quotation is checked against by `requirements_met`."
+        },
         "award_rule": {
           "type": "string",
           "description": "The rule the Platform ranks passing quotations by. Never carries the Buyer's budget. Well-known values: `lowest_compliant_total`."
         },
         "message": {
           "type": "string",
-          "description": "Buyer note to the Business. Informational."
+          "description": "Buyer note to the Business. Informational, never checked."
         },
         "status": {
           "type": "string",
-          "description": "State of the request. Well-known values: `open` (quotations are being taken), `closed` (closed without an award to this Business), `awarded` (this Business's quotation was awarded). The Platform sets `closed` or `awarded` on Update Checkout; the Business echoes it.",
+          "description": "State of the request. Well-known values: `open` (quotations are being taken), `cannot_quote` (this Business cannot give a firm quotation; see `reason`), `cancelled` (the Buyer withdrew the request before `response_by`), `closed` (closed without an award to this Business), `awarded` (this Business's quotation was awarded). The Business sets `open` or `cannot_quote`; the Platform sets `cancelled`, `closed` or `awarded` on Update Checkout, and the Business echoes it.",
           "ucp_request": {
             "create": "omit",
             "update": "optional"
           }
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why the Business cannot give a firm quotation, when `status` is `cannot_quote`. Well-known values: `below_minimum_quantity`, `order_multiple`, `trade_terms_unsupported`, `site_visit_required`.",
+          "ucp_request": "omit"
+        },
+        "minimum_quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The Business's minimum order quantity, when `reason` is `below_minimum_quantity`.",
+          "ucp_request": "omit"
+        },
+        "order_multiple": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The Business's order multiple, when `reason` is `order_multiple`.",
+          "ucp_request": "omit"
         },
         "outcome": {
           "type": "string",
@@ -98,7 +186,7 @@
           "not": {
             "const": "max_value"
           },
-          "description": "The first check this Business's quotation failed, when it failed one: `on_time`, `currency_match`, `lines_match`, `valid_through_award`, `delivery_by` or `payment_terms`. Never `max_value`, which would reveal the Buyer's budget. Absent when the quotation passed every check or failed only `max_value`.",
+          "description": "The first check this Business's quotation failed, when it failed one: `on_time`, `currency_match`, `trade_terms_match`, `lines_match`, `requirements_met`, `valid_through_award`, `delivery_by` or `payment_terms`. Never `max_value`, which would reveal the Buyer's budget. Absent when the quotation passed every check or failed only `max_value`.",
           "ucp_request": {
             "create": "omit",
             "update": "optional"
@@ -106,6 +194,23 @@
         }
       },
       "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "cannot_quote"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
         {
           "if": {
             "required": [

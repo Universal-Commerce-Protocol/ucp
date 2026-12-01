@@ -216,3 +216,7 @@ mpegurl
 usdz
 vnd
 webm
+INBOM
+incoterm
+Incoterms
+LOCODE
