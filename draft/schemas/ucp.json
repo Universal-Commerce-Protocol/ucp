@@ -447,6 +447,26 @@
         }
       ]
     },
+    "response_feed_schema": {
+      "title": "UCP Feed Document Schema",
+      "description": "UCP metadata for feed list and manifest documents.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/base"
+        },
+        {
+          "properties": {
+            "capabilities": {
+              "additionalProperties": {
+                "items": {
+                  "$ref": "https://ucp.dev/draft/schemas/capability.json#/$defs/response_schema"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "response_ask_schema": {
       "title": "UCP Ask Response Schema",
       "description": "UCP metadata for ask responses.",

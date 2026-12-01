@@ -10,6 +10,12 @@ Natural-language Q&A with a Business. A Platform, on behalf of the Buyer, asks a
 
 ______________________________________________________________________
 
+### Feed
+
+Defines endpoint discovery, a feed list, and immutable snapshot manifests for bulk record publication. Extensions define record types and formats; corresponding live operations are optional.
+
+______________________________________________________________________
+
 ### Location Lookup
 
 Location lookup by identifiers. Supports batch retrieval and single-location detail.

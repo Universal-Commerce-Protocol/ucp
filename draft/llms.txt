@@ -35,6 +35,7 @@ specifications:
 
 ## Common
 
+- [Feed Capability](https://ucp.dev/draft/specification/common/feed/index.md): Bulk record publication via the Feed Capability, specifying feed endpoint discovery, the feed list, immutable snapshot manifests, file formats, refresh etiquette, and supplemental feeds; record types are defined by extensions such as Catalog Feed.
 - [Identity Linking](https://ucp.dev/draft/specification/common/identity-linking/index.md): User authentication via the Identity Linking Capability, specifying direct B2C/B2B OAuth 2.0 flows (with PKCE and RFC 9207) to unlock personalized commerce data.
 - [Loyalty](https://ucp.dev/draft/specification/common/extensions/loyalty/index.md): Loyalty Extension, enabling high-fidelity member benefit recognition during catalog, cart, and checkout by defining schemas for memberships, tiers, benefits, and reward earning forecasts while managing provisional eligibility claims and enforcing data-minimization privacy rules.
 
@@ -82,6 +83,7 @@ specifications:
 - [Overview](https://ucp.dev/draft/specification/shopping/catalog/index.md): Core Catalog Capability, detailing high-level product discovery models, variant structures, merchant attribution, and real-time pricing context.
 - [Search](https://ucp.dev/draft/specification/shopping/catalog/search/index.md): Product discovery via the Search Catalog capability, specifying text queries, category browsing, and multi-attribute filtering contracts.
 - [Lookup](https://ucp.dev/draft/specification/shopping/catalog/lookup/index.md): Direct item retrieval via the Lookup Catalog capability, specifying variant resolution logic, batch identifiers, and interactive option selection.
+- [Feed](https://ucp.dev/draft/specification/shopping/catalog/feed/index.md): Bulk catalog materialization via the Catalog Feed capability, an extension of the common Feed Capability whose records are catalog Products, specifying record identity, market context, Search Filters on manifests, and supplemental feeds.
 - [REST](https://ucp.dev/draft/specification/shopping/catalog/rest/index.md): HTTP REST transport binding for the Catalog Capability, detailing search, batch lookup, and product detail endpoints with JSON payload examples.
 - [MCP](https://ucp.dev/draft/specification/shopping/catalog/mcp/index.md): Model Context Protocol (MCP) transport binding for the Catalog Capability, mapping discovery operations to JSON-RPC tools with metadata validation rules.
 

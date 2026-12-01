@@ -11,10 +11,11 @@ The Catalog capability allows platforms to search and browse business product ca
 
 ## Capabilities
 
-| Capability                                                                                                | Description                                       |
-| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| [`dev.ucp.shopping.catalog.search`](https://ucp.dev/draft/specification/shopping/catalog/search/index.md) | Search for products using query text and filters. |
-| [`dev.ucp.shopping.catalog.lookup`](https://ucp.dev/draft/specification/shopping/catalog/lookup/index.md) | Retrieve products or variants by identifier.      |
+| Capability                                                                                                | Description                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`dev.ucp.shopping.catalog.search`](https://ucp.dev/draft/specification/shopping/catalog/search/index.md) | Search for products using query text and filters.                                                                                                                   |
+| [`dev.ucp.shopping.catalog.lookup`](https://ucp.dev/draft/specification/shopping/catalog/lookup/index.md) | Retrieve products or variants by identifier.                                                                                                                        |
+| [`dev.ucp.shopping.catalog.feed`](https://ucp.dev/draft/specification/shopping/catalog/feed/index.md)     | Materialized catalog feeds for offline indexing; extends the common [Feed capability](https://ucp.dev/draft/specification/common/feed/index.md) with a record type. |
 
 ## Key Concepts
 
@@ -563,9 +564,13 @@ The Catalog Search and Catalog Lookup capabilities define the following well-kno
 
 Scope declaration, derivation, and rules for extending this set with custom scopes are defined in [Identity Linking — Scopes](https://ucp.dev/draft/specification/common/identity-linking/#scopes).
 
+[Catalog Feed](https://ucp.dev/draft/specification/shopping/catalog/feed/index.md) access is Platform-level; no user-authenticated scope is defined for it (see the common [Feed capability](https://ucp.dev/draft/specification/common/feed/#scopes)).
+
 ## Transport Bindings
 
 The capabilities above are bound to specific transport protocols:
 
 - [REST Binding](https://ucp.dev/draft/specification/shopping/catalog/rest/index.md): RESTful API mapping.
 - [MCP Binding](https://ucp.dev/draft/specification/shopping/catalog/mcp/index.md): Model Context Protocol mapping via JSON-RPC.
+
+[Catalog Feed](https://ucp.dev/draft/specification/shopping/catalog/feed/index.md) is document-based and defines no transport binding; a Platform fetches the endpoint and documents defined by the common [Feed capability](https://ucp.dev/draft/specification/common/feed/index.md) directly.
