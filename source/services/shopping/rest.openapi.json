@@ -584,7 +584,7 @@
       "get": {
         "operationId": "get_order",
         "summary": "Get Order",
-        "description": "Get the current state of an order. Returns the full order entity as a current-state snapshot. The business verifies the requesting platform created the checkout that produced this order.",
+        "description": "Get the current state of an order. Returns the full order entity as a current-state snapshot. The business MUST authenticate requests using any supported UCP mechanism (API key, OAuth 2.0, mutual TLS, or RFC 9421 HTTP Message Signatures); the empty `{}` alternative in inherited root security permits RFC 9421-signed requests rather than anonymous access.",
         "parameters": [
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
@@ -656,13 +656,13 @@
     "orderEvent": {
       "post": {
         "operationId": "order_event_webhook",
-        "security": [{}, { "api_key": [] }],
+        "security": [],
         "summary": "Order Event Webhook",
-        "description": "Merchant sends order lifecycle events to the platform's registered webhook URL. The platform provides the webhook URL during partner onboarding.",
+        "description": "Merchant sends order lifecycle events to the platform's registered webhook URL. The platform provides the webhook URL during partner onboarding. Deliveries MUST be signed using RFC 9421 HTTP Message Signatures.",
         "parameters": [
-          { "$ref": "#/components/parameters/signature" },
-          { "$ref": "#/components/parameters/signature_input" },
-          { "$ref": "#/components/parameters/content_digest" },
+          { "$ref": "#/components/parameters/webhook_signature" },
+          { "$ref": "#/components/parameters/webhook_signature_input" },
+          { "$ref": "#/components/parameters/webhook_content_digest" },
           { "$ref": "#/components/parameters/ucp_agent" },
           { "$ref": "#/components/parameters/webhook_timestamp" },
           { "$ref": "#/components/parameters/webhook_id" }
@@ -701,7 +701,7 @@
       "oauth2_bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "OAuth 2.0 access token issued by the business's authorization server, which platforms locate through RFC 9728 protected-resource metadata and RFC 8414 server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). See the Identity Linking specification."
+        "description": "OAuth 2.0 access token issued by the business's authorization server, discovered via RFC 9728 protected-resource metadata where published and RFC 8414 or OpenID Connect Discovery server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). See the Identity Linking specification."
       },
       "api_key": {
         "type": "apiKey",
@@ -824,6 +824,33 @@
           "type": "string"
         },
         "description": "Compression. The client tells the server which content-codings it supports, usually for compression."
+      },
+      "webhook_signature": {
+        "name": "Signature",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "RFC 9421 HTTP Message Signature. Required on all webhook deliveries. Format: `sig1=:<base64-signature>:`."
+      },
+      "webhook_signature_input": {
+        "name": "Signature-Input",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "RFC 9421 Signature-Input header. Required on all webhook deliveries. Format: `sig1=(\"@method\" \"@path\" ...);created=<timestamp>;keyid=\"<key-id>\"`."
+      },
+      "webhook_content_digest": {
+        "name": "Content-Digest",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Body digest per RFC 9530. Required on all webhook deliveries. Format: `sha-256=:<base64-digest>:`."
       },
       "webhook_timestamp": {
         "name": "Webhook-Timestamp",

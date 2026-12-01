@@ -367,7 +367,7 @@
       "oauth2_bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "OAuth 2.0 access token issued by the business's authorization server, which platforms locate through RFC 9728 protected-resource metadata and RFC 8414 server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). See the Identity Linking specification."
+        "description": "OAuth 2.0 access token issued by the business's authorization server, discovered via RFC 9728 protected-resource metadata where published and RFC 8414 or OpenID Connect Discovery server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). See the Identity Linking specification."
       },
       "api_key": {
         "type": "apiKey",
