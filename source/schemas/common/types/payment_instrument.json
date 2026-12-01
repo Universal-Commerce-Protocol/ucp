@@ -27,7 +27,8 @@
       "description": "The billing address associated with this payment method."
     },
     "credential": {
-      "$ref": "payment_credential.json"
+      "$ref": "payment_credential.json",
+      "ucp_response": "omit"
     },
     "display": {
       "type": "object",

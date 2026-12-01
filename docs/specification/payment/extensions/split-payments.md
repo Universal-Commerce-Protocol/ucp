@@ -247,9 +247,9 @@ platform sets `amount` to specify a contribution or omits it for
 open-amount, independent of any prior response.
 
 Instruments in the response identify what was processed by `id`,
-`handler_id`, and `type`; they do not carry `credential`. Credentials flow
-Platform → Business only, and businesses **MUST NOT** echo them back (see
-[Credential Flow & PCI Scope](../../overview/index.md#credential-flow-pci-scope)).
+`handler_id`, and `type`. Credentials flow from platform to business only and
+are not echoed in responses; see
+[Credential Flow & PCI Scope](../../overview/index.md#credential-flow-pci-scope).
 
 ## Examples
 
