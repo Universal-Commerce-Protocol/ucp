@@ -456,9 +456,8 @@ geography to Buyers in that geography.
 
 If the Platform cannot match or understand a member of a feed's `context`, it
 **SHOULD NOT** present the feed's records as though that member were absent. For
-example, a Platform that can tell only a Buyer's country **SHOULD NOT** not
-present records from a feed scoped to a postal code as valid for the whole
-country.
+example, a Platform that can tell only a Buyer's country **SHOULD NOT** present
+records from a feed scoped to a postal code as valid for the whole country.
 
 The Business **MAY** publish a record with the same identifier in more than one
 feed. Feeds are independent unless one extends another: no merge between
