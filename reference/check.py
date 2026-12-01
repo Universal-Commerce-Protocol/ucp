@@ -46,7 +46,12 @@ from starlette.routing import Route
 
 from reference import build
 from reference.business.app import Business
-from reference.business.negotiation import ProtocolError, negotiate, relevant
+from reference.business.negotiation import (
+  ProtocolError,
+  negotiate,
+  payment_handlers,
+  relevant,
+)
 from reference.platform.client import Platform, RejectedError, shop
 
 VERSION = build.ucp_version()
@@ -409,6 +414,59 @@ def check_negotiation() -> None:
     relevant(cart_active, CHECKOUT) == {},
     "relevance: checkout was not negotiated",
   )
+
+
+def check_payment_handlers() -> None:
+  """Check instrument restrictions, including omission on either side."""
+  name = "com.example.pay"
+  entry = {
+    "id": "business_handler",
+    "version": VERSION,
+    "config": {"merchant_id": "merchant_123"},
+  }
+  card = {
+    "type": "card",
+    "constraints": {"properties": {"brand": {"enum": ["visa"]}}},
+  }
+  gift_card = {"type": "gift_card"}
+  finite = {"available_instruments": [gift_card, card]}
+  cases = {
+    "both unrestricted": ({}, {}, [entry]),
+    "business unrestricted": ({}, finite, [{**entry, **finite}]),
+    "platform unrestricted": (finite, {}, [{**entry, **finite}]),
+    "finite, business order": (
+      finite,
+      {"available_instruments": [{"type": "card"}, gift_card]},
+      [{**entry, **finite}],
+    ),
+    "finite, overlap": (
+      finite,
+      {"available_instruments": [{"type": "card"}]},
+      [{**entry, "available_instruments": [card]}],
+    ),
+    "finite, disjoint": (
+      {"available_instruments": [gift_card]},
+      {"available_instruments": [card]},
+      [],
+    ),
+  }
+  for label, (ours, theirs, wanted) in cases.items():
+    business = {"ucp": {"payment_handlers": {name: [{**entry, **ours}]}}}
+    platform = {
+      "ucp": {
+        "payment_handlers": {
+          name: [{"id": "platform_handler", "version": VERSION, **theirs}]
+        }
+      }
+    }
+    before = copy.deepcopy((business, platform))
+    got = payment_handlers(business, platform)
+    expected = {name: wanted} if wanted else {}
+    expect(got == expected, f"payment handlers, {label}: {got}")
+    expect(
+      (business, platform) == before,
+      f"payment handlers, {label}: profile was mutated",
+    )
 
 
 async def funnel(transport: str, name: str, bundle: Bundle):
@@ -948,6 +1006,8 @@ async def main(update: bool) -> None:
   print("ok  generated routes and types are consistent; profiles are valid")
   check_negotiation()
   print("ok  negotiation matches the cases worked out by hand")
+  check_payment_handlers()
+  print("ok  payment handlers preserve both sides' instrument restrictions")
 
   calls, logs = {}, {}
   for transport in ("rest", "mcp"):
