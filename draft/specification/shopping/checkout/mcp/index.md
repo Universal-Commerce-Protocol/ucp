@@ -353,6 +353,8 @@ Maps to the [Update Checkout](https://ucp.dev/draft/specification/shopping/check
 
 The Platform **MUST NOT** start a new `update_checkout` operation while the Checkout is `complete_in_progress`. Duplicate requests remain subject to [Replay Protection](https://ucp.dev/draft/specification/signatures/#replay-protection). If the Business receives a new `update_checkout` request in that state, it **MUST** leave the Checkout unchanged and return the current Checkout with a recoverable error Message.
 
+For identity-linked business-populated response values, see [Business-Populated Response Values](https://ucp.dev/draft/specification/common/identity-linking/#business-populated-response-values).
+
 #### Input Schema
 
 - `id` (String): **Required**. The ID of the checkout session to update.

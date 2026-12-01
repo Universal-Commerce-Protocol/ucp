@@ -3903,6 +3903,8 @@ Request annotations determine whether the platform may send a field; they do not
 
 Identity linking provides the authenticated user context for these values. When the request is user-authenticated, a business **MAY** return the user's loyalty membership in `loyalty` (see [Loyalty](https://ucp.dev/draft/specification/common/extensions/loyalty/index.md)), saved payment instruments in `payment.instruments[]` (see [Checkout](https://ucp.dev/draft/specification/shopping/checkout/index.md)), or buyer profile data in `buyer`, subject to the limits below.
 
+Scalar profile fields connected to the authenticated user, such as `buyer.email`, `buyer.phone_number`, `buyer.first_name`, and `buyer.last_name`, use their normal schema-defined values; the base buyer schema does not define separate selectable ids for email addresses or phone numbers. Fulfillment destination selection remains governed by the [Fulfillment](https://ucp.dev/draft/specification/shopping/extensions/fulfillment/index.md) contract. Identity linking alone neither authorizes nor prohibits proactive disclosure of the precise address nor recipient-contact fields of an unselected saved fulfillment destination. Any such disclosure remains subject to the applicable response contract and the data-minimization guidance in this section.
+
 Businesses **MUST NOT** return stored user-specific state unless the request is user-authenticated and authorized for the operation. They **MUST** only return values that belong to the authenticated user and are appropriate for the current transaction, and **SHOULD** limit them to the data needed for that transaction. Platforms **MUST** treat returned business-owned identifiers as opaque and business-scoped, and **MUST NOT** infer raw credentials from a display value.
 
 ### UCP and OAuth
@@ -9876,6 +9878,8 @@ Content-Type: application/json
 
 Fulfillment is an extension to the checkout capability. The Platform submits Buyer inputs such as desired fulfillment method types, shipping addresses, and Business Location selections; the Business returns the resulting fulfillment state.
 
+For identity-linked business-populated response values, see [Business-Populated Response Values](https://ucp.dev/draft/specification/common/identity-linking/#business-populated-response-values).
+
 ```json
 PUT /checkout-sessions/{id} HTTP/1.1
 UCP-Agent: profile="https://platform.example/profile"
@@ -11302,6 +11306,8 @@ Maps to the [Get Checkout](https://ucp.dev/draft/specification/shopping/checkout
 Maps to the [Update Checkout](https://ucp.dev/draft/specification/shopping/checkout/#update-checkout) operation.
 
 The Platform **MUST NOT** start a new `update_checkout` operation while the Checkout is `complete_in_progress`. Duplicate requests remain subject to [Replay Protection](https://ucp.dev/draft/specification/signatures/#replay-protection). If the Business receives a new `update_checkout` request in that state, it **MUST** leave the Checkout unchanged and return the current Checkout with a recoverable error Message.
+
+For identity-linked business-populated response values, see [Business-Populated Response Values](https://ucp.dev/draft/specification/common/identity-linking/#business-populated-response-values).
 
 #### Input Schema
 

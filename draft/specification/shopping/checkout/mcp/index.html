@@ -5203,6 +5203,8 @@ Checkout is <code>complete_in_progress</code>. Duplicate requests remain subject
 <a href="../../../signatures/#replay-protection">Replay Protection</a>. If the Business receives a
 new <code>update_checkout</code> request in that state, it <strong>MUST</strong> leave the Checkout
 unchanged and return the current Checkout with a recoverable error Message.</p>
+<p>For identity-linked business-populated response values, see
+<a href="../../../common/identity-linking/#business-populated-response-values">Business-Populated Response Values</a>.</p>
 <h4 id="input-schema_2">Input Schema<a class="headerlink" href="#input-schema_2" title="Permanent link">&para;</a></h4>
 <ul>
 <li><code>id</code> (String): <strong>Required</strong>. The ID of the checkout session to update.</li>

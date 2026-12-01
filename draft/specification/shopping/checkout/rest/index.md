@@ -323,6 +323,8 @@ Content-Type: application/json
 
 Fulfillment is an extension to the checkout capability. The Platform submits Buyer inputs such as desired fulfillment method types, shipping addresses, and Business Location selections; the Business returns the resulting fulfillment state.
 
+For identity-linked business-populated response values, see [Business-Populated Response Values](https://ucp.dev/draft/specification/common/identity-linking/#business-populated-response-values).
+
 ```json
 PUT /checkout-sessions/{id} HTTP/1.1
 UCP-Agent: profile="https://platform.example/profile"
