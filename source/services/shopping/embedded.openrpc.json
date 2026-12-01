@@ -309,7 +309,26 @@
                   "description": "Partial checkout update with payment credential.",
                   "properties": {
                     "payment": {
-                      "$ref": "#/components/schemas/payment_instruments"
+                      "allOf": [
+                        { "$ref": "#/components/schemas/payment_instruments" },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "instruments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "credential": {
+                                    "$ref": "../../schemas/common/types/payment_credential.json",
+                                    "description": "Payment credential collected by the host for the selected instrument."
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
