@@ -1574,15 +1574,15 @@ confirmation details.
 Represents a specific method of payment (e.g., a specific credit card, bank
 account, or wallet credential) available to the buyer.
 
-{{ schema_fields('payment_instrument', 'embedded-checkout') }}
+{{ schema_fields('payment_instrument_req', 'embedded-checkout') }}
 
 #### Selected Payment Instrument
 
-{{ extension_schema_fields('../common/types/payment_instrument.json#/$defs/selected_payment_instrument', 'embedded-checkout') }}
+{{ extension_schema_fields('../common/types/payment_instrument.json#/$defs/selected_payment_instrument', 'embedded-checkout', direction='request') }}
 
 ### Card Payment Instrument
 
-{{ schema_fields('types/card_payment_instrument', 'embedded-checkout') }}
+{{ schema_fields('types/card_payment_instrument_req', 'embedded-checkout') }}
 
 ### Payment Credential
 
