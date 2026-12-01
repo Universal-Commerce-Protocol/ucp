@@ -106,15 +106,21 @@ already has (see [Scoping a Question](index.md#scoping-a-question)).
           ]
         }
       },
-      "answer": {
-        "plain": "Sale items can be returned within 14 days of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details.",
-        "markdown": "Sale items can be returned within **14 days** of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details."
-      },
-      "links": [
+      "entries": [
         {
-          "type": "refund_policy",
-          "url": "https://business.example.com/policies/refunds",
-          "title": "Refund Policy"
+          "type": "answer",
+          "content": {
+            "plain": "Sale items can be returned within 14 days of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details.",
+            "markdown": "Sale items can be returned within **14 days** of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details.",
+            "html": "Sale items can be returned within <strong>14 days</strong> of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details."
+          },
+          "links": [
+            {
+              "type": "refund_policy",
+              "url": "https://business.example.com/policies/refunds",
+              "title": "Refund Policy"
+            }
+          ]
         }
       ]
     }
@@ -122,18 +128,18 @@ already has (see [Scoping a Question](index.md#scoping-a-question)).
 
 #### Multi-turn Example
 
-A Business that supports multi-turn conversations returns a `conversation`
-whose opaque `id` the Platform replays on the next turn. Turn 1 omits
-`conversation` (a new conversation); turn 2 replays the identifier to build
-on it.
+A Business that supports multi-turn conversations returns an opaque `id` that
+the Platform replays on the next turn. Turn 1 omits `id` (a new
+conversation); turn 2 replays the identifier to build on it.
 
-Turn 1, request — a new conversation (no `conversation`):
+Turn 1, request — a new conversation (no `id`):
 
 <!-- ucp:example schema=common/ask def=ask_request op=create direction=request -->
 ```json
 POST /ask HTTP/1.1
 Host: business.example.com
 Content-Type: application/json
+Idempotency-Key: 3f2b8c1e-5d4a-4e9b-8a7c-2c6d1e0f9b3a
 
 {
   "query": "Is this jacket warm enough for winter?",
@@ -154,10 +160,17 @@ Turn 1, response — the Business issues a conversation identifier:
       ]
     }
   },
-  "answer": {
-    "plain": "Yes — it's insulated for sub-zero conditions and rated for harsh winter use."
-  },
-  "conversation": { "id": "conv_9a3f2e7b", "expires_at": "2026-06-22T18:30:00Z" }
+  "id": "conv_9a3f2e7b",
+  "expires_at": "2026-06-22T18:30:00Z",
+  "entries": [
+    {
+      "id": "ent_02",
+      "type": "answer",
+      "content": {
+        "plain": "Yes — it's insulated for sub-zero conditions and rated for harsh winter use."
+      }
+    }
+  ]
 }
 ```
 
@@ -172,7 +185,7 @@ Idempotency-Key: 7c9e6679-7425-40de-944b-e07fc1f90ae7
 
 {
   "query": "And is it waterproof?",
-  "conversation": { "id": "conv_9a3f2e7b" }
+  "id": "conv_9a3f2e7b"
 }
 ```
 
@@ -189,17 +202,83 @@ Turn 2, response:
       ]
     }
   },
-  "answer": {
-    "plain": "It's water-resistant with a durable water-repellent finish — good for snow and light rain, though not fully waterproof."
-  },
-  "conversation": { "id": "conv_9a3f2e7b", "expires_at": "2026-06-22T18:30:00Z" }
+  "id": "conv_9a3f2e7b",
+  "expires_at": "2026-06-22T18:30:00Z",
+  "entries": [
+    {
+      "id": "ent_04",
+      "type": "answer",
+      "content": {
+        "plain": "It's water-resistant with a durable water-repellent finish — good for snow and light rain, though not fully waterproof."
+      }
+    }
+  ]
 }
 ```
+
+#### History Read Example
+
+A Business that serves history returns it for `id` without `query` (see
+[History](index.md#history)). Here the Platform asks for two entries at a
+time. The read appends nothing, so it needs no idempotency key.
+
+=== "Request"
+
+    Request — read without a cursor; this Business starts at the first retained
+    entry:
+
+    <!-- ucp:example schema=common/ask def=ask_request op=create direction=request -->
+    ```json
+    POST /ask HTTP/1.1
+    Host: business.example.com
+    Content-Type: application/json
+
+    {
+      "id": "conv_9a3f2e7b",
+      "pagination": { "limit": 2 }
+    }
+    ```
+
+=== "Response"
+
+    Response — both sides of turn 1, with the answer's entry `id` unchanged from
+    the turn 1 response; `cursor` reads turn 2:
+
+    <!-- ucp:example schema=common/ask def=ask_response op=read -->
+    ```json
+    {
+      "ucp": {
+        "version": "{{ ucp_version }}",
+        "capabilities": {
+          "dev.ucp.common.ask": [
+            {"version": "{{ ucp_version }}"}
+          ]
+        }
+      },
+      "id": "conv_9a3f2e7b",
+      "expires_at": "2026-06-22T18:30:00Z",
+      "entries": [
+        {
+          "id": "ent_01",
+          "type": "query",
+          "content": { "plain": "Is this jacket warm enough for winter?" }
+        },
+        {
+          "id": "ent_02",
+          "type": "answer",
+          "content": {
+            "plain": "Yes — it's insulated for sub-zero conditions and rated for harsh winter use."
+          }
+        }
+      ],
+      "pagination": { "cursor": "cur_after_ent_02", "has_next_page": true }
+    }
+    ```
 
 #### "Can't Answer" Example
 
 When the Business cannot address the question, the response is still HTTP 200
-with a populated `answer` stating the limitation.
+with an `answer` entry stating the limitation.
 
 <!-- ucp:example schema=common/ask def=ask_response op=read -->
 ```json
@@ -212,9 +291,14 @@ with a populated `answer` stating the limitation.
       ]
     }
   },
-  "answer": {
-    "plain": "I don't have information about competitor pricing. For questions about this store's products, I can help with policies, materials, fit, and availability."
-  }
+  "entries": [
+    {
+      "type": "answer",
+      "content": {
+        "plain": "I don't have information about competitor pricing. For questions about this store's products, I can help with policies, materials, fit, and availability."
+      }
+    }
+  ]
 }
 ```
 
@@ -229,13 +313,17 @@ The following headers are defined for the HTTP binding.
 {{ header_requirements('ucp_agent') }}
 
 * **Idempotency-Key**: The Common service declares `Idempotency-Key` as an
-    optional request header. A Platform **SHOULD** include it on any request
-    that carries a `conversation`, and **MAY** include it on any other (see
+    optional request header. A Platform **SHOULD** include a fresh key on each
+    logical submission, including a first turn without `id`, and reuse it
+    only to retry that identical request; a read needs no key, and a read
+    that reuses one can return a stale cached result (see
     [Conversation](index.md#conversation)). When present, the Business
     **MUST**:
     1. Store the key with the result for at least 24 hours.
     2. Return the cached result for a duplicate key whose request body matches
-       the original, without appending a second turn.
+       the original, without appending a second turn or starting a second
+       conversation, and only to the extent the current request is authorized
+       to access it.
     3. Return `409 Conflict` if the key is reused with a mismatched body.
     See [Message Signatures — Replay Protection](../../signatures.md#replay-protection)
     for the full payload-matching contract.
@@ -250,20 +338,21 @@ Use HTTP status codes for protocol-level issues that prevent request processing:
 
 | Status | Meaning |
 | :--- | :--- |
-| 400 | Bad Request - Malformed JSON or missing required parameters |
+| 400 | Bad Request - Malformed JSON or missing required parameters, including a request that carries no active selector (see [Operation](index.md#operation)) |
 | 401 | Unauthorized - Missing or invalid authentication |
 | 429 | Too Many Requests - Rate limited |
 | 500 | Internal Server Error |
 
 ### Business Outcomes
 
-Ask business outcomes return HTTP 200 with the UCP envelope and a populated
-`answer`. Per-answer warnings or info notes ride in the optional `messages`
-array. See
+Ask business outcomes return HTTP 200 with the UCP envelope and `entries` —
+at least one `answer` entry for a submission, absent a negotiated extension
+that defers answering. Per-answer warnings or info notes, and history warnings,
+ride in the optional `messages` array. See
 [Ask Overview](index.md#messages-and-error-handling) for message semantics.
 
 Capability-negotiation failures instead return the core UCP error result without
-`answer`, still using HTTP 200; see
+`entries`, still using HTTP 200; see
 [Error Handling](../../overview/index.md#error-handling).
 
 #### Example: Answer with a Disclosure Warning
@@ -284,21 +373,27 @@ defers to the binding source.
       ]
     }
   },
-  "answer": {
-    "plain": "This nut butter is made with almonds. For complete allergen information, please consult the on-product allergen disclosure, which is the authoritative source.",
-    "markdown": "This nut butter is made with almonds. For complete allergen information, please consult the on-product allergen disclosure, which is the authoritative source."
-  },
-  "links": [
+  "entries": [
     {
-      "type": "faq",
-      "url": "https://business.example.com/faq/allergens",
-      "title": "Allergen FAQ"
+      "type": "answer",
+      "content": {
+        "plain": "This nut butter is made with almonds. For complete allergen information, please consult the on-product allergen disclosure, which is the authoritative source.",
+        "markdown": "This nut butter is made with almonds. For complete allergen information, please consult the on-product allergen disclosure, which is the authoritative source."
+      },
+      "links": [
+        {
+          "type": "faq",
+          "url": "https://business.example.com/faq/allergens",
+          "title": "Allergen FAQ"
+        }
+      ]
     }
   ],
   "messages": [
     {
       "type": "warning",
       "code": "allergens",
+      "path": "$.entries[0]",
       "content": "**Contains: tree nuts.** Produced in a facility that also processes peanuts, milk, and soy.",
       "content_type": "markdown",
       "presentation": "disclosure"
@@ -313,9 +408,9 @@ defers to the binding source.
 
 {{ extension_schema_fields('ucp.json#/$defs/response_ask_schema', 'common/ask/rest') }}
 
-### Conversation {: #conversation }
+### Ask Entry {: #ask-entry }
 
-{{ extension_schema_fields('ask.json#/$defs/conversation', 'common/ask/rest') }}
+{{ extension_schema_fields('ask.json#/$defs/entry', 'common/ask/rest') }}
 
 ### Error Response {: #error-response }
 
@@ -329,10 +424,12 @@ A conforming REST transport implementation **MUST**:
    `POST /ask` under the `dev.ucp.common` service's REST `endpoint`.
 2. Validate request bodies against the [Ask schema](index.md).
 3. Return HTTP 200 for every well-formed, authorized, in-limits request; convey
-   business outcomes through the `answer` and `messages` array, and use HTTP
-   error status codes only for transport-level issues (authentication, rate
-   limiting, unavailability, malformed input).
-4. Return a populated `answer` for every Ask business outcome. A "can't answer"
-   outcome is a populated `answer` that states the limitation plainly, **not**
-   an omitted field, error code, or non-2xx status. Capability-negotiation
-   failures instead return the core UCP error result without `answer`.
+   Ask business outcomes through `entries` and the optional `messages` array,
+   and use HTTP error status codes only for transport-level issues
+   (authentication, rate limiting, unavailability, malformed input).
+4. Absent a negotiated extension that defers answering, return at least one
+   `answer` entry for every submission that yields an Ask business outcome. A
+   "can't answer" outcome is an `answer` entry that states the limitation
+   plainly, **not** an omitted entry, error code, or non-2xx status. A history
+   read may return empty `entries`. Capability-negotiation failures instead
+   return the core UCP error result without `entries`.

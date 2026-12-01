@@ -86,9 +86,12 @@ request in `ask`:
 
 The Common service's `meta` also defines an optional `idempotency-key`, the MCP
 counterpart of the HTTP `Idempotency-Key` header. A Platform **SHOULD** include
-`meta["idempotency-key"]` on any request that carries a `conversation`, and
-**MAY** include it on any other; see [Conversation](index.md#conversation) for
-the retry contract.
+a fresh `meta["idempotency-key"]` on each logical submission, including a
+first turn without `id`, and reuse it only to retry that identical request; a
+read needs no key, and a read that reuses one can return a stale cached
+result. A cached result is returned only to the extent the current request is
+authorized to access it; see [Conversation](index.md#conversation) for the
+retry contract.
 
 ## Tools
 
@@ -167,15 +170,21 @@ already has (see [Scoping a Question](index.md#scoping-a-question)).
               ]
             }
           },
-          "answer": {
-            "plain": "Sale items can be returned within 14 days of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details.",
-            "markdown": "Sale items can be returned within **14 days** of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details."
-          },
-          "links": [
+          "entries": [
             {
-              "type": "refund_policy",
-              "url": "https://business.example.com/policies/refunds",
-              "title": "Refund Policy"
+              "type": "answer",
+              "content": {
+                "plain": "Sale items can be returned within 14 days of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details.",
+                "markdown": "Sale items can be returned within **14 days** of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details.",
+                "html": "Sale items can be returned within <strong>14 days</strong> of delivery for store credit. Items returned to a different region may be subject to local return rules — see the refund policy for details."
+              },
+              "links": [
+                {
+                  "type": "refund_policy",
+                  "url": "https://business.example.com/policies/refunds",
+                  "title": "Refund Policy"
+                }
+              ]
             }
           ]
         }
@@ -185,12 +194,11 @@ already has (see [Scoping a Question](index.md#scoping-a-question)).
 
 #### Multi-turn Example
 
-A Business that supports multi-turn conversations returns a `conversation`
-whose opaque `id` the Platform replays on the next turn. Turn 1 omits
-`conversation` (a new conversation); turn 2 replays the identifier to build
-on it.
+A Business that supports multi-turn conversations returns an opaque `id` that
+the Platform replays on the next turn. Turn 1 omits `id` (a new
+conversation); turn 2 replays the identifier to build on it.
 
-Turn 1, request — a new conversation (no `conversation`):
+Turn 1, request — a new conversation (no `id`):
 
 <!-- ucp:example schema=common/ask def=ask_request op=create direction=request extract=$.params.arguments.ask -->
 ```json
@@ -204,7 +212,8 @@ Turn 1, request — a new conversation (no `conversation`):
       "meta": {
         "ucp-agent": {
           "profile": "https://platform.example/profiles/v2026-01/agent.json"
-        }
+        },
+        "idempotency-key": "3f2b8c1e-5d4a-4e9b-8a7c-2c6d1e0f9b3a"
       },
       "ask": {
         "query": "Is this jacket warm enough for winter?",
@@ -232,10 +241,17 @@ Turn 1, response — the Business issues a conversation identifier:
           ]
         }
       },
-      "answer": {
-        "plain": "Yes — it's insulated for sub-zero conditions and rated for harsh winter use."
-      },
-      "conversation": { "id": "conv_9a3f2e7b", "expires_at": "2026-06-22T18:30:00Z" }
+      "id": "conv_9a3f2e7b",
+      "expires_at": "2026-06-22T18:30:00Z",
+      "entries": [
+        {
+          "id": "ent_02",
+          "type": "answer",
+          "content": {
+            "plain": "Yes — it's insulated for sub-zero conditions and rated for harsh winter use."
+          }
+        }
+      ]
     }
   }
 }
@@ -260,7 +276,7 @@ Turn 2, request — replay the identifier to continue:
       },
       "ask": {
         "query": "And is it waterproof?",
-        "conversation": { "id": "conv_9a3f2e7b" }
+        "id": "conv_9a3f2e7b"
       }
     }
   }
@@ -284,19 +300,101 @@ Turn 2, response:
           ]
         }
       },
-      "answer": {
-        "plain": "It's water-resistant with a durable water-repellent finish — good for snow and light rain, though not fully waterproof."
-      },
-      "conversation": { "id": "conv_9a3f2e7b", "expires_at": "2026-06-22T18:30:00Z" }
+      "id": "conv_9a3f2e7b",
+      "expires_at": "2026-06-22T18:30:00Z",
+      "entries": [
+        {
+          "id": "ent_04",
+          "type": "answer",
+          "content": {
+            "plain": "It's water-resistant with a durable water-repellent finish — good for snow and light rain, though not fully waterproof."
+          }
+        }
+      ]
     }
   }
 }
 ```
 
+#### History Read Example
+
+A Business that serves history returns it for `id` without `query` (see
+[History](index.md#history)). Here the Platform resumes from the cursor of an
+earlier read. The read appends nothing, so it needs no idempotency key.
+
+=== "Request"
+
+    Request — resume after turn 1:
+
+    <!-- ucp:example schema=common/ask def=ask_request op=create direction=request extract=$.params.arguments.ask -->
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "method": "tools/call",
+      "params": {
+        "name": "ask_business",
+        "arguments": {
+          "meta": {
+            "ucp-agent": {
+              "profile": "https://platform.example/profiles/v2026-01/agent.json"
+            }
+          },
+          "ask": {
+            "id": "conv_9a3f2e7b",
+            "pagination": { "cursor": "cur_after_ent_02", "limit": 2 }
+          }
+        }
+      }
+    }
+    ```
+
+=== "Response"
+
+    Response — both sides of turn 2, with the answer's entry `id` unchanged from
+    the turn 2 response; nothing newer is recorded yet:
+
+    <!-- ucp:example schema=common/ask def=ask_response op=read direction=response extract=$.result.structuredContent -->
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "result": {
+        "structuredContent": {
+          "ucp": {
+            "version": "{{ ucp_version }}",
+            "capabilities": {
+              "dev.ucp.common.ask": [
+                {"version": "{{ ucp_version }}"}
+              ]
+            }
+          },
+          "id": "conv_9a3f2e7b",
+          "expires_at": "2026-06-22T18:30:00Z",
+          "entries": [
+            {
+              "id": "ent_03",
+              "type": "query",
+              "content": { "plain": "And is it waterproof?" }
+            },
+            {
+              "id": "ent_04",
+              "type": "answer",
+              "content": {
+                "plain": "It's water-resistant with a durable water-repellent finish — good for snow and light rain, though not fully waterproof."
+              }
+            }
+          ],
+          "pagination": { "cursor": "cur_after_ent_04", "has_next_page": false }
+        }
+      }
+    }
+    ```
+
 #### "Can't Answer" Example
 
 When the Business cannot address the question, the response is still a
-successful result with a populated `answer` stating the limitation.
+successful result with an `answer` entry stating the limitation.
 
 <!-- ucp:example schema=common/ask def=ask_response op=read direction=response extract=$.result.structuredContent -->
 ```json
@@ -313,9 +411,14 @@ successful result with a populated `answer` stating the limitation.
           ]
         }
       },
-      "answer": {
-        "plain": "I don't have information about competitor pricing. For questions about this store's products, I can help with policies, materials, fit, and availability."
-      }
+      "entries": [
+        {
+          "type": "answer",
+          "content": {
+            "plain": "I don't have information about competitor pricing. For questions about this store's products, I can help with policies, materials, fit, and availability."
+          }
+        }
+      ]
     }
   }
 }
@@ -328,19 +431,21 @@ UCP uses a two-layer error model separating transport errors from business outco
 ### Transport Errors
 
 Transport-level failures (authentication, rate limiting, unavailability) that
-prevent request processing are returned as JSON-RPC `error`. See the
-[Core Specification](../../overview/index.md#error-codes) for the complete error code
-registry and JSON-RPC error code mappings.
+prevent request processing are returned as JSON-RPC `error`, as are tool
+inputs that carry no active selector (see [Operation](index.md#operation)).
+See the [Core Specification](../../overview/index.md#error-codes) for the
+complete error code registry and JSON-RPC error code mappings.
 
 ### Business Outcomes
 
 Ask business outcomes return a successful JSON-RPC result with the UCP envelope
-and a populated `answer`. Per-answer warnings or info notes ride in the optional
-`messages` array. See
+and `entries` — at least one `answer` entry for a submission, absent a negotiated
+extension that defers answering. Per-answer warnings or info notes, and
+history warnings, ride in the optional `messages` array. See
 [Ask Overview](index.md#messages-and-error-handling) for message semantics.
 
 Capability-negotiation failures instead return the core UCP error result without
-`answer`; see
+`entries`, still using a successful JSON-RPC result; see
 [Error Handling](../../overview/index.md#error-handling).
 
 #### Example: Answer with a Disclosure Warning
@@ -365,21 +470,27 @@ defers to the binding source.
           ]
         }
       },
-      "answer": {
-        "plain": "This nut butter is made with almonds. For complete allergen information, please consult the on-product allergen disclosure, which is the authoritative source.",
-        "markdown": "This nut butter is made with almonds. For complete allergen information, please consult the on-product allergen disclosure, which is the authoritative source."
-      },
-      "links": [
+      "entries": [
         {
-          "type": "faq",
-          "url": "https://business.example.com/faq/allergens",
-          "title": "Allergen FAQ"
+          "type": "answer",
+          "content": {
+            "plain": "This nut butter is made with almonds. For complete allergen information, please consult the on-product allergen disclosure, which is the authoritative source.",
+            "markdown": "This nut butter is made with almonds. For complete allergen information, please consult the on-product allergen disclosure, which is the authoritative source."
+          },
+          "links": [
+            {
+              "type": "faq",
+              "url": "https://business.example.com/faq/allergens",
+              "title": "Allergen FAQ"
+            }
+          ]
         }
       ],
       "messages": [
         {
           "type": "warning",
           "code": "allergens",
+          "path": "$.entries[0]",
           "content": "**Contains: tree nuts.** Produced in a facility that also processes peanuts, milk, and soy.",
           "content_type": "markdown",
           "presentation": "disclosure"
@@ -409,10 +520,12 @@ A conforming MCP transport implementation **MUST**:
    the `ask_business` tool at the `dev.ucp.common` service's MCP `endpoint`.
 3. Validate tool inputs against the [Ask schema](index.md).
 4. Return a successful JSON-RPC result for every well-formed, authorized,
-   in-limits request; convey business outcomes through the `answer` and
-   `messages` array, and use JSON-RPC errors only for transport-level issues
-   (authentication, rate limiting, unavailability, malformed input).
-5. Return a populated `answer` for every Ask business outcome. A "can't answer"
-   outcome is a populated `answer` that states the limitation plainly, **not**
-   an omitted field, error code, or JSON-RPC error. Capability-negotiation
-   failures instead return the core UCP error result without `answer`.
+   in-limits request; convey Ask business outcomes through `entries` and the
+   optional `messages` array, and use JSON-RPC errors only for transport-level
+   issues (authentication, rate limiting, unavailability, malformed input).
+5. Absent a negotiated extension that defers answering, return at least one
+   `answer` entry for every submission that yields an Ask business outcome. A
+   "can't answer" outcome is an `answer` entry that states the limitation
+   plainly, **not** an omitted entry, error code, or JSON-RPC error. A history
+   read may return empty `entries`. Capability-negotiation failures instead
+   return the core UCP error result without `entries`.
