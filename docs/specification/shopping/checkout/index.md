@@ -485,23 +485,31 @@ carried in a namespaced [Signal](#signals). The attestation must cover the
 current Checkout and be valid when the Business accepts
 [Complete Checkout](#complete-checkout).
 
-1. **The shipping destination changes from D to D2.** On Update Checkout,
-    the Business recomputes the digest of the covered facts. The attestation
-    for D no longer applies, so the Business returns `incomplete` with a
-    recoverable `signal` error identifying the required evidence. The
-    Platform submits a fresh attestation for D2 through Update Checkout.
+1. **The shipping destination changes from D to D2.** The covered facts are
+    the facts the attestation is bound to, such as the ship-to address and
+    the counterparties. On Update Checkout, the Business recomputes the
+    binding, its hash of the covered facts. The binding no longer matches
+    the attestation for D, so the Business returns `incomplete` with a
+    recoverable `error` message with code `signal` and `path`
+    `$.signals['com.example.screening_attestation']`, identifying the
+    required evidence. The Platform submits a fresh attestation for D2
+    through Update Checkout. A Platform that already has refreshed evidence
+    may include the new attestation in the same Update Checkout that
+    changes the destination from D to D2.
 2. **The attestation expires after `ready_for_complete`.** With no
     intervening Update Checkout, the Business checks expiry before accepting
     Complete Checkout. If the attestation has expired, the Business returns
-    `incomplete` with the same recoverable `signal` error. The Platform
-    refreshes the evidence through Update Checkout. Once the Checkout
-    returns to `ready_for_complete`, the Platform submits a new Complete
-    Checkout with a fresh idempotency key.
+    `incomplete` with the same recoverable `error` message with code
+    `signal`. The Platform refreshes the evidence through Update Checkout.
+    Once the Checkout returns to `ready_for_complete`, the Platform submits
+    a new Complete Checkout with a fresh idempotency key.
 
 Under the policy in this example, expiry after acceptance leaves an
-[accepted operation](#accepted-completion) in progress. The Business can also
-warn the Platform before the attestation expires so it has time to refresh
-the evidence.
+[accepted operation](#accepted-completion) in progress. Before the
+attestation's own expiry, the Business can also return an `info` message
+with code `signal` on the same `path` to warn the Platform. Per
+[Signals](../../overview/index.md#signals), an `info` message is advisory
+and non-blocking, so the Platform can refresh the evidence early.
 
 ### Error Handling
 
