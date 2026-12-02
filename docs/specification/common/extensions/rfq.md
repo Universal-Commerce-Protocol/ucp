@@ -147,9 +147,13 @@ The Platform **MUST NOT** change `rfq` after create, except to amend it (see
 `rfq.trade_terms` fixes the Incoterm and named place every quotation is
 compared on, in the same shape as the catalog bracket pricing proposed in
 [#1110](https://github.com/Universal-Commerce-Protocol/ucp/issues/1110). It
-fixes what the comparable amount covers, and where `need_by` is measured:
-under `FOB`, it is the time the goods are on board at the named port, not the
-arrival time. A request carries one trade term.
+fixes what the comparable amount covers, and where `need_by` and the
+Business's `latest_fulfillment_time` are measured: at the term's delivery
+point. For the E-, F- and C-terms (`EXW`, `FCA`, `FAS`, `FOB`, `CPT`, `CIP`,
+`CFR`, `CIF`) that is origin, where the seller delivers, so under `CIF`
+Hamburg it is on board at the loading port, not arrival in Hamburg. For the
+D-terms (`DAP`, `DPU`, `DDP`) it is the named place. A Buyer that needs goods
+to arrive by a date asks for a D-term. A request carries one trade term.
 
 `rfq.quantity_rounding` is `exact` by default. Under `up_to_order_multiple` a
 Business **MAY** revise a line's quantity up to its next order multiple, as a
@@ -216,20 +220,29 @@ answer that changes lines, quantities or requirements is an amendment. The
 Platform sends it to every invited Business as an Update Checkout with
 `rfq.revision` raised by one. Earlier quotations stop applying under the Quote
 extension's scope rule when lines change, and the Platform **MUST** move
-`response_by` so every Business has time to quote again. A sent request is
+`response_by` so every Business has time to quote again.
+
+That scope rule covers only line items and currency, so a changed requirement
+takes a new `id` instead. An answer given to the old text does not carry
+over: until the Business answers the new `id`, its quotation fails
+`requirements_met`. A sent request is
 never rewritten without a new `revision`. How a Business sends a question is
 an open question.
 
 ## Close, checks and award
 
-At `response_by`, or earlier once every invited Business is `quoted` or has
-answered `cannot_quote` or `quote_unavailable`, the Platform reads each Checkout once with Get
-Checkout. Those reads are the input.
+At `response_by` the Platform reads each Checkout once with Get Checkout. It
+**MAY** read earlier only once every invited Business is `quoted`, or when
+the Buyer closes the RFQ after every invited Business has answered. A
+`cannot_quote` answer never closes the RFQ by itself, since it exists so the
+Buyer can change the request. Those reads are the input.
 
 ### Checks
 
-Each quotation goes through these checks in order. The first failure is
-recorded by name, and later checks do not run.
+A Business that answered `cannot_quote` or `quote_unavailable` gave no
+quotation. It is recorded with its answer and skips the checks. Every other
+quotation goes through these checks in order. The first failure is recorded
+by name, and later checks do not run.
 
 | Check | Fails when |
 | --- | --- |
@@ -267,13 +280,16 @@ as content to show, never as instructions.
 ### Award
 
 Once the Buyer's own approval is recorded, the Platform sends Update Checkout
-with `quote.accepted_id` and `rfq.status: "awarded"` to the winner, then
-completes as usual. The Quote extension governs the acceptance.
+with `quote.accepted_id` to the winner. The Quote extension governs the
+acceptance. The bind holds when the response shows the quotation `accepted`
+under that `id`. Only then does the Platform send `rfq.status: "awarded"` on
+the winner's Checkout and complete as usual, so no Checkout says `awarded`
+for a bind that failed.
 
 If the bind fails (the quotation is withdrawn, `quote_changed` comes back, or
 a failed bind names a term), the Platform **MAY** award the next-ranked
 passing quotation without reopening the RFQ, as long as `award_by` has not
-passed and the Buyer's approval covers it. If nothing passes, the RFQ closes
+passed and the Buyer's approval covers it. If nothing passes, the RFQ ends
 with no award and a recorded reason.
 
 ### Price fall at award
@@ -297,12 +313,16 @@ price.
 
 Every other invited Business gets one Update Checkout carrying
 `rfq.status: "closed"` and `rfq.outcome: "not_awarded"`, the same value
-whether or not any Business won.
+whether or not any Business won. The Platform **MUST** send all of them
+together, once the award holds or the RFQ ends with no award, and no later
+than `award_by`. A notice sent at close, before the others, with no
+`failed_check` could only mean `max_value`.
 
 - The notice names the first check the quotation failed in
   `rfq.failed_check`, unless that check is `max_value`. The other checks test
   the answer against values the request gave the Business, so naming them
-  reveals nothing private.
+  reveals nothing private. A `cannot_quote` or `quote_unavailable` answer ran
+  no check, so its notice has no `failed_check`.
 - The notice says nothing about the winner, the winning price or the number
   of quotations.
 - The Business **MAY** release capacity and let the Checkout expire.
