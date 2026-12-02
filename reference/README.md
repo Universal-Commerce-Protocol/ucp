@@ -97,13 +97,19 @@ def complete_checkout(call: Call) -> models.Checkout:
 ```
 
 The comment marks where your own logic goes. The store's rules read the same
-way. A checkout is ready once the Buyer's email is known and the Platform
-supports a payment handler this store offers:
+way. This store allows empty checkouts while items are being collected, but
+requires at least one item before completion. Free orders with items are
+allowed. A checkout is ready once it has an item, the Buyer's email is known,
+and the Platform supports a payment handler this store offers:
 
 ```python
     if not (checkout.buyer and checkout.buyer.email):
       errors.append(
         _error(call, "missing", "Buyer email is required.", "$.buyer.email")
+      )
+    if not checkout.line_items:
+      errors.append(
+        _error(call, "missing", "Add at least one item.", "$.line_items")
       )
     if not call.ucp["payment_handlers"]:
       errors.append(

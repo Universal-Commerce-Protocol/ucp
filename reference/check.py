@@ -36,6 +36,7 @@ import tempfile
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+from unittest.mock import patch
 
 import httpx2
 from jsonschema import Draft202012Validator
@@ -53,6 +54,7 @@ from reference.business.negotiation import (
   payment_handlers,
   relevant,
 )
+from reference.business.store import DISCOUNT_CODES
 from reference.platform.client import Platform, RejectedError, shop
 
 VERSION = build.ucp_version()
@@ -846,6 +848,65 @@ async def check_payment_readiness(transport: str, bundle: Bundle):
     return platform.calls
 
 
+async def check_empty_checkout(transport: str, bundle: Bundle):
+  """Allow empty checkouts to exist, but require an item before completion."""
+  line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
+  empty = {"line_items": [], "buyer": BUYER}
+  payment = {
+    "payment": {
+      "instruments": [
+        {"id": "i1", "handler_id": "mock_pay", "type": "mock_instrument"}
+      ]
+    }
+  }
+  async with world(transport, "discount") as platform:
+    for source in ("inline", "cart", "update"):
+      if source == "cart":
+        cart = await platform.send("create_cart", empty)
+        checkout = await platform.send(
+          "create_checkout", {"cart_id": cart["id"]}
+        )
+      elif source == "update":
+        checkout = await platform.send(
+          "create_checkout", {"line_items": [line], "buyer": BUYER}
+        )
+        checkout = await platform.send("update_checkout", empty, checkout["id"])
+      else:
+        checkout = await platform.send("create_checkout", empty)
+      replies = [
+        checkout,
+        await platform.send("get_checkout", id=checkout["id"]),
+        await platform.send("complete_checkout", payment, checkout["id"]),
+      ]
+      for reply in replies:
+        expect(reply["status"] == "incomplete", f"{source}: empty is ready")
+        expect(reply["line_items"] == [], f"{source}: empty items changed")
+        expect(first_message(reply) == ("error", "missing"), "empty: message")
+        expect(reply["messages"][0]["path"] == "$.line_items", "empty: path")
+        expect("order" not in reply, "empty: an order was placed")
+
+      # Zero total is not the policy boundary: a free order with an item
+      # can complete. Give this fixture a full discount to prove it.
+      with patch.dict(
+        DISCOUNT_CODES, {"COMPLIMENTARY": ("Complimentary", 100)}
+      ):
+        filled = {
+          "line_items": [line],
+          "buyer": BUYER,
+          "discounts": {"codes": ["COMPLIMENTARY"]},
+        }
+        ready = await platform.send("update_checkout", filled, checkout["id"])
+        expect(ready["status"] == "ready_for_complete", "free: not ready")
+        expect(ready["totals"][-1]["amount"] == 0, "free: total is not zero")
+        done = await platform.send("complete_checkout", payment, checkout["id"])
+        expect(done["status"] == "completed", "free: could not complete")
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/empty-checkout #{index} {call['operation']}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+    return platform.calls
+
+
 async def check_cart_conversion(transport: str, bundle: Bundle):
   """Exercise cart precedence, conversion retries and cancellation."""
   line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
@@ -1174,12 +1235,16 @@ async def main(update: bool) -> None:
       transport, bundles["core"]
     )
     print(f"ok  {transport}-payment: readiness follows payment support")
+    calls[f"{transport}-empty"] = await check_empty_checkout(
+      transport, bundles["discount"]
+    )
+    print(f"ok  {transport}-empty: empty cannot complete; free items can")
     calls[f"{transport}-conversion"] = await check_cart_conversion(
       transport, bundles["discount"]
     )
     print(f"ok  {transport}-conversion: cart precedence and lifecycle")
 
-  for name in ("core", "discount", "errors", "payment", "conversion"):
+  for name in ("core", "discount", "errors", "payment", "empty", "conversion"):
     same = calls[f"rest-{name}"] == calls[f"mcp-{name}"]
     expect(same, f"{name}: REST and MCP carried different payloads")
   print("ok  REST and MCP carried identical payloads")

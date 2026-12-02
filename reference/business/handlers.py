@@ -343,11 +343,15 @@ def _checkout(
   status, expires_at, continue_url = checkout.status, None, None
   if checkout.status == "open":
     # `ready_for_complete` is returned exactly when Complete Checkout would
-    # be accepted. This store needs a Buyer email and a mutually supported
-    # payment handler.
+    # be accepted. This store needs an item, a Buyer email and a mutually
+    # supported payment handler.
     if not (checkout.buyer and checkout.buyer.email):
       errors.append(
         _error(call, "missing", "Buyer email is required.", "$.buyer.email")
+      )
+    if not checkout.line_items:
+      errors.append(
+        _error(call, "missing", "Add at least one item.", "$.line_items")
       )
     if not call.ucp["payment_handlers"]:
       errors.append(
