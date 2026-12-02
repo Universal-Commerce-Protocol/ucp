@@ -28,6 +28,7 @@
     }
   },
   "type": "object",
+  "minProperties": 1,
   "propertyNames": {
     "$ref": "https://ucp.dev/draft/schemas/common/types/reverse_domain_name.json"
   },
