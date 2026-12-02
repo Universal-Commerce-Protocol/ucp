@@ -97,12 +97,22 @@ def complete_checkout(call: Call) -> models.Checkout:
 ```
 
 The comment marks where your own logic goes. The store's rules read the same
-way. A checkout is ready once the Buyer's email is known:
+way. A checkout is ready once the Buyer's email is known and the Platform
+supports a payment handler this store offers:
 
 ```python
     if not (checkout.buyer and checkout.buyer.email):
       errors.append(
         _error(call, "missing", "Buyer email is required.", "$.buyer.email")
+      )
+    if not call.ucp["payment_handlers"]:
+      errors.append(
+        _error(
+          call,
+          "payment_failed",
+          "Platform profile must support a payment handler this store offers.",
+          "$.ucp.payment_handlers",
+        )
       )
     status = "incomplete" if errors else "ready_for_complete"
 ```

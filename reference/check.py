@@ -40,6 +40,7 @@ from pathlib import Path
 import httpx2
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
+from mcp import MCPError
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
@@ -117,7 +118,14 @@ def platform_host() -> Starlette:
   old["ucp"]["version"] = "2025-01-01"
   stranger = copy.deepcopy(profiles["core"])
   stranger["ucp"]["capabilities"] = {}
-  profiles |= {"old": old, "stranger": stranger, "malformed": {"hello": 1}}
+  no_payment = copy.deepcopy(profiles["core"])
+  no_payment["ucp"]["payment_handlers"] = {}
+  profiles |= {
+    "old": old,
+    "stranger": stranger,
+    "malformed": {"hello": 1},
+    "no_payment": no_payment,
+  }
 
   async def profile(request):
     found = profiles.get(request.path_params["name"])
@@ -431,23 +439,40 @@ def check_payment_handlers() -> None:
   gift_card = {"type": "gift_card"}
   finite = {"available_instruments": [gift_card, card]}
   cases = {
-    "both unrestricted": ({}, {}, [entry]),
-    "business unrestricted": ({}, finite, [{**entry, **finite}]),
-    "platform unrestricted": (finite, {}, [{**entry, **finite}]),
+    "both omitted": ({}, [{}], [entry]),
+    "business omitted": ({}, [finite], [{**entry, **finite}]),
+    "platform omitted": (finite, [{}], [{**entry, **finite}]),
     "finite, business order": (
       finite,
-      {"available_instruments": [{"type": "card"}, gift_card]},
+      [{"available_instruments": [{"type": "card"}, gift_card]}],
       [{**entry, **finite}],
     ),
     "finite, overlap": (
       finite,
-      {"available_instruments": [{"type": "card"}]},
+      [{"available_instruments": [{"type": "card"}]}],
       [{**entry, "available_instruments": [card]}],
     ),
     "finite, disjoint": (
       {"available_instruments": [gift_card]},
-      {"available_instruments": [card]},
+      [{"available_instruments": [card]}],
       [],
+    ),
+    "version mismatch": ({}, [{"version": "2025-01-01"}], []),
+    "other version cannot remove restrictions": (
+      finite,
+      [
+        {"available_instruments": [card]},
+        {"version": "2025-01-01"},
+      ],
+      [{**entry, "available_instruments": [card]}],
+    ),
+    "other version cannot add instruments": (
+      finite,
+      [
+        {"available_instruments": [card]},
+        {"version": "2025-01-01", "available_instruments": [gift_card]},
+      ],
+      [{**entry, "available_instruments": [card]}],
     ),
   }
   for label, (ours, theirs, wanted) in cases.items():
@@ -455,7 +480,10 @@ def check_payment_handlers() -> None:
     platform = {
       "ucp": {
         "payment_handlers": {
-          name: [{"id": "platform_handler", "version": VERSION, **theirs}]
+          name: [
+            {"id": "platform_handler", "version": VERSION, **entry}
+            for entry in theirs
+          ]
         }
       }
     }
@@ -697,13 +725,134 @@ async def edges(transport: str, bundles: dict[str, Bundle]):
   return calls, log
 
 
+async def check_idempotency(transport: str, bundle: Bundle):
+  """Reject malformed retry keys before any cart is created."""
+  async with world(transport, "core") as platform:
+    body = {
+      "line_items": [{"item": {"id": "var_poster_pack_digital"}, "quantity": 1}]
+    }
+
+    async def create(key, payload):
+      # Bypass Platform.send, which replaces an empty key with a fresh UUID.
+      if transport == "rest":
+        headers = {
+          "UCP-Agent": f'profile="{platform.profile_url}"',
+          "Request-Id": str(uuid.uuid4()),
+        }
+        if key is not None:
+          headers["Idempotency-Key"] = key
+        response = await platform.http.post(
+          platform.endpoint + platform.operations["create_cart"][1],
+          headers=headers,
+          json=payload,
+        )
+        return response.status_code, response.json()
+      meta = {"ucp-agent": {"profile": platform.profile_url}}
+      if key is not None:
+        meta["idempotency-key"] = key
+      try:
+        result = await platform.mcp.call_tool(
+          "create_cart", {"meta": meta, "cart": payload}
+        )
+      except MCPError as error:
+        status = platform.network.log[-1][1].status_code
+        expect(
+          error.error.code == (-32000 if status == 409 else -32602),
+          f"idempotency: wrong JSON-RPC error {error.error.code}",
+        )
+        return status, error.error.data
+      return 200, result.structured_content
+
+    invalid = ["", "   ", "not-a-uuid"]
+    if transport == "rest":
+      invalid.append(None)  # REST requires the header on create_cart.
+    for key in invalid:
+      status, _ = await create(key, body)
+      expect(status == 400, f"idempotency: accepted key {key!r}")
+    key = "98ef9b2d-2c60-4f48-a7ee-964c19aed2d9"
+    status, first = await create(key, body)
+    expect(status == (201 if transport == "rest" else 200), "valid key")
+    expect(first["id"] == "cart_1", "invalid keys created a cart")
+    status, again = await create(key, body)
+    expect(again == first, "idempotency: raw replay differs")
+    call = {"operation": "create_cart", "body": body, "reply": first}
+    bundle.check_call(call, f"{transport}/idempotency")
+    bundle.check_models(call, f"{transport}/idempotency")
+    other = {"line_items": [{**body["line_items"][0], "quantity": 2}]}
+    status, _ = await create(key, other)
+    expect(status == 409, "idempotency: changed payload was not a conflict")
+    if transport == "mcp":
+      # OpenRPC leaves create_cart's key optional, but requires it on
+      # complete_checkout. Preserve the binding's own requiredness.
+      status, unkeyed = await create(None, body)
+      expect(status == 200, "idempotency: optional MCP key became required")
+      expect(unkeyed["id"] != first["id"], "unkeyed create was replayed")
+      bundle.check_call({**call, "reply": unkeyed}, "mcp/idempotency/optional")
+      try:
+        await platform.mcp.call_tool(
+          "complete_checkout",
+          {
+            "meta": {"ucp-agent": {"profile": platform.profile_url}},
+            "id": "not-created",
+            "checkout": {},
+          },
+        )
+      except MCPError as error:
+        expect(error.error.code == -32602, "missing key: JSON-RPC code")
+        expect("idempotency-key" in error.error.message, "missing key")
+      else:
+        expect(False, "idempotency: required MCP key was accepted missing")
+
+
+async def check_payment_readiness(transport: str, bundle: Bundle):
+  """Keep checkout incomplete until the Platform supports a handler."""
+  async with world(transport, "core", "no_payment") as platform:
+    body = {
+      "line_items": [
+        {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
+      ],
+      "buyer": BUYER,
+    }
+    checkout = await platform.send("create_checkout", body)
+    payment = {
+      "payment": {
+        "instruments": [
+          {"id": "i1", "handler_id": "mock_pay", "type": "mock_instrument"}
+        ]
+      }
+    }
+    replies = [checkout]
+    replies.append(await platform.send("get_checkout", id=checkout["id"]))
+    replies.append(
+      await platform.send("complete_checkout", payment, checkout["id"])
+    )
+    for reply in replies:
+      expect(reply["ucp"]["payment_handlers"] == {}, "payment: handler leaked")
+      expect(reply["status"] == "incomplete", "payment: checkout is ready")
+      expect(first_message(reply) == ("error", "payment_failed"), "payment")
+      expect("order" not in reply, "payment: an order was placed")
+
+    # The profile is part of the input on every call. A supported profile
+    # can finish the same checkout without replacing it.
+    platform.profile_url = f"{PLATFORM}/profiles/core.json"
+    ready = await platform.send("get_checkout", id=checkout["id"])
+    expect(ready["status"] == "ready_for_complete", "payment: not ready")
+    done = await platform.send("complete_checkout", payment, checkout["id"])
+    expect(done["status"] == "completed", "payment: could not recover")
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/payment-readiness #{index} {call['operation']}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+    return platform.calls
+
+
 async def check_cart_conversion(transport: str, bundle: Bundle):
   """Exercise cart precedence, conversion retries and cancellation."""
   line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
   inline = {
     "line_items": [{**line, "quantity": 2}],
     "buyer": BUYER,
-    "context": {"country": "CA"},
+    "context": {"address_country": "CA"},
     "discounts": {"codes": ["WELCOME10"]},
   }
   async with world(transport, "discount") as platform:
@@ -1019,12 +1168,18 @@ async def main(update: bool) -> None:
       transport, bundles
     )
     print(f"ok  {transport}-errors: protocol errors and error responses")
+    await check_idempotency(transport, bundles["core"])
+    print(f"ok  {transport}-idempotency: invalid keys rejected; retries safe")
+    calls[f"{transport}-payment"] = await check_payment_readiness(
+      transport, bundles["core"]
+    )
+    print(f"ok  {transport}-payment: readiness follows payment support")
     calls[f"{transport}-conversion"] = await check_cart_conversion(
       transport, bundles["discount"]
     )
     print(f"ok  {transport}-conversion: cart precedence and lifecycle")
 
-  for name in ("core", "discount", "errors", "conversion"):
+  for name in ("core", "discount", "errors", "payment", "conversion"):
     same = calls[f"rest-{name}"] == calls[f"mcp-{name}"]
     expect(same, f"{name}: REST and MCP carried different payloads")
   print("ok  REST and MCP carried identical payloads")

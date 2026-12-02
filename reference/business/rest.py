@@ -41,7 +41,10 @@ def routes(business) -> list[Route]:
     async def endpoint(request: Request) -> JSONResponse:
       try:
         for header in route.headers:
-          if header != "UCP-Agent" and header not in request.headers:
+          if (
+            header != "UCP-Agent"
+            and not request.headers.get(header, "").strip()
+          ):
             raise ProtocolError(f"Missing header: {header}", status=400)
         raw = await request.body()
         reply = await business.call(

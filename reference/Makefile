@@ -1,6 +1,6 @@
 # Run these from reference/. Each target executes from the repository root,
 # where `reference` is importable as a package.
-RUN = cd .. && uv run --frozen --group reference
+RUN = cd .. && uv run --frozen --only-group reference
 
 .PHONY: generate check update serve shop
 

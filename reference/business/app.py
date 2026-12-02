@@ -158,6 +158,13 @@ class Business:
     """
     capability, handler = OPERATIONS[name]
     route = self.routes[name]
+    if key is not None and not (
+      isinstance(key, str)
+      and Draft202012Validator.FORMAT_CHECKER.conforms(key, "uuid")
+    ):
+      raise ProtocolError(
+        "Idempotency-Key must be a UUID.", status=400, rpc=-32602
+      )
 
     # 1. Negotiate. Every request is negotiated; nothing is remembered
     #    between requests except the cached profile.

@@ -1,10 +1,10 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.14'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
-    "python_full_version < '3.12' or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'emscripten')",
+    "(python_full_version < '3.14' and sys_platform != 'emscripten') or (python_full_version < '3.12' and sys_platform == 'emscripten')",
 ]
 
 [[package]]
@@ -1762,7 +1762,12 @@ dev = [
 ]
 reference = [
     { name = "datamodel-code-generator", extra = ["http"] },
+    { name = "httpx2" },
+    { name = "jsonschema" },
     { name = "mcp" },
+    { name = "pydantic" },
+    { name = "starlette" },
+    { name = "uvicorn" },
 ]
 
 [package.metadata]
@@ -1781,7 +1786,12 @@ dev = [
 ]
 reference = [
     { name = "datamodel-code-generator", extras = ["http"], specifier = ">=0.50.0" },
+    { name = "httpx2", specifier = ">=2.16.0" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "mcp", specifier = ">=2.3.0" },
+    { name = "pydantic", specifier = ">=2.13.2" },
+    { name = "starlette", specifier = ">=1.10.0" },
+    { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 
 [[package]]

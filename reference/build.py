@@ -18,7 +18,7 @@ A profile names capabilities. `ucp-schema` turns it into an OpenAPI
 document (the operations those capabilities expose, bound to composed
 types) and a JSON Schema bundle (the types themselves). A stock generator
 turns the bundle into Pydantic models. Nothing here is specific to this
-sample: point it at another profile to bootstrap another server.
+sample: point it at another small profile to bootstrap another server.
 
 Output lands in `reference/generated/`, which is not committed. There is
 one directory per combination of the profile's extensions, because the
@@ -27,6 +27,10 @@ shape of a payload depends on which extensions were negotiated:
     full/        every extension the profile declares
     base/        no extensions
     <names>/     any other combination, named after its extensions
+
+This generates 2^N variants for N extensions, so it targets small profiles.
+Directory names use each extension's last dot-segment; those segments must
+be distinct and must not collide with the reserved names full and base.
 """
 
 import copy

@@ -279,7 +279,7 @@ def _cart(
     line_items=priced.line_items,
     currency=CURRENCY,
     totals=priced.totals,
-    discounts=priced.discounts,
+    **({"discounts": priced.discounts} if priced.discounts is not None else {}),
     buyer=_plain(cart.buyer),
     context=_plain(cart.context),
     messages=[*priced.warnings, *problems] or None,
@@ -343,11 +343,20 @@ def _checkout(
   status, expires_at, continue_url = checkout.status, None, None
   if checkout.status == "open":
     # `ready_for_complete` is returned exactly when Complete Checkout would
-    # be accepted. This store delivers by email, so with nothing else wrong
-    # that is all it waits for.
+    # be accepted. This store needs a Buyer email and a mutually supported
+    # payment handler.
     if not (checkout.buyer and checkout.buyer.email):
       errors.append(
         _error(call, "missing", "Buyer email is required.", "$.buyer.email")
+      )
+    if not call.ucp["payment_handlers"]:
+      errors.append(
+        _error(
+          call,
+          "payment_failed",
+          "Platform profile must support a payment handler this store offers.",
+          "$.ucp.payment_handlers",
+        )
       )
     status = "incomplete" if errors else "ready_for_complete"
     expires_at = CHECKOUT_EXPIRES_AT
@@ -359,7 +368,7 @@ def _checkout(
     line_items=priced.line_items,
     currency=CURRENCY,
     totals=priced.totals,
-    discounts=priced.discounts,
+    **({"discounts": priced.discounts} if priced.discounts is not None else {}),
     buyer=_plain(checkout.buyer),
     context=_plain(checkout.context),
     messages=[*priced.warnings, *errors] or None,

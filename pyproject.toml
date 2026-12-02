@@ -28,7 +28,12 @@ dev = [
 # build does not install a web server and an MCP SDK.
 reference = [
     "datamodel-code-generator[http]>=0.50.0",
+    "httpx2>=2.16.0",
+    "jsonschema>=4.26.0",
     "mcp>=2.3.0",
+    "pydantic>=2.13.2",
+    "starlette>=1.10.0",
+    "uvicorn>=0.54.0",
 ]
 
 [[tool.uv.index]]

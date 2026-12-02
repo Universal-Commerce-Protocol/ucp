@@ -236,8 +236,8 @@ def relevant(active: dict[str, dict], root: str) -> dict[str, list[dict]]:
 def payment_handlers(business: dict, platform: dict) -> dict[str, list[dict]]:
   """Resolve the payment handlers and instruments offered to a Platform.
 
-  A handler must be declared by both profiles. An omitted instrument list
-  imposes no restriction. Finite lists are matched by type only: this
+  A handler version must be declared by both profiles. An omitted instrument
+  list imposes no restriction. Finite lists are matched by type only: this
   sample does not evaluate instrument constraints.
   """
   theirs = platform["ucp"].get("payment_handlers", {})
@@ -245,15 +245,18 @@ def payment_handlers(business: dict, platform: dict) -> dict[str, list[dict]]:
   for name, entries in business["ucp"].get("payment_handlers", {}).items():
     if name not in theirs:
       continue
-    accepts_all = any("available_instruments" not in e for e in theirs[name])
-    platform_instruments = [
-      instrument
-      for entry in theirs[name]
-      for instrument in entry.get("available_instruments", [])
-    ]
-    types = {instrument["type"] for instrument in platform_instruments}
     offered = []
     for entry in entries:
+      matching = [e for e in theirs[name] if e["version"] == entry["version"]]
+      if not matching:
+        continue
+      accepts_all = any("available_instruments" not in e for e in matching)
+      platform_instruments = [
+        instrument
+        for e in matching
+        for instrument in e.get("available_instruments", [])
+      ]
+      types = {instrument["type"] for instrument in platform_instruments}
       if "available_instruments" not in entry and accepts_all:
         offered.append(entry)  # neither side restricts instruments
         continue
