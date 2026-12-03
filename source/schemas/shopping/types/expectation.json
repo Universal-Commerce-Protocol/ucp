@@ -62,8 +62,8 @@
       "description": "Latest time of the ready or arrival window (RFC 3339). Initially the selected Checkout option's `latest_fulfillment_time`; updated if the promise changes."
     },
     "fulfillment_option": {
-      "$ref": "fulfillment_option.json",
-      "description": "Snapshot of the fulfillment option selected for these items at Checkout; not updated if the promise changes, and its `id` need not still resolve. Order `totals` remain authoritative."
+      "$ref": "fulfillment_option_base.json",
+      "description": "Frozen snapshot of the fulfillment option selected for these items at Checkout; not updated if the promise changes, and its `id` need not still resolve. Businesses MAY include extended Checkout option fields (such as `carrier` or `totals`); Order `totals` remain authoritative."
     }
   }
 }

@@ -96,13 +96,22 @@ Expectations can be split, merged, or adjusted post-order. For example:
 * Use a single expectation with a wide date range for flexibility
 * The goal is **setting buyer expectations** - for the best buyer experience
 
-**Fulfillment option.** Businesses **MAY** surface on an expectation a snapshot
-of the [fulfillment option](../extensions/fulfillment.md#fulfillment-option)
-selected for its items at Checkout (`fulfillment_option`). A Business that did
-not retain it, or whose expectation's items were not selected under a single
-option, omits it. The snapshot is not updated; `earliest_fulfillment_time` and
-`latest_fulfillment_time` start from its window and change with the promise.
-Order `totals` remain authoritative.
+**Fulfillment option.** Businesses **MAY** surface on an expectation a frozen
+snapshot of the [fulfillment option](../extensions/fulfillment.md#fulfillment-option-base)
+selected for its items at Checkout (`fulfillment_option`). Using the base shape
+(`id`, `title`, optional `description`) lets Businesses surface the selected
+option without synthesizing Checkout totals, while Businesses that retain the
+full [Checkout fulfillment option](../extensions/fulfillment.md#fulfillment-option)
+**MAY** return it verbatim. A Business that did not retain the selection, or
+whose expectation's items were not selected under a single option, omits it.
+Businesses **MUST NOT** reconstruct `fulfillment_option` from live shipping
+quotes on order retrieval; Platforms requiring guaranteed display of the
+original selection **MUST** retain it at Checkout. The snapshot is not updated
+(including if an expectation is split post-order); `earliest_fulfillment_time`
+and `latest_fulfillment_time` start from the selected option's window and change
+with the promise. Order `totals` remain authoritative, and consumers **MUST NOT**
+derive billed shipping or per-package costs from any extended `totals` carried
+inside `fulfillment_option`.
 
 #### Fulfillment Events
 
