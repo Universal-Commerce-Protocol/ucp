@@ -1594,7 +1594,7 @@ UCP organizes capabilities, services, and handlers in **registries**—objects k
     ]
   },
   "payment_handlers": {
-    "com.google.pay": [{"id": "gpay_1234", "version": "draft", "available_instruments": [{"type": "google_pay_card"}]}]
+    "com.google.pay": [{"id": "gpay_1234", "version": "2026-01-23", "available_instruments": [{"type": "google_pay_card"}]}]
   }
 }
 ```
@@ -2045,9 +2045,9 @@ The validator accepts these features beyond strict JSON. Use them where they aid
 
 Block comments (`/* */`) are **not** supported. Use multiple `//` lines if you need a multi-line note.
 
-#### Template variable
+#### Template variables
 
-Exactly one variable is substituted: `draft` becomes a valid date stamp. No other template variables are recognized — any other `{{ name }}` will survive into JSON parse and fail.
+The validator recognizes three version variables: `draft` becomes a valid date stamp for schema validation, while `2026-01-23` and `2026-04-08` use the provider's published date from `mkdocs.yml`'s `extra` block. Provider versions are independent of UCP and must remain quoted date strings in that block. These variables can be reused in a handler's `version` field and the versioned portions of its `spec` and `schema` URLs. Other template variables are not substituted.
 
 #### HTTP envelope
 
@@ -2112,7 +2112,7 @@ The bare-form `[ ... ]` and `{ ... }` are the canonical way to elide container c
 - **Trailing commas** before `}` or `]`. Strict JSON only; the wire format is strict, the spec stays honest.
 - **Block comments** `/* */`.
 - **JSON5 features**: single-quoted strings, unquoted keys, hex literals, `NaN` / `Infinity`, multi-line strings.
-- **Multiple template variables** beyond `draft`.
+- **Template variables** other than `draft`, `2026-01-23`, and `2026-04-08`.
 - **Interior bare ellipsis** `[a, ..., b]`.
 
 ### Skip reasons

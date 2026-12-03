@@ -1157,10 +1157,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#template-variable" class="md-nav__link">
+  <a href="#template-variables" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Template variable
+        Template variables
       
     </span>
   </a>
@@ -1965,10 +1965,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#template-variable" class="md-nav__link">
+  <a href="#template-variables" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Template variable
+        Template variables
       
     </span>
   </a>
@@ -2373,7 +2373,7 @@ by <code>name</code> rather than arrays of objects with <code>name</code> fields
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="p">]</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span><span class="p">},</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="nt">&quot;payment_handlers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="nt">&quot;com.google.pay&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;gpay_1234&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;draft&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;available_instruments&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;google_pay_card&quot;</span><span class="p">}]}]</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="nt">&quot;com.google.pay&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;gpay_1234&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2026-01-23&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;available_instruments&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;google_pay_card&quot;</span><span class="p">}]}]</span>
 </span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">  </span><span class="p">}</span>
 </span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">}</span>
 </span></code></pre></div>
@@ -3029,10 +3029,14 @@ aid clarity; default to strict JSON otherwise.</p>
 </span></code></pre></div>
 <p>Block comments (<code>/* */</code>) are <strong>not</strong> supported. Use multiple <code>//</code> lines if you
 need a multi-line note.</p>
-<h4 id="template-variable">Template variable<a class="headerlink" href="#template-variable" title="Permanent link">&para;</a></h4>
-<p>Exactly one variable is substituted: <code>draft</code> becomes a valid date
-stamp. No other template variables are recognized — any other <code>{{ name }}</code>
-will survive into JSON parse and fail.</p>
+<h4 id="template-variables">Template variables<a class="headerlink" href="#template-variables" title="Permanent link">&para;</a></h4>
+<p>The validator recognizes three version variables: <code>draft</code> becomes
+a valid date stamp for schema validation, while <code>2026-01-23</code>
+and <code>2026-04-08</code> use the provider's published date from
+<code>mkdocs.yml</code>'s <code>extra</code> block. Provider versions are independent of UCP and must
+remain quoted date strings in that block. These variables can be reused in a
+handler's <code>version</code> field and the versioned portions of its <code>spec</code> and <code>schema</code>
+URLs. Other template variables are not substituted.</p>
 <h4 id="http-envelope">HTTP envelope<a class="headerlink" href="#http-envelope" title="Permanent link">&para;</a></h4>
 <p>If the first non-blank line matches an HTTP request line
 (<code>GET|POST|PUT|PATCH|DELETE</code>) or status line (<code>HTTP/</code>), the validator extracts
@@ -3124,7 +3128,8 @@ string</em> or <em>an object with one key.</em> Prefer the bare form in new exam
 <li><strong>Block comments</strong> <code>/* */</code>.</li>
 <li><strong>JSON5 features</strong>: single-quoted strings, unquoted keys, hex literals,
   <code>NaN</code> / <code>Infinity</code>, multi-line strings.</li>
-<li><strong>Multiple template variables</strong> beyond <code>draft</code>.</li>
+<li><strong>Template variables</strong> other than <code>draft</code>,
+  <code>2026-01-23</code>, and <code>2026-04-08</code>.</li>
 <li><strong>Interior bare ellipsis</strong> <code>[a, ..., b]</code>.</li>
 </ul>
 <h3 id="skip-reasons">Skip reasons<a class="headerlink" href="#skip-reasons" title="Permanent link">&para;</a></h3>
