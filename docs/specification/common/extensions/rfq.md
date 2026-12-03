@@ -267,9 +267,29 @@ a recorded reason. Arrival order is never used. Other rules are allowed if
 they are named and deterministic.
 
 The result is a pure function of the closing reads, the RFQ and the Buyer's
-ceiling, plus, for a price-fall re-issue, the response that carried it. The
-Platform **MUST** keep every quotation `id`, each check outcome, the ranking
-and the rule, so any party holding those records can recompute the award.
+ceiling, plus, for a price-fall re-issue, the response that carried it.
+
+### Award record
+
+The Platform **MUST** keep the inputs as well as the result, so the award can
+be replayed and not only read:
+
+- The full Get Checkout response it scored for every invited Business,
+  awarded or not, including `cannot_quote` and `quote_unavailable` answers.
+  The selected fulfillment option and payment term sit outside `quote`, so
+  the quotation alone cannot reproduce `delivery_by` or `payment_terms`.
+- The RFQ as sent at each `revision`, and the Buyer's ceiling.
+- A quotation re-issued under the price-fall rule, with the response that
+  carried it, linked to the closing response it replaces.
+- Every quotation `id`, each check outcome, the ranking and the rule.
+
+The record belongs to the Buyer's restricted audit record. It holds every
+Business's terms and the ceiling, so the sealing rules apply to it. A reviewer
+replays the checks from the closing responses, never from a later read, so a
+Business that changes its terms after close does not change the replay. Where
+a closing response is missing, that Business's outcome is marked as recorded
+but not reproducible, so a reviewer can tell a result they reproduced from
+one they have to take on trust.
 
 ### Business text is data
 
