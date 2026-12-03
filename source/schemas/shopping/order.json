@@ -81,29 +81,23 @@
       "description": "Fulfillment data: buyer expectations and what actually happened."
     },
     "payment": {
-      "type": "object",
-      "description": "How the order was paid. Reflects current state and may change post-purchase (e.g. order edits). Present when the business surfaces payment details on the order.",
-      "properties": {
-        "instruments": {
-          "type": "array",
-          "items": {
-            "allOf": [
-              { "$ref": "../common/types/payment_instrument.json" },
-              {
-                "type": "object",
-                "required": ["display"],
+      "allOf": [
+        { "$ref": "../common/types/payment.json" },
+        {
+          "properties": {
+            "instruments": {
+              "items": {
                 "properties": {
                   "amount": {
                     "$ref": "../common/types/amount.json",
-                    "description": "The amount charged to this instrument, in the order currency's minor units (ISO 4217)."
+                    "description": "The amount this instrument is intended to contribute toward funding the entire order, before refunds, credits, or disputes, in the order currency's minor units (ISO 4217). Does not indicate whether funds have been authorized or captured."
                   }
                 }
               }
-            ]
-          },
-          "description": "The payment instruments used on the order."
+            }
+          }
         }
-      }
+      ]
     },
     "adjustments": {
       "type": "array",
