@@ -92,8 +92,12 @@ def service_results(registry: Registry):
         child_ref(doc_ref, "methods", index), registry
       )
       if "result" in method:
-        label = f"{service}: {method['name']}"
-        yield "OpenRPC", label, child_ref(method_ref, "result", "schema")
+        result_ref, result = dereference(
+          child_ref(method_ref, "result"), registry
+        )
+        if "schema" in result:
+          label = f"{service}: {method['name']}"
+          yield "OpenRPC", label, child_ref(result_ref, "schema")
 
 
 class ServiceResponseTests(unittest.TestCase):
