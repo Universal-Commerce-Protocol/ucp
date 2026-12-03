@@ -37,6 +37,7 @@ from reference.business import mcp, negotiation, rest
 from reference.business.handlers import CHECKOUT, OPERATIONS, Call, OutcomeError
 from reference.business.negotiation import ProtocolError
 from reference.business.store import Store
+from reference.generated.base import models
 
 TEMPLATE_URL = "https://business.example"  # as written in profile.json
 
@@ -103,15 +104,20 @@ class Business:
       json.dumps(build.load(template)).replace(TEMPLATE_URL, base_url)
     )
     self.version = self.profile["ucp"]["version"]
-    # One type bundle per combination of extensions; see reference/build.py.
-    self.bundles = {
-      path.parent.name: json.loads(path.read_text())["$defs"]
-      for path in sorted(build.OUT.glob("*/types.json"))
+    # 1 + N schema layers: core base + one layer per declared extension.
+    self.layers = {
+      "base": json.loads((build.OUT / "base" / "types.json").read_text())[
+        "$defs"
+      ],
     }
-    self.types = self.bundles["full"]
-    # The same types as Pydantic models, to parse requests and build
-    # responses with.
-    self.models = {variant: build.models(variant) for variant in self.bundles}
+    self.extension_parents = build.extension_parents(self.profile)
+    for name in self.extension_parents:
+      path = build.OUT / "extensions" / name / "types.json"
+      self.layers[name] = json.loads(path.read_text())["$defs"]
+    # Full advertised schemas for MCP tools/list and OpenAPI routes.
+    self.types = json.loads((build.OUT / "full" / "types.json").read_text())[
+      "$defs"
+    ]
     openapi = json.loads((build.OUT / "full" / "openapi.json").read_text())
     self.routes = {route.name: route for route in _routes(openapi)}
     unhandled = sorted(set(self.routes) - set(OPERATIONS))
@@ -121,24 +127,33 @@ class Business:
       )
     self._validators: dict[tuple[str, str], Draft202012Validator] = {}
     self.profiles = negotiation.Profiles(
-      http, self._validator("full", "ProfilePlatformSchema"), resolver, local
+      http, self._validator("base", "ProfilePlatformSchema"), resolver, local
     )
     self.store = Store()
 
-  def _validator(self, variant: str, type_name: str) -> Draft202012Validator:
-    """Return a validator for a generated type of one extension set."""
-    if (variant, type_name) not in self._validators:
-      schema = {"$ref": f"#/$defs/{type_name}", "$defs": self.bundles[variant]}
-      self._validators[variant, type_name] = Draft202012Validator(schema)
-    return self._validators[variant, type_name]
+  def _validator(self, layer: str, type_name: str) -> Draft202012Validator:
+    """Return a validator for a generated type in one schema layer."""
+    if (layer, type_name) not in self._validators:
+      schema = {"$ref": f"#/$defs/{type_name}", "$defs": self.layers[layer]}
+      self._validators[layer, type_name] = Draft202012Validator(schema)
+    return self._validators[layer, type_name]
 
-  def check(self, variant: str, type_name: str, payload) -> None:
-    """Reject a payload that does not match a generated type."""
-    validator = self._validator(variant, type_name)
+  def _check_layer(self, layer: str, type_name: str, payload) -> None:
+    """Reject a payload that does not match a type in one schema layer."""
+    validator = self._validator(layer, type_name)
     error = best_match(validator.iter_errors(payload))
     if error:
       where = "/".join(str(part) for part in error.absolute_path) or "body"
       raise ProtocolError(f"{where}: {error.message}", status=400, rpc=-32602)
+
+  def check(
+    self, capability: str, active: dict[str, dict], type_name: str, payload
+  ) -> None:
+    """Validate against base plus every negotiated extension of `capability`."""
+    self._check_layer("base", type_name, payload)
+    for ext, parents in self.extension_parents.items():
+      if ext in active and capability in parents:
+        self._check_layer(ext, type_name, payload)
 
   async def call(
     self,
@@ -171,9 +186,6 @@ class Business:
     platform = await self.profiles.get(profile_url)
     active = negotiation.negotiate(self.profile, platform)
     handlers = negotiation.payment_handlers(self.profile, platform)
-    # The types for the extensions that were negotiated, and no others.
-    variant = build.variant(self.profile, active)
-    models = self.models[variant]
     ucp = {
       "version": self.version,
       "status": "success",
@@ -188,14 +200,14 @@ class Business:
         "capabilities_incompatible",
         f"{name} needs {capability}, which was not negotiated.",
       )
-      return self._error_response(models, ucp, missing)
+      return self._error_response(ucp, missing)
 
-    # 3. Validate the request against the schema, then parse it into its
-    #    model. A field of an extension that was not negotiated is just an
-    #    unknown property here: it passes validation, and no handler reads it.
+    # 3. Validate the request against base plus every negotiated extension,
+    #    then parse into the core model. An unnegotiated extension's fields
+    #    are ignored unknown properties and never validated or read.
     request = None
     if route.request:
-      self.check(variant, route.request, body)
+      self.check(capability, active, route.request, body)
       try:
         request = getattr(models, route.request).model_validate(body)
       except ValidationError as error:
@@ -225,7 +237,6 @@ class Business:
     # 5. Run the handler and serialize the model it returns.
     call = Call(
       store=self.store,
-      models=models,
       ucp=ucp,
       active=set(active),
       base_url=self.base_url,
@@ -235,12 +246,12 @@ class Business:
     try:
       reply = build.wire(handler(call))
     except OutcomeError as outcome:
-      reply = self._error_response(models, ucp, outcome)
+      reply = self._error_response(ucp, outcome)
     if key:
       self.store.replies[remembered] = (fingerprint, reply)
     return reply
 
-  def _error_response(self, models, ucp: dict, outcome: OutcomeError) -> dict:
+  def _error_response(self, ucp: dict, outcome: OutcomeError) -> dict:
     """Build the error response for an outcome that has no resource."""
     envelope = {k: v for k, v in ucp.items() if k != "payment_handlers"}
     message = models.MessageError(

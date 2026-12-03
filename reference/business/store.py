@@ -25,10 +25,8 @@ wire traffic.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-  from reference.generated.full import models
+from reference.generated.base import models
 
 CURRENCY = "USD"
 CHECKOUT_EXPIRES_AT = "2026-01-01T06:00:00Z"  # six hours after "now"

@@ -37,9 +37,12 @@ from mcp.client.streamable_http import streamable_http_client
 
 from reference import build
 from reference.business.negotiation import negotiate
+from reference.generated.base import models
 
 DISCOUNT = "dev.ucp.shopping.discount"
 SERVICE = "dev.ucp.shopping"
+
+discount_models = build.extension_models(DISCOUNT)
 
 
 class OutcomeError(Exception):
@@ -83,10 +86,7 @@ class Platform:
     # What the Business will compute on every request, computed here too, so
     # the Platform knows which extension fields it may send.
     self.active = set(negotiate(self.business, self.profile))
-    # The routes and models generated for that negotiated set.
-    variant = build.variant(self.business, self.active)
-    self.models = build.models(variant)
-    openapi = json.loads((build.OUT / variant / "openapi.json").read_text())
+    openapi = json.loads((build.OUT / "base" / "openapi.json").read_text())
     self.operations = {
       operation["operationId"]: (method, path, operation)
       for method, path, operation in build.operations(openapi)
@@ -118,7 +118,7 @@ class Platform:
     """
     reply = await self.send(operation, request and build.wire(request), id)
     name = build.response_type(self.operations[operation][2], reply)
-    response = getattr(self.models, name).model_validate(reply)
+    response = getattr(models, name).model_validate(reply)
     if name == "ErrorResponse":
       raise OutcomeError(response)
     return response
@@ -184,58 +184,63 @@ class Platform:
 
 async def shop(platform: Platform, query: str, code: str = "WELCOME10"):
   """Search, fill a cart, check out and pay. Return the completed checkout."""
-  m = platform.models
   # Locality: provisional hints, not authoritative data.
-  context = m.Context(address_country="US", address_region="CA")
+  context = models.Context(address_country="US", address_region="CA")
   found = await platform.call(
-    "search_catalog", m.CatalogSearchRequest(query=query, context=context)
+    "search_catalog", models.CatalogSearchRequest(query=query, context=context)
   )
   variant = found.products[0].variants[0]
 
   # A variant id from the catalog is the item id of a line item.
-  item = m.ItemCreateRequest(id=variant.id)
+  item = models.ItemCreateRequest(id=variant.id)
   cart = await platform.call(
     "create_cart",
-    m.CartCreateRequest(
-      line_items=[m.LineItemCreateRequest(item=item, quantity=1)],
+    models.CartCreateRequest(
+      line_items=[models.LineItemCreateRequest(item=item, quantity=1)],
       context=context,
     ),
   )
 
   # Updates replace the whole resource, so resend everything worth keeping.
   # Send a discount code only if the discount extension was negotiated.
-  item = m.ItemUpdateRequest(id=variant.id)
-  update = m.CartUpdateRequest(
-    line_items=[m.LineItemUpdateRequest(item=item, quantity=2)],
+  item = models.ItemUpdateRequest(id=variant.id)
+  update = models.CartUpdateRequest(
+    line_items=[models.LineItemUpdateRequest(item=item, quantity=2)],
     context=context,
   )
   if DISCOUNT in platform.active:
-    update.discounts = m.DiscountsObjectUpdateRequest(codes=[code])
+    update.discounts = discount_models.DiscountsObjectUpdateRequest(
+      codes=[code]
+    )
   await platform.call("update_cart", update, id=cart.id)
   cart = await platform.call("get_cart", id=cart.id)
 
   # The cart's lines and discount codes carry over into the checkout.
   checkout = await platform.call(
-    "create_checkout", m.CheckoutCreateRequestCartId(cart_id=cart.id)
+    "create_checkout", models.CheckoutCreateRequestCartId(cart_id=cart.id)
   )
 
   # The Business reports what is missing in `messages`. Here it wants the
   # Buyer's email before the checkout is ready to complete.
-  update = m.CheckoutUpdateRequest(
+  update = models.CheckoutUpdateRequest(
     line_items=[
-      m.LineItemUpdateRequest(
-        item=m.ItemUpdateRequest(id=line.item.id), quantity=line.quantity
+      models.LineItemUpdateRequest(
+        item=models.ItemUpdateRequest(id=line.item.id), quantity=line.quantity
       )
       for line in checkout.line_items
     ],
-    buyer=m.Buyer(
+    buyer=models.Buyer(
       first_name="Ada", last_name="Lovelace", email="ada@example.com"
     ),
     context=context,
   )
   if DISCOUNT in platform.active:
-    codes = checkout.discounts.codes
-    update.discounts = m.DiscountsObjectUpdateRequest(codes=codes)
+    discounts = discount_models.DiscountsObject.model_validate(
+      checkout.discounts
+    )
+    update.discounts = discount_models.DiscountsObjectUpdateRequest(
+      codes=discounts.codes
+    )
   await platform.call("update_checkout", update, id=checkout.id)
   checkout = await platform.call("get_checkout", id=checkout.id)
   if checkout.status != "ready_for_complete":
@@ -243,16 +248,16 @@ async def shop(platform: Platform, query: str, code: str = "WELCOME10"):
 
   # Pay with a payment handler the Business offered in this checkout.
   handler = next(iter(checkout.ucp.payment_handlers.values()))[0]
-  instrument = m.SelectedPaymentInstrument(
+  instrument = models.SelectedPaymentInstrument(
     id="instrument_1",
     handler_id=handler.id,
     type=handler.available_instruments[0].type,
-    credential=m.PaymentCredential(type="token", token="mock_token"),
+    credential=models.PaymentCredential(type="token", token="mock_token"),
   )
-  payment = m.Payment(instruments=[instrument])
+  payment = models.Payment(instruments=[instrument])
   return await platform.call(
     "complete_checkout",
-    m.CheckoutCompleteRequest(payment=payment),
+    models.CheckoutCompleteRequest(payment=payment),
     id=checkout.id,
   )
 

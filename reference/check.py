@@ -197,13 +197,16 @@ async def world(transport: str, name: str, profile: str | None = None):
 
 
 class Bundle:
-  """The routes and types `ucp-schema` generated for one profile."""
+  """The routes and types `ucp-schema` generated for one schema layer."""
 
-  def __init__(self, directory: Path):
+  def __init__(self, directory: Path, extensions: tuple[str, ...] = ()):
     """Load `openapi.json` and `types.json` from a generated directory."""
     self.openapi = json.loads((directory / "openapi.json").read_text())
     self.types = json.loads((directory / "types.json").read_text())["$defs"]
-    self.models = build.models(directory.name)
+    self.base_models = build.models()
+    self.extensions = {
+      name: build.extension_models(name) for name in extensions
+    }
     self.operations = {
       operation["operationId"]: operation
       for _, _, operation in build.operations(self.openapi)
@@ -230,18 +233,38 @@ class Bundle:
   def check_models(self, call: dict, what: str) -> None:
     """Check that payloads survive a trip through the generated models.
 
-    Each request and response is parsed into its Pydantic model and
-    serialized again. What comes out must be what went in.
+    Each request and response is parsed into its core Pydantic model (and
+    negotiated extension delta models, when present) and serialized again.
+    What comes out must be what went in.
     """
     operation = self.operations[call["operation"]]
-    payloads = [(build.response_type(operation, call["reply"]), call["reply"])]
+    payloads = [
+      (build.response_type(operation, call["reply"]), call["reply"], False)
+    ]
     if "requestBody" in operation:
       schema = operation["requestBody"]["content"]["application/json"]["schema"]
-      payloads.append((schema["$ref"].rsplit("/", 1)[-1], call["body"]))
-    for name, payload in payloads:
-      model = getattr(self.models, name).model_validate(payload)
+      payloads.append((schema["$ref"].rsplit("/", 1)[-1], call["body"], True))
+    for name, payload, is_request in payloads:
+      model = getattr(self.base_models, name).model_validate(payload)
       same = build.wire(model) == payload
       expect(same, f"{what}: {name} changed in a round trip")
+      if DISCOUNT in self.extensions and isinstance(
+        payload.get("discounts"), dict
+      ):
+        kind_name = (
+          "DiscountsObjectUpdateRequest"
+          if is_request and "Update" in name
+          else "DiscountsObjectCreateRequest"
+          if is_request
+          else "DiscountsObject"
+        )
+        ext = getattr(self.extensions[DISCOUNT], kind_name).model_validate(
+          payload["discounts"]
+        )
+        expect(
+          build.wire(ext) == payload["discounts"],
+          f"{what}: {kind_name} changed in a round trip",
+        )
 
   def check_consistent(self, what: str) -> None:
     """Check that the OpenAPI components and the bundle hold the same types."""
@@ -332,13 +355,26 @@ def check_resolver(call: dict, business: dict, what: str) -> None:
 
 
 def check_generated() -> dict[str, Bundle]:
-  """Check the generated artifacts and the profiles they came from."""
-  generated = {path.name: Bundle(path) for path in sorted(build.OUT.iterdir())}
-  for variant, bundle in generated.items():
-    bundle.check_consistent(variant)
+  """Check the generated 1 + N layers and the profiles they came from."""
+  base = Bundle(build.OUT / "base")
+  base.check_consistent("base")
+  full = Bundle(build.OUT / "full", extensions=(DISCOUNT,))
+  full.check_consistent("full")
+
+  ext_root = build.OUT / "extensions"
+  for ext_dir in sorted(ext_root.iterdir()):
+    ext_bundle = Bundle(ext_dir, extensions=(ext_dir.name,))
+    ext_bundle.check_consistent(f"extensions/{ext_dir.name}")
+    delta = json.loads((ext_dir / "delta.json").read_text())["$defs"]
+    for core_type in ("Cart", "Checkout", "Buyer", "LineItem"):
+      expect(
+        core_type not in delta,
+        f"extensions/{ext_dir.name}: duplicated core type {core_type}",
+      )
+
   # The types each sample Platform works with: `core` negotiates no
   # extension, `discount` negotiates the only one the Business declares.
-  bundles = {"core": generated["base"], "discount": generated["full"]}
+  bundles = {"core": base, "discount": full}
 
   # Profiles are checked by the released validator against profile.json.
   served = {
@@ -907,6 +943,29 @@ async def check_empty_checkout(transport: str, bundle: Bundle):
     return platform.calls
 
 
+async def check_extension_layers(transport: str, bundle: Bundle):
+  """Enforce active extension layers and share core models across profiles."""
+  line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
+  malformed = {"line_items": [line], "discounts": {"codes": "WELCOME10"}}
+  async with world(transport, "discount") as platform:
+    await rejected(platform, 400, None, "create_cart", malformed)
+    # A cart created without the extension can still be read with it, because
+    # core models are shared across all negotiated extension sets.
+    core_url = f"{PLATFORM}/profiles/core.json"
+    core = Traced(platform.network, platform.http, "core", core_url, transport)
+    try:
+      await core.connect(BUSINESS)
+      created = await core.send(
+        "create_cart", {"line_items": [line], "buyer": BUYER}
+      )
+    finally:
+      await core.close()
+    seen = await platform.send("get_cart", id=created["id"])
+    expect(seen["buyer"] == BUYER, "layers: Buyer differed across profiles")
+    bundle.check_call(platform.calls[-1], f"{transport}/layers")
+    bundle.check_models(platform.calls[-1], f"{transport}/layers")
+
+
 async def check_cart_conversion(transport: str, bundle: Bundle):
   """Exercise cart precedence, conversion retries and cancellation."""
   line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
@@ -1239,6 +1298,10 @@ async def main(update: bool) -> None:
       transport, bundles["discount"]
     )
     print(f"ok  {transport}-empty: empty cannot complete; free items can")
+    await check_extension_layers(transport, bundles["discount"])
+    print(
+      f"ok  {transport}-layers: 1 + N extension validation and shared models"
+    )
     calls[f"{transport}-conversion"] = await check_cart_conversion(
       transport, bundles["discount"]
     )

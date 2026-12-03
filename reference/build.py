@@ -17,25 +17,25 @@
 A profile names capabilities. `ucp-schema` turns it into an OpenAPI
 document (the operations those capabilities expose, bound to composed
 types) and a JSON Schema bundle (the types themselves). A stock generator
-turns the bundle into Pydantic models. Nothing here is specific to this
-sample: point it at another small profile to bootstrap another server.
+turns the bundle into Pydantic models.
 
-Output lands in `reference/generated/`, which is not committed. There is
-one directory per combination of the profile's extensions, because the
-shape of a payload depends on which extensions were negotiated:
+Output lands in `reference/generated/`, which is not committed. Because a
+Business negotiates a different subset of extensions per request, types
+are generated in 1 + N layers rather than 2^N combinations:
 
-    full/        every extension the profile declares
-    base/        no extensions
-    <names>/     any other combination, named after its extensions
+    base/                    core capabilities (no extensions) + core models
+    extensions/<name>/       one layer per declared extension + its delta models
+    full/                    the full advertised profile (OpenAPI + schemas)
 
-This generates 2^N variants for N extensions, so it targets small profiles.
-Directory names use each extension's last dot-segment; those segments must
-be distinct and must not collide with the reserved names full and base.
+At runtime the Business validates a request against `base` and each
+negotiated extension independently — equivalent to JSON Schema `allOf`
+composition, scaling linearly in the number of extensions with zero
+name-collision rules.
 """
 
 import copy
 import importlib
-import itertools
+import importlib.util
 import json
 import os
 import re
@@ -43,6 +43,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 ROOT = Path(__file__).parent
 REPO = ROOT.parent
@@ -54,6 +55,8 @@ OUT = ROOT / "generated"
 # examples use the same stand-in: UCP_VERSION_PLACEHOLDER in
 # scripts/validate_examples.py. Change the two together.
 DRAFT_VERSION = "2026-08-25"
+
+_EXTENSION_MODELS: dict[str, ModuleType] = {}
 
 
 def ucp_version() -> str:
@@ -80,9 +83,22 @@ def operations(openapi: dict):
         yield method.upper(), path, operation
 
 
-def models(variant: str):
-  """Import the Pydantic models generated for one extension combination."""
-  return importlib.import_module(f"reference.generated.{variant}.models")
+def models() -> ModuleType:
+  """Import the generated Pydantic models for core capabilities."""
+  return importlib.import_module("reference.generated.base.models")
+
+
+def extension_models(name: str) -> ModuleType:
+  """Load the generated delta Pydantic models for one extension by name."""
+  if name not in _EXTENSION_MODELS:
+    path = OUT / "extensions" / name / "models.py"
+    module_name = f"reference.generated.extensions.{name.replace('.', '_')}"
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    _EXTENSION_MODELS[name] = module
+  return _EXTENSION_MODELS[name]
 
 
 def response_type(operation: dict, reply: dict) -> str:
@@ -115,23 +131,20 @@ def platform_profiles() -> dict[str, dict]:
   }
 
 
-def extensions(profile: dict) -> list[str]:
-  """Return the names of the extensions a profile declares."""
-  capabilities = profile["ucp"]["capabilities"]
-  return sorted(
-    name
-    for name, entries in capabilities.items()
-    if any("extends" in entry for entry in entries)
-  )
-
-
-def variant(profile: dict, active) -> str:
-  """Name the generated directory for a negotiated set of capabilities."""
-  declared = extensions(profile)
-  chosen = [name for name in declared if name in active]
-  if chosen == declared:
-    return "full"
-  return "_".join(name.rsplit(".", 1)[-1] for name in chosen) or "base"
+def extension_parents(profile: dict) -> dict[str, list[str]]:
+  """Map each declared extension name to the capabilities it extends."""
+  parents: dict[str, list[str]] = {}
+  for name, entries in sorted(profile["ucp"]["capabilities"].items()):
+    found: list[str] = []
+    for entry in entries:
+      extends = entry.get("extends", [])
+      items = [extends] if isinstance(extends, str) else list(extends)
+      for parent in items:
+        if parent not in found:
+          found.append(parent)
+    if found:
+      parents[name] = found
+  return parents
 
 
 def _localize(node, published: str, local: str):
@@ -149,6 +162,27 @@ def _localize(node, published: str, local: str):
     if tail.startswith(("schemas/", "services/")):
       return f"{local}/{tail}"
   return node
+
+
+def _delta_defs(base_defs: dict, extended_defs: dict) -> dict:
+  """Extract only the `$defs` added by an extension plus referenced leaves."""
+  added = {
+    name: extended_defs[name] for name in extended_defs if name not in base_defs
+  }
+  found = dict(added)
+  pending = list(added.values())
+  while pending:
+    node = pending.pop()
+    if isinstance(node, dict):
+      ref = node.get("$ref", "")
+      target = ref.removeprefix("#/$defs/")
+      if ref.startswith("#/$defs/") and target not in found:
+        found[target] = extended_defs[target]
+        pending.append(extended_defs[target])
+      pending.extend(node.values())
+    elif isinstance(node, list):
+      pending.extend(node)
+  return dict(sorted(found.items()))
 
 
 INSTALL = """\
@@ -222,26 +256,46 @@ def python_models(bundle: Path, out: Path) -> None:
   )
 
 
+def _narrow(profile: dict, declared: dict[str, list[str]], keep: set[str]):
+  """Return a copy of `profile` keeping only root capabilities and `keep`."""
+  narrowed = copy.deepcopy(profile)
+  narrowed["ucp"]["capabilities"] = {
+    name: entries
+    for name, entries in profile["ucp"]["capabilities"].items()
+    if name not in declared or name in keep
+  }
+  return narrowed
+
+
 def main() -> None:
-  """Generate everything the sample needs."""
+  """Generate the 1 + N schema layers and Pydantic models."""
   shutil.rmtree(OUT, ignore_errors=True)
   business = load(ROOT / "business" / "profile.json")
-  generate(business, OUT / "full")
+  declared = extension_parents(business)
 
-  # Schemas are composed for the extensions that were negotiated, so the
-  # Business needs the types for each smaller combination as well.
-  declared = extensions(business)
-  for size in range(len(declared)):
-    for chosen in itertools.combinations(declared, size):
-      narrowed = copy.deepcopy(business)
-      narrowed["ucp"]["capabilities"] = {
-        name: entries
-        for name, entries in business["ucp"]["capabilities"].items()
-        if name not in declared or name in chosen
-      }
-      generate(narrowed, OUT / variant(business, chosen))
-  for types in sorted(OUT.glob("*/types.json")):
-    python_models(types, types.with_name("models.py"))
+  # 1. Core capabilities with no extensions: the single shared model base.
+  base_dir = OUT / "base"
+  generate(_narrow(business, declared, set()), base_dir)
+  python_models(base_dir / "types.json", base_dir / "models.py")
+  base_doc = json.loads((base_dir / "types.json").read_text())
+
+  # 2. One layer per declared extension: validation schema + delta-only models.
+  for name in declared:
+    ext_dir = OUT / "extensions" / name
+    generate(_narrow(business, declared, {name}), ext_dir)
+    ext_doc = json.loads((ext_dir / "types.json").read_text())
+    delta = {
+      "$schema": base_doc["$schema"],
+      "title": f"{name} delta types",
+      "$defs": _delta_defs(base_doc["$defs"], ext_doc["$defs"]),
+    }
+    delta_path = ext_dir / "delta.json"
+    delta_path.write_text(json.dumps(delta, indent=2) + "\n")
+    if delta["$defs"]:
+      python_models(delta_path, ext_dir / "models.py")
+
+  # 3. Full advertised profile: OpenAPI routes and full schemas for MCP tools.
+  generate(business, OUT / "full")
   print(f"Generated {OUT.relative_to(REPO)}/ for UCP {ucp_version()}")
 
 

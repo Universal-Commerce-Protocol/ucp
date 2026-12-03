@@ -15,10 +15,9 @@
 """One function per operation: typed objects in, typed objects out.
 
 A handler knows nothing about HTTP, MCP or negotiation. `call.body` is the
-request as its generated model, and the handler returns the response as a
-generated model, built from generated parts: `LineItem`, `Total`,
-`MessageError` and so on. They all come from `call.models`, the models
-generated for the extensions the calling Platform negotiated.
+request as its generated core model, and the handler returns the response as
+a generated core model (`LineItem`, `Total`, `MessageError`, ...) plus any
+negotiated extension objects from that extension's delta models.
 
 What the Business keeps between calls is typed as well. A `StoredCart` or
 `StoredCheckout` holds what the Platform set, as the objects it arrived
@@ -39,9 +38,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from types import ModuleType
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+from pydantic import BaseModel
+
+from reference import build
 from reference.business.store import (
   CHECKOUT_EXPIRES_AT,
   CURRENCY,
@@ -50,18 +51,14 @@ from reference.business.store import (
   StoredCart,
   StoredCheckout,
 )
-
-if TYPE_CHECKING:
-  # Written by `make generate`; see reference/build.py. Used here for
-  # annotations only: at run time the models come from `call.models`.
-  from pydantic import BaseModel
-
-  from reference.generated.full import models
+from reference.generated.base import models
 
 CATALOG = "dev.ucp.shopping.catalog.search"
 CART = "dev.ucp.shopping.cart"
 CHECKOUT = "dev.ucp.shopping.checkout"
 DISCOUNT = "dev.ucp.shopping.discount"
+
+discount_models = build.extension_models(DISCOUNT)
 
 
 @dataclass
@@ -69,12 +66,11 @@ class Call:
   """One operation invocation, after negotiation and request validation."""
 
   store: Store
-  models: ModuleType  # the generated models for what was negotiated
   ucp: dict  # the `ucp` envelope every response to this call carries
   active: set[str]  # names of the capabilities negotiated for this call
   base_url: str  # where the Business is served, for links it hands out
   id: str | None = None  # the cart or checkout the operation targets
-  body: Any = None  # the request, as its generated model
+  body: Any = None  # the request, as its generated base model
 
 
 class OutcomeError(Exception):
@@ -107,10 +103,10 @@ def operation(capability: str):
 
 
 def _error(
-  call: Call, code: str, content: str, path: str | None = None
+  code: str, content: str, path: str | None = None
 ) -> models.MessageError:
   """Build a recoverable error message; `path` points into the response."""
-  return call.models.MessageError(
+  return models.MessageError(
     type="error", code=code, content=content, severity="recoverable", path=path
   )
 
@@ -132,19 +128,12 @@ def _requested(call: Call, kind: type[StoredCart] = StoredCart):
     context=body.context,
   )
   # `discounts` belongs to the discount extension. Without the extension it
-  # is an unknown property of any shape, so it is not read.
-  if DISCOUNT in call.active and body.discounts:
-    requested.codes = body.discounts.codes or []
+  # is an unknown property of any shape, so it is not validated or read.
+  raw = (body.model_extra or {}).get("discounts")
+  if DISCOUNT in call.active and raw is not None:
+    parsed = discount_models.DiscountsObjectCreateRequest.model_validate(raw)
+    requested.codes = parsed.codes or []
   return requested
-
-
-def _plain(model: BaseModel | None) -> dict | None:
-  """Turn a stored object back into plain data for a response.
-
-  A cart may have been stored by a Platform that negotiated different
-  extensions, whose models are other classes than this call's.
-  """
-  return model and model.model_dump(exclude_none=True)
 
 
 def _totals(kind: type, subtotal: int, discount: int) -> list:
@@ -161,7 +150,7 @@ class Priced:
 
   line_items: list[models.LineItem]
   totals: list[models.TotalsItem]
-  discounts: models.DiscountsObject | None
+  discounts: Any
   warnings: list[models.MessageWarning]
 
 
@@ -171,7 +160,6 @@ def _priced(call: Call, cart: StoredCart) -> Priced:
   This is the store's own logic: look up each item, price the line, apply
   a discount code. A real Business would call its catalog and pricing here.
   """
-  m = call.models
   # Stored codes show only to a Platform that negotiated the extension.
   codes = cart.codes if DISCOUNT in call.active else []
   warnings, applied, offer, percent = [], None, "", 0
@@ -183,7 +171,7 @@ def _priced(call: Call, cart: StoredCart) -> Priced:
     # The store has one code, so a second valid code is the same one again.
     reason = "already_applied" if known else "invalid"
     warnings.append(
-      m.MessageWarning(
+      models.MessageWarning(
         type="warning",
         code=f"discount_code_{reason}",
         path=f"$.discounts.codes[{index}]",
@@ -201,26 +189,28 @@ def _priced(call: Call, cart: StoredCart) -> Priced:
     line_subtotal = item.price * line.quantity
     line_discount = line_subtotal * percent // 100
     line_items.append(
-      m.LineItem(
+      models.LineItem(
         id=f"li_{index + 1}",
-        item=m.Item(id=item.id, title=item.title, price=item.price),
+        item=models.Item(id=item.id, title=item.title, price=item.price),
         quantity=line.quantity,
-        totals=_totals(m.Total, line_subtotal, line_discount),
+        totals=_totals(models.Total, line_subtotal, line_discount),
       )
     )
     if line_discount:
       allocations.append(
-        m.Allocation(path=f"$.line_items[{index}]", amount=line_discount)
+        discount_models.Allocation(
+          path=f"$.line_items[{index}]", amount=line_discount
+        )
       )
     subtotal += line_subtotal
     discount += line_discount
 
   discounts = None
   if codes:
-    discounts = m.DiscountsObject(codes=codes)
+    discounts = discount_models.DiscountsObject(codes=codes)
   if discount:
     discounts.applied = [
-      m.AppliedDiscount(
+      discount_models.AppliedDiscount(
         code=applied,
         title=offer,
         amount=discount,
@@ -228,7 +218,7 @@ def _priced(call: Call, cart: StoredCart) -> Priced:
         allocations=allocations,
       )
     ]
-  totals = _totals(m.TotalsItem, subtotal, discount)
+  totals = _totals(models.TotalsItem, subtotal, discount)
   return Priced(line_items, totals, discounts, warnings)
 
 
@@ -239,12 +229,11 @@ def _priced(call: Call, cart: StoredCart) -> Priced:
 def search_catalog(call: Call) -> models.CatalogSearchResponse:
   """Find products by text; the variant ids returned are cart item ids."""
   body: models.CatalogSearchRequest = call.body
-  m = call.models
   query = (body.query or "").strip()
   if not query:
     # This store recognizes one search input, the query text.
-    missing = _error(call, "missing", "Provide a search query.")
-    return m.CatalogSearchResponse(
+    missing = _error("missing", "Provide a search query.")
+    return models.CatalogSearchResponse(
       ucp=call.ucp, products=[], messages=[missing]
     )
   found = call.store.search(query)
@@ -252,10 +241,10 @@ def search_catalog(call: Call) -> models.CatalogSearchResponse:
   start = int(page.cursor) if page and (page.cursor or "").isdigit() else 0
   end = start + (page and page.limit or 10)
   more = end < len(found)
-  return m.CatalogSearchResponse(
+  return models.CatalogSearchResponse(
     ucp=call.ucp,
     products=found[start:end],
-    pagination=m.PaginationResponse(
+    pagination=models.PaginationResponse(
       has_next_page=more, cursor=str(end) if more else None
     ),
   )
@@ -273,15 +262,15 @@ def _cart(
   """
   cart = _stored(call.store.carts, cart_id, "Cart")
   priced = _priced(call, cart)
-  return call.models.Cart(
+  return models.Cart(
     ucp=call.ucp,
     id=cart_id,
     line_items=priced.line_items,
     currency=CURRENCY,
     totals=priced.totals,
     **({"discounts": priced.discounts} if priced.discounts is not None else {}),
-    buyer=_plain(cart.buyer),
-    context=_plain(cart.context),
+    buyer=cart.buyer,
+    context=cart.context,
     messages=[*priced.warnings, *problems] or None,
     continue_url=f"{call.base_url}/cart/{cart_id}",
   )
@@ -313,7 +302,7 @@ def update_cart(call: Call) -> models.Cart:
   except OutcomeError as error:
     # The cart still exists, so this is a recoverable error on the cart as
     # it stands, not an error response.
-    return _cart(call, call.id, _error(call, error.code, str(error)))
+    return _cart(call, call.id, _error(error.code, str(error)))
   call.store.carts[call.id] = cart
   return _cart(call, call.id)
 
@@ -336,7 +325,6 @@ def _checkout(
 
   `problems` are errors to report when a request changed nothing.
   """
-  m = call.models
   checkout = _stored(call.store.checkouts, checkout_id, "Checkout")
   priced = _priced(call, checkout)
   errors = list(problems)
@@ -347,16 +335,13 @@ def _checkout(
     # supported payment handler.
     if not (checkout.buyer and checkout.buyer.email):
       errors.append(
-        _error(call, "missing", "Buyer email is required.", "$.buyer.email")
+        _error("missing", "Buyer email is required.", "$.buyer.email")
       )
     if not checkout.line_items:
-      errors.append(
-        _error(call, "missing", "Add at least one item.", "$.line_items")
-      )
+      errors.append(_error("missing", "Add at least one item.", "$.line_items"))
     if not call.ucp["payment_handlers"]:
       errors.append(
         _error(
-          call,
           "payment_failed",
           "Platform profile must support a payment handler this store offers.",
           "$.ucp.payment_handlers",
@@ -365,7 +350,7 @@ def _checkout(
     status = "incomplete" if errors else "ready_for_complete"
     expires_at = CHECKOUT_EXPIRES_AT
     continue_url = f"{call.base_url}/checkout/{checkout_id}"
-  return m.Checkout(
+  return models.Checkout(
     ucp=call.ucp,
     id=checkout_id,
     status=status,
@@ -373,16 +358,16 @@ def _checkout(
     currency=CURRENCY,
     totals=priced.totals,
     **({"discounts": priced.discounts} if priced.discounts is not None else {}),
-    buyer=_plain(checkout.buyer),
-    context=_plain(checkout.context),
+    buyer=checkout.buyer,
+    context=checkout.context,
     messages=[*priced.warnings, *errors] or None,
     links=[
-      m.Link(type="terms_of_service", url=f"{call.base_url}/terms"),
-      m.Link(type="privacy_policy", url=f"{call.base_url}/privacy"),
+      models.Link(type="terms_of_service", url=f"{call.base_url}/terms"),
+      models.Link(type="privacy_policy", url=f"{call.base_url}/privacy"),
     ],
     expires_at=expires_at,
     continue_url=continue_url,
-    order=_plain(checkout.order),
+    order=checkout.order,
   )
 
 
@@ -457,7 +442,7 @@ def update_checkout(call: Call) -> models.Checkout:
   try:
     _priced(call, checkout)
   except OutcomeError as error:
-    return _checkout(call, call.id, _error(call, error.code, str(error)))
+    return _checkout(call, call.id, _error(error.code, str(error)))
   call.store.checkouts[call.id] = checkout
   return _checkout(call, call.id)
 
@@ -473,7 +458,6 @@ def complete_checkout(call: Call) -> models.Checkout:
 
   if not _offered(response, body.payment):
     failed = _error(
-      call,
       "payment_failed",
       "Send exactly one instrument that this checkout offers.",
       "$.payment.instruments",
@@ -484,7 +468,7 @@ def complete_checkout(call: Call) -> models.Checkout:
   # here. The mock payment handler always succeeds.
   order_id = call.store.new_id("order")
   checkout.status = "completed"
-  checkout.order = call.models.OrderConfirmation(
+  checkout.order = models.OrderConfirmation(
     id=order_id, permalink_url=f"{call.base_url}/orders/{order_id}"
   )
   return _checkout(call, call.id)

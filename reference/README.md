@@ -53,9 +53,16 @@ profile's extensions composed in. `Cart` has `discounts` because the profile
 says so. The models are used exactly as generated;
 [`build.py`](build.py) has the full commands.
 
-The shape of a payload depends on which extensions were negotiated, so this
-is repeated for each smaller combination of extensions. Here that gives two
-directories: `generated/full/` and `generated/base/`, with no extension.
+Because a Business negotiates a different subset of extensions per request,
+`build.py` generates `1 + N` layers rather than `2^N` combinations:
+
+- `generated/base/` — core capabilities (no extensions) and the single shared
+  `models.py`.
+- `generated/extensions/<name>/` — one validation layer and tiny delta
+  `models.py` per declared extension, keyed by reverse-domain name.
+- `generated/full/` — the full advertised profile (`openapi.json` + schemas)
+  for routes and MCP tool declarations.
+
 Generated files are not committed.
 
 ### 3. Write one function per operation
@@ -79,7 +86,6 @@ def complete_checkout(call: Call) -> models.Checkout:
 
   if not _offered(response, body.payment):
     failed = _error(
-      call,
       "payment_failed",
       "Send exactly one instrument that this checkout offers.",
       "$.payment.instruments",
@@ -90,7 +96,7 @@ def complete_checkout(call: Call) -> models.Checkout:
   # here. The mock payment handler always succeeds.
   order_id = call.store.new_id("order")
   checkout.status = "completed"
-  checkout.order = call.models.OrderConfirmation(
+  checkout.order = models.OrderConfirmation(
     id=order_id, permalink_url=f"{call.base_url}/orders/{order_id}"
   )
   return _checkout(call, call.id)
@@ -105,16 +111,13 @@ and the Platform supports a payment handler this store offers:
 ```python
     if not (checkout.buyer and checkout.buyer.email):
       errors.append(
-        _error(call, "missing", "Buyer email is required.", "$.buyer.email")
+        _error("missing", "Buyer email is required.", "$.buyer.email")
       )
     if not checkout.line_items:
-      errors.append(
-        _error(call, "missing", "Add at least one item.", "$.line_items")
-      )
+      errors.append(_error("missing", "Add at least one item.", "$.line_items"))
     if not call.ucp["payment_handlers"]:
       errors.append(
         _error(
-          call,
           "payment_failed",
           "Platform profile must support a payment handler this store offers.",
           "$.ucp.payment_handlers",
@@ -128,11 +131,11 @@ type fails where the object is built:
 
 ```python
     line_items.append(
-      m.LineItem(
+      models.LineItem(
         id=f"li_{index + 1}",
-        item=m.Item(id=item.id, title=item.title, price=item.price),
+        item=models.Item(id=item.id, title=item.title, price=item.price),
         quantity=line.quantity,
-        totals=_totals(m.Total, line_subtotal, line_discount),
+        totals=_totals(models.Total, line_subtotal, line_discount),
       )
     )
 ```
@@ -157,17 +160,17 @@ generated types: it builds a request object, sends it, and gets a response
 object back. Its code does not change with the transport:
 
 ```python
-  item = m.ItemCreateRequest(id=variant.id)
+  item = models.ItemCreateRequest(id=variant.id)
   cart = await platform.call(
     "create_cart",
-    m.CartCreateRequest(
-      line_items=[m.LineItemCreateRequest(item=item, quantity=1)],
+    models.CartCreateRequest(
+      line_items=[models.LineItemCreateRequest(item=item, quantity=1)],
       context=context,
     ),
   )
   ...
   checkout = await platform.call(
-    "create_checkout", m.CheckoutCreateRequestCartId(cart_id=cart.id)
+    "create_checkout", models.CheckoutCreateRequestCartId(cart_id=cart.id)
   )
 ```
 
@@ -267,8 +270,8 @@ Both bindings hand every call to one function, `Business.call` in
    ([`business/negotiation.py`](business/negotiation.py)).
 2. **Checks the operation is available.** The capability that owns the
    operation must be in the negotiated set.
-3. **Validates the request** against the schema composed for the extensions
-   that were negotiated, and parses it into its model.
+3. **Validates the request** against the base schema plus each negotiated
+   extension's schema, and parses it into the core model.
 4. **Honors the idempotency key.** The same key with the same request replays
    the first response; with a different request it is a conflict. Keys belong
    to one Platform and one operation.
