@@ -10,6 +10,7 @@
     "fulfillment_changed",
     "payment_term_changed",
     "quote_changed",
+    "purchase_option_changed",
     "totals_changed",
     "age_restricted"
   ]
