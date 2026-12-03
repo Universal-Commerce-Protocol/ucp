@@ -19,6 +19,24 @@
   ],
   "components": {
     "schemas": {
+      "location_search_result": {
+        "oneOf": [
+          { "$ref": "../../schemas/common/location_search.json#/$defs/search_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
+      "location_lookup_result": {
+        "oneOf": [
+          { "$ref": "../../schemas/common/location_lookup.json#/$defs/lookup_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
+      "ask_result": {
+        "oneOf": [
+          { "$ref": "../../schemas/common/ask.json#/$defs/ask_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
       "meta": {
         "type": "object",
         "description": "Request metadata mapping to UCP standard headers.",
@@ -65,12 +83,7 @@
       ],
       "result": {
         "name": "response",
-        "schema": {
-          "oneOf": [
-            { "$ref": "../../schemas/common/location_search.json#/$defs/search_response" },
-            { "$ref": "../../schemas/common/types/error_response.json" }
-          ]
-        }
+        "schema": {"$ref": "#/components/schemas/location_search_result"}
       }
     },
     {
@@ -91,12 +104,7 @@
       ],
       "result": {
         "name": "response",
-        "schema": {
-          "oneOf": [
-            { "$ref": "../../schemas/common/location_lookup.json#/$defs/lookup_response" },
-            { "$ref": "../../schemas/common/types/error_response.json" }
-          ]
-        }
+        "schema": {"$ref": "#/components/schemas/location_lookup_result"}
       }
     },
     {
@@ -117,12 +125,7 @@
       ],
       "result": {
         "name": "response",
-        "schema": {
-          "oneOf": [
-            { "$ref": "../../schemas/common/ask.json#/$defs/ask_response" },
-            { "$ref": "../../schemas/common/types/error_response.json" }
-          ]
-        }
+        "schema": {"$ref": "#/components/schemas/ask_result"}
       }
     }
   ]
