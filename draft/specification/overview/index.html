@@ -7829,7 +7829,7 @@ The OpenAPI or OpenRPC artifact a binding references carries its own
 <td style="text-align: left;">schema</td>
 <td style="text-align: left;">string</td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">URL to JSON Schema defining this entity's structure and payloads.</td>
+<td style="text-align: left;">URL to the machine-readable definition for this entity. For service bindings, this is a transport definition, not a JSON Schema: OpenAPI 3.x for <code>rest</code>, OpenRPC for <code>mcp</code> and <code>embedded</code>. For <code>rest</code> and <code>mcp</code>, its paths or methods resolve against <code>endpoint</code>. Required in platform profiles for <code>rest</code>, <code>mcp</code>, and <code>embedded</code>; <code>a2a</code> uses the Agent Card at <code>endpoint</code> instead. Optional in business profiles and responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">id</td>
@@ -7913,7 +7913,7 @@ functionality is supported and where to find documentation and schemas.</p>
 <td style="text-align: left;">schema</td>
 <td style="text-align: left;">string</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">URL to JSON Schema defining this entity's structure and payloads.</td>
+<td style="text-align: left;">URL to the machine-readable definition for this entity. For capabilities and extensions, this is a JSON Schema defining payload and configuration types.</td>
 </tr>
 <tr>
 <td style="text-align: left;">id</td>
