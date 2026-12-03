@@ -216,3 +216,5 @@ mpegurl
 usdz
 vnd
 webm
+webmcp
+WebMCP
