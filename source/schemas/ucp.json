@@ -302,7 +302,7 @@
 
     "response_order_schema": {
       "title": "UCP Order Response Schema",
-      "description": "UCP metadata for order responses. No payment handlers needed post-purchase.",
+      "description": "UCP metadata for order responses.",
       "allOf": [
         { "$ref": "#/$defs/base" },
         {

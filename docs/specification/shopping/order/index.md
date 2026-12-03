@@ -107,21 +107,28 @@ Expectations can be split, merged, or adjusted post-order. For example:
 
 ### Payment
 
-**Payment** describes how the order was paid, suitable for rendering on an
-order confirmation. Like the rest of the order it reflects current state, so
-it may change post-purchase (e.g. an order edit that adds or changes a tender).
+**Payment** lists the payment instruments associated with the order, suitable
+for rendering on an order confirmation. Instruments reflect current state and
+may change post-purchase (e.g. an order edit that adds or changes a tender).
 
-Each instrument reuses the base checkout
-[Payment Instrument](checkout.md#payment), adjusted for the order context:
+It uses the shared [Payment](site:specification/reference/#payment) and
+[Payment Instrument](site:specification/reference/#payment-instrument) schemas.
 
-* `display` is required — it is the buyer-facing record of the tender
-* `handler_id` and selection state are absent; handler routing is a
-  Checkout processing concern, not an order property
+* `handler_id` **MUST** identify a handler instance in the Order's
+  `ucp.payment_handlers`. That handler's schema defines the instrument's
+  `type` and `display`
+* Selection state remains a Checkout concern
 * Credentials are never returned in responses (see
-  [Credential Flow & PCI Scope](overview.md#credential-flow-pci-scope));
+  [Credential Flow & PCI Scope](../../overview/index.md#credential-flow-pci-scope));
   businesses omit `credential` on the order
-* `amount` reports the amount charged to the instrument, in the order
-  currency's minor units (ISO 4217)
+* `amount` reports the instrument's intended contribution toward funding
+  the entire Order, before refunds, credits, or disputes, in the order
+  currency's minor units (ISO 4217). It does not indicate whether funds were
+  authorized or captured
+
+Instrument amounts **SHOULD** sum to the Order `total` across order edits,
+excluding adjustments. Consumers **MUST NOT** derive net per-instrument amounts
+from `adjustments[]`, since adjustments do not reference an instrument.
 
 ### Attribution
 
@@ -190,16 +197,6 @@ else if (fulfilled > 0) → "partial"
 else → "processing"
 ```
 
-### Payment Instrument
-
-Each instrument represents a single tender used on the order. It uses the
-shared base Payment Instrument — handler instrument schemas extend the base
-once and apply in both Checkout and Order contexts — with `display` required
-and an order-specific `amount` reporting the charge in the order currency's
-minor units (ISO 4217).
-
-{{ schema_fields('types/payment_instrument', 'order') }}
-
 ### Expectation
 
 Expectations are buyer-facing groupings representing when/how items will be
@@ -239,6 +236,16 @@ Examples: `refund`, `return`, `credit`, `price_adjustment`, `dispute`,
     "version": "{{ ucp_version }}",
     "capabilities": {
       "dev.ucp.shopping.order": [{"version": "{{ ucp_version }}"}]
+    },
+    "payment_handlers": {
+      "com.example.processor_tokenizer": [
+        {
+          "id": "processor_tokenizer",
+          "version": "{{ ucp_version }}",
+          "spec": "https://example.com/ucp/processor-tokenizer.json",
+          "schema": "https://example.com/ucp/processor-tokenizer/schema.json"
+        }
+      ]
     }
   },
   "id": "order_abc123",
@@ -314,6 +321,7 @@ Examples: `refund`, `return`, `credit`, `price_adjustment`, `dispute`,
     "instruments": [
       {
         "id": "pi_gift",
+        "handler_id": "processor_tokenizer",
         "type": "gift_card",
         "amount": 5000,
         "display": {
@@ -323,6 +331,7 @@ Examples: `refund`, `return`, `credit`, `price_adjustment`, `dispute`,
       },
       {
         "id": "pi_card",
+        "handler_id": "processor_tokenizer",
         "type": "card",
         "amount": 10342,
         "billing_address": {
