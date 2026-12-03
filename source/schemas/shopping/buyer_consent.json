@@ -3,11 +3,11 @@
   "$id": "https://ucp.dev/schemas/shopping/buyer_consent.json",
   "name": "dev.ucp.shopping.buyer_consent",
   "title": "Buyer Consent Extension",
-  "description": "Extends the buyer object with per-purpose consent. Each purpose is keyed by a reverse-DNS identifier and carries the current `granted` state, the `source` of that state (business default or platform-captured buyer decision), a `description`, optional `links`, and optional `segments` for finer-grained channel, vendor, or program decisions scoped to that purpose.",
+  "description": "Extends the buyer object with per-purpose consent. Each purpose is keyed by a reverse-DNS identifier and carries the current `granted` state, the `source` of that state (business default or platform-captured buyer decision), a `description`, optional `links`, and optional `segments` for finer-grained channel, vendor, program, or policy decisions scoped to that purpose. The `dev.ucp.consent.policy` purpose and every advertised segment require explicit buyer agreement on complete_checkout.",
   "$defs": {
     "consent_purpose": {
       "type": "object",
-      "description": "A buyer's consent decision for a purpose (e.g., marketing, analytics). Carries the current binary state, its source (business default or platform-captured buyer decision), human-readable context, and optional refinements scoping the decision to specific channels, vendors, or programs.",
+      "description": "A buyer's consent decision for a purpose (e.g., marketing, analytics, policy). Carries the current binary state, its source (business default or platform-captured buyer decision), human-readable context, and optional refinements scoping the decision to specific channels, vendors, programs, or policies.",
       "required": ["granted", "source", "description"],
       "properties": {
         "granted": {
@@ -33,7 +33,7 @@
         },
         "segments": {
           "type": "object",
-          "description": "Optional refinements scoping this purpose to specific channels, vendors, or programs. Keys are reverse-DNS identifiers. UCP currently defines two well-known segment identifiers under `dev.ucp.consent.marketing`: `dev.ucp.consent.marketing.email`, `dev.ucp.consent.marketing.sms`. Other segments follow vendor or merchant reverse-DNS conventions.",
+          "description": "Optional refinements scoping this purpose to specific channels, vendors, programs, or policies. Every advertised segment under `dev.ucp.consent.policy` requires its own explicit agreement on complete_checkout; parent consent cannot substitute for it. Keys are reverse-DNS identifiers. UCP currently defines two well-known segment identifiers under `dev.ucp.consent.marketing`: `dev.ucp.consent.marketing.email`, `dev.ucp.consent.marketing.sms`. Other segments follow vendor or merchant reverse-DNS conventions.",
           "propertyNames": { "$ref": "../common/types/reverse_domain_name.json" },
           "additionalProperties": { "$ref": "#/$defs/consent_segment" }
         }
@@ -69,7 +69,7 @@
     },
     "consent": {
       "type": "object",
-      "description": "Per-purpose consent. Keys are reverse-DNS purpose identifiers. UCP defines four well-known purposes: `dev.ucp.consent.marketing`, `dev.ucp.consent.analytics`, `dev.ucp.consent.preferences`, `dev.ucp.consent.sale_or_sharing`. Vendors and merchants may define additional purposes under their own reverse-DNS namespace.",
+      "description": "Per-purpose consent. Keys are reverse-DNS purpose identifiers. UCP defines five well-known purposes: `dev.ucp.consent.marketing`, `dev.ucp.consent.analytics`, `dev.ucp.consent.preferences`, `dev.ucp.consent.sale_or_sharing`, `dev.ucp.consent.policy`. The policy purpose is only for agreements required to complete checkout, not notice-only disclosures. Vendors and merchants may define additional purposes under their own reverse-DNS namespace.",
       "propertyNames": { "$ref": "../common/types/reverse_domain_name.json" },
       "additionalProperties": { "$ref": "#/$defs/consent_purpose" }
     },
@@ -119,7 +119,7 @@
           "properties": {
             "buyer": {
               "$ref": "#/$defs/buyer",
-              "description": "Buyer with consent tracking.",
+              "description": "Buyer with consent tracking. On complete_checkout, when the business has advertised dev.ucp.consent.policy, the request MUST include buyer.consent with that purpose and every advertised policy segment, each with granted: true and source: platform, even if previously captured. This advertised-set requirement is enforced by the business at runtime; missing or declined agreements require escalation with a continue_url.",
               "ucp_request": {
                 "create": "optional",
                 "update": "optional",
