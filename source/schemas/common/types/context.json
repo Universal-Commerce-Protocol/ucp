@@ -17,6 +17,10 @@
           "type": "string",
           "description": "Stable, opaque identifier for a Location in the Business's namespace. This provisional, non-binding hint is distinct from the Buyer's locality. The operation specification or an active capability/extension defines its effects. A common example in retail shopping is the default home store ID selected and saved by the user when purchasing groceries."
         },
+        "geo": {
+          "$ref": "geo.json",
+          "description": "Point the Buyer chose to share (e.g., 'use my location', a pin dropped on a map)—never background device location or IP geolocation. A provisional hint for ranking and default selection (e.g., ordering nearby pickup Locations), not a filter and not proof of proximity or serviceability; `location`, a shipping address, a selected fulfillment destination, and explicit spatial inputs (e.g., `fulfills_to`, `distance`, `serves`) supersede it. Platforms SHOULD round it to the precision the task needs; see Location Security & Privacy Considerations."
+        },
         "intent": {
           "type": "string",
           "description": "Background context describing buyer's intent (e.g., 'looking for a gift under $50', 'need something durable for outdoor use'). Informs relevance, recommendations, and personalization."
