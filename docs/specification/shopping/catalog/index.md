@@ -375,6 +375,10 @@ selectable option.
 
 ### Selected Option
 
+In a response, each `name` in a Variant's `options` matches the `name` of its
+option in the enclosing Product's `options` in the same response language.
+Use that match to look up the option's `key`; the Variant does not repeat it.
+
 {{ schema_fields('types/selected_option', 'shopping/catalog') }}
 
 ### Rating
