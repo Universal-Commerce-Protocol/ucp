@@ -86,7 +86,7 @@
         },
         "schema": {
           "$ref": "common/types/https_url.json",
-          "description": "URL to JSON Schema defining this entity's structure and payloads."
+          "description": "URL to the machine-readable definition for this entity."
         },
         "id": {
           "type": "string",

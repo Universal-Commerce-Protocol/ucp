@@ -11,6 +11,10 @@
         {
           "type": "object",
           "properties": {
+            "schema": {
+              "$ref": "common/types/https_url.json",
+              "description": "URL to the machine-readable definition for this entity. For capabilities and extensions, this is a JSON Schema defining payload and configuration types."
+            },
             "extends": {
               "oneOf": [
                 { "$ref": "common/types/reverse_domain_name.json" },

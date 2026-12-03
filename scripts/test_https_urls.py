@@ -13,6 +13,8 @@ HTTPS_TYPE = "schemas/common/types/https_url.json#"
 URI_FORMAT_ALLOWLIST = {
   # The shared primitive defines the format used by all HTTPS URL fields.
   HTTPS_TYPE: "uri",
+  # Feed file locations may be relative to their manifest URL.
+  "schemas/common/feed.json#/$defs/file/properties/url": "uri-reference",
   # Extension identifiers need not be dereferenceable URLs.
   "schemas/transports/a2a_message.json#/$defs/extension/properties/uri": "uri",
   # Browser redirect responses may carry relative references.
@@ -229,9 +231,32 @@ class HttpsUrlTests(unittest.TestCase):
       with self.subTest(value=value):
         self.assertFalse(self.validate_node(location, value))
 
+  def test_feed_absolute_url_constraints(self):
+    """Require absolute HTTPS URLs for feed endpoints and manifests."""
+    for location in (
+      "schemas/common/feed.json#/$defs/endpoint",
+      "schemas/common/feed.json#/$defs/feed/properties/manifest",
+    ):
+      for value, valid in (
+        ("hTtPs://example.com/feed.json", True),
+        ("http://example.com/feed.json", False),
+        ("//example.com/feed.json", False),
+        ("feed.json", False),
+      ):
+        with self.subTest(location=location, value=value):
+          self.assertEqual(self.validate_node(location, value), valid)
+
   def test_intentional_exceptions(self):
-    """Identifiers and relative redirect targets keep their old semantics."""
+    """Identifiers and relative references keep their intended semantics."""
     for location, value in (
+      (
+        "schemas/common/feed.json#/$defs/file/properties/url",
+        "part-00001.jsonl.gz",
+      ),
+      (
+        "schemas/common/feed.json#/$defs/file/properties/url",
+        "https://example.com/part-00001.jsonl.gz",
+      ),
       (
         "schemas/transports/a2a_message.json#/$defs/extension/properties/uri",
         "urn:example:extension",
