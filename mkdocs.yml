@@ -133,6 +133,7 @@ nav:
               - Guide: specification/payment/guide.md
               - Template: specification/payment/template.md
               - Tokenization Guide: specification/payment/tokenization.md
+              - Declared Handler: specification/payment/handlers/declared.md
               - Examples:
                   - Processor Tokenizer:
                       specification/payment/examples/processor-tokenizer-payment-handler.md
@@ -694,6 +695,11 @@ plugins:
               Shared API, security requirements, and lifecycle policies
               (single-use, TTL, session-scoped) for building compliant
               tokenization payment handlers.
+          - specification/payment/handlers/declared.md: >-
+              Declared Payment Handler, where the Business declares its own
+              instrument types in the handler config (cash on delivery,
+              invoice, gift card): how a Platform presents each type and, as
+              a JSON Schema, the inputs it collects from the Buyer.
           - specification/payment/examples/processor-tokenizer-payment-handler.md: >-
               Concrete payment handler example utilizing a 'Tokenize to Process'
               flow, where a single enterprise vault or PSP tokenizes
