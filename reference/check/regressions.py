@@ -91,11 +91,13 @@ async def check_idempotency(transport: str, bundle: Bundle):
     expect(status == 409, "idempotency: changed payload was not a conflict")
     if transport == "mcp":
       # OpenRPC leaves create_cart's key optional, but requires it on
-      # complete_checkout. Preserve the binding's own requiredness.
-      status, unkeyed = await create(None, body)
+      # complete_checkout. Preserve the binding's own requirements.
+      status, without_key = await create(None, body)
       expect(status == 200, "idempotency: optional MCP key became required")
-      expect(unkeyed["id"] != first["id"], "unkeyed create was replayed")
-      bundle.check_call({**call, "reply": unkeyed}, "mcp/idempotency/optional")
+      expect(without_key["id"] != first["id"], "call without key was replayed")
+      bundle.check_call(
+        {**call, "reply": without_key}, "mcp/idempotency/optional"
+      )
       try:
         await platform.mcp.call_tool(
           "complete_checkout",

@@ -203,8 +203,8 @@ class Business:
       return self._error_response(ucp, missing)
 
     # 3. Validate the request against base plus every negotiated extension,
-    #    then parse into the core model. An unnegotiated extension's fields
-    #    are ignored unknown properties and never validated or read.
+    #    then parse into the core model. Fields of any extension that was not
+    #    negotiated are ignored unknown properties and never validated or read.
     request = None
     if route.request:
       self.check(capability, active, route.request, body)

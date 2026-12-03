@@ -12,7 +12,7 @@
 #   See the License for the specific language governing permissions and
 #   limitations under the License.
 
-"""End-to-end shopping funnel and transcripted error flows."""
+"""End-to-end shopping funnel and recorded error flows."""
 
 from reference.check.harness import (
   BUSINESS,
