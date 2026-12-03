@@ -314,7 +314,7 @@ all in one process. It fails unless:
 reference/
 ├── Makefile                generate, check, update, serve, shop
 ├── build.py                the generate step
-├── check.py                the integration test
+├── check/                  integration tests, regressions and transcripts
 ├── business/
 │   ├── profile.json        the single input; served at /.well-known/ucp
 │   ├── handlers.py         one function per operation
