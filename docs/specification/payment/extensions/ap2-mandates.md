@@ -779,7 +779,9 @@ When order receipts are negotiated, the business:
     (a tip, an overage, an order change, or a re-authorization above the
     original amount) **MUST** be covered by a new closed Payment Mandate from
     the platform. Movements that spend against the new mandate form their own
-    chain, keyed by its `mandate_ref`.
+    chain, keyed by its `mandate_ref`. A new authorization also needs the
+    Payment Mandate to be unexpired: once its `exp` has passed, a new
+    `authorization` or `authorization_adjustment` needs a new mandate.
 4. **MUST NOT** refund so that `refunded` exceeds `captured`.
 5. **MUST** state `totals` that follow the [Running Totals](#running-totals)
     rules.
@@ -835,7 +837,14 @@ When order receipts are negotiated, the platform:
     recomputation stopped and every receipt after it. An outcome is reported
     on every receipt for which the totals are over, not only the first. These
     outcomes are independent of `receipt_totals_mismatch`: a receipt can report
-    both.
+    both. For each `succeeded` `authorization` or `authorization_adjustment`,
+    when the platform holds the verified `exp` of the Payment Mandate that
+    `mandate_ref` covers, it also checks that `event.occurred_at` is not later
+    than that `exp` (`receipt_authorization_after_mandate_expiry`). When the
+    mandate carries no `exp`, or the platform does not hold it verified, this
+    check is not established and no outcome is reported. Captures, releases
+    and refunds against an existing authorization are not checked against
+    `exp`.
 7. **SHOULD**, when `event.seller_id` is present, also check per seller that
     succeeded captures do not exceed that seller's attributed total and that
     refunds do not exceed that seller's captures. This is a **SHOULD** because
@@ -861,17 +870,18 @@ the money has already moved:
 
 {{ extension_schema_fields('payment_ap2_mandate.json#/$defs/receipt_verification_outcome', 'payment/extensions/ap2-mandates') }}
 
-| Outcome                                 | Meaning                                                                                  |
-| :-------------------------------------- | :--------------------------------------------------------------------------------------- |
-| `receipt_invalid_signature`             | The signature cannot be verified, `kid` does not resolve, or `typ` is wrong.             |
-| `receipt_sequence_gap`                  | A `seq` is missing or repeated with different content, or `prev` does not match.         |
-| `receipt_totals_mismatch`               | Stated `totals` differ from the recomputed totals or the mandate's `payment_amount`.     |
-| `receipt_exceeds_mandate`               | `authorized` or `captured` exceeds `mandated` for the chain.                             |
-| `receipt_capture_exceeds_authorization` | `captured` exceeds `authorized` for the chain.                                           |
-| `receipt_refund_exceeds_capture`        | `refunded` exceeds `captured` for the chain.                                             |
-| `receipt_exceeds_seller_total`          | A seller's captures exceed what is attributed to it, or its refunds exceed its captures. |
-| `receipt_mandate_unknown`               | `mandate_ref` is unknown, or `iss` is not the business it covers.                        |
-| `reconciliation_adjustment_mismatch`    | Succeeded refunds disagree with the cited adjustment, or it does not exist.              |
+| Outcome                                      | Meaning                                                                                  |
+| :------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| `receipt_invalid_signature`                  | The signature cannot be verified, `kid` does not resolve, or `typ` is wrong.             |
+| `receipt_sequence_gap`                       | A `seq` is missing or repeated with different content, or `prev` does not match.         |
+| `receipt_totals_mismatch`                    | Stated `totals` differ from the recomputed totals or the mandate's `payment_amount`.     |
+| `receipt_exceeds_mandate`                    | `authorized` or `captured` exceeds `mandated` for the chain.                             |
+| `receipt_capture_exceeds_authorization`      | `captured` exceeds `authorized` for the chain.                                           |
+| `receipt_authorization_after_mandate_expiry` | A new authorization's `occurred_at` is after the Payment Mandate's verified `exp`.       |
+| `receipt_refund_exceeds_capture`             | `refunded` exceeds `captured` for the chain.                                             |
+| `receipt_exceeds_seller_total`               | A seller's captures exceed what is attributed to it, or its refunds exceed its captures. |
+| `receipt_mandate_unknown`                    | `mandate_ref` is unknown, or `iss` is not the business it covers.                        |
+| `reconciliation_adjustment_mismatch`         | Succeeded refunds disagree with the cited adjustment, or it does not exist.              |
 
 ### Limits
 
@@ -911,7 +921,12 @@ the money has already moved:
 * **Authorization expiry:** a `release` receipt for the expired, uncaptured
     amount, then a new `authorization` receipt with the same `mandate_ref`.
     Without a new mandate, the new authorization is limited to `mandated`
-    minus `captured`, so `authorized` never exceeds `mandated`.
+    minus `captured`, so `authorized` never exceeds `mandated`, and is
+    allowed only while the Payment Mandate itself is unexpired. A new
+    authorization whose `occurred_at` is after the mandate's verified `exp` is
+    `receipt_authorization_after_mandate_expiry`. Because `occurred_at` is
+    stated by the business, this check catches an authorization the business
+    itself dates after expiry; it cannot detect a false earlier date.
 * **Cancelled before capture:** a `release` receipt; `authorized` drops and
     `captured` stays at 0.
 * **Partial capture, remainder released:** a 3000 capture followed by a
