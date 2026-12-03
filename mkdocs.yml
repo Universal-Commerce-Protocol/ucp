@@ -160,6 +160,8 @@ extra_css:
 #Global Constants
 extra:
   ucp_version: "draft"
+  gpay_handler_version: "2026-01-23"
+  shop_pay_handler_version: "2026-04-08"
   ucp_url: https://ucp.dev
   analytics:
     provider: google
