@@ -56,8 +56,7 @@ send or calculate it. The optional `methodology` identifies Acme's calculation
 method. This is an estimate, not a certification.
 
 The field is named `acme_carbon_estimate` to distinguish it from UCP's fields
-and other vendors' additions. In particular, it does not reuse the existing
-`loyalty` field from `dev.ucp.common.loyalty`.
+and other vendors' additions.
 
 This example uses the published UCP release `2026-08-25` and Acme's extension
 version `2026-09-01`. Keep the UCP version in the schema URLs and declarations
@@ -120,8 +119,8 @@ Save the following complete file as `schemas/carbon.json`:
 ```
 
 The top-level metadata identifies the extension: `$id` is its canonical schema
-URL, `name` is its reverse-domain name, `version` is an ISO 8601 date you
-control, and `title` and `description` explain it to readers. `requires`
+URL, `name` is its reverse-domain name, and `version` is a date you control
+in `YYYY-MM-DD` format. `title` and `description` explain it to readers. `requires`
 declares the UCP protocol and capability versions it depends on (see
 [Version Your Extension](#version-your-extension)).
 
@@ -205,9 +204,9 @@ The profile advertises support; the response declares what was actually used.
 
 ### 3. Validate a Complete Response
 
-Save this complete example as `checkout-response.json`. The local schema path
-lets you test before hosting the Acme schema; the UCP base schema is fetched
-from its published URL.
+Save this complete example as `checkout-response.json`. Live responses only
+need the version for each capability entry. This test fixture includes `schema`
+and `extends` so `ucp-schema` can compose it after the extension is hosted.
 
 <!-- extension-authoring-example: carbon-response -->
 <!-- ucp:example skip reason="local development payload; checked by test_extension_authoring_examples.py" -->
@@ -225,7 +224,7 @@ from its published URL.
       "com.acme.shopping.carbon": [
         {
           "version": "2026-09-01",
-          "schema": "schemas/carbon.json",
+          "schema": "https://acme.com/ucp/schemas/carbon.json",
           "extends": "dev.ucp.shopping.checkout"
         }
       ]
@@ -262,18 +261,17 @@ From the directory containing these files, run:
 
 ```bash
 ucp-schema lint schemas/carbon.json
-ucp-schema compose checkout-response.json --pretty
-ucp-schema validate checkout-response.json --op read --response --json
+ucp-schema validate checkout-response.json \
+  --schema schemas/carbon.json --def dev.ucp.shopping.checkout \
+  --op read --response --json
 ```
 
-The validation should succeed and report `"valid": true`. `compose` lets you
-inspect the combined schema. For local schema paths, the tool skips the
-name/host binding check; that shortcut is only for local development. A
-published declaration must use the matching HTTPS URL shown in the profiles.
-
-The tool needs network access for published UCP schemas. To use local copies
-instead, configure `--schema-local-base` and `--schema-remote-base` when
-composing, resolving, or validating.
+The validation should report `"valid": true`. The local path goes on the
+command line, not in the response: `schema` values in capability declarations
+must be URIs, and published schemas must use HTTPS. `--schema` selects the
+local extension and `--def` selects its Checkout contribution. The tool still
+fetches the published UCP base schema referenced by the extension. To use local
+UCP schemas instead, configure `--schema-local-base` and `--schema-remote-base`.
 
 ### 4. Check a Failing Case Too
 
@@ -287,7 +285,9 @@ response = json.loads(Path("checkout-response.json").read_text())
 response["acme_carbon_estimate"]["grams_co2e"] = -1
 Path("checkout-bad.json").write_text(json.dumps(response))
 '
-ucp-schema validate checkout-bad.json --op read --response --json
+ucp-schema validate checkout-bad.json \
+  --schema schemas/carbon.json --def dev.ucp.shopping.checkout \
+  --op read --response --json
 ```
 
 This should fail because `grams_co2e` cannot be negative. The command returns
@@ -298,7 +298,8 @@ you change the schema, not only before its first publication.
 Also inspect the request view:
 
 ```bash
-ucp-schema resolve checkout-response.json --request --op create --pretty
+ucp-schema resolve schemas/carbon.json --def dev.ucp.shopping.checkout \
+  --request --op create --bundle --pretty
 ```
 
 The resolved create-request schema should not define the Business-computed
@@ -337,10 +338,9 @@ capability, also describe what happens to its state as a resource moves
 between them, for example when a cart becomes a checkout: what carries over,
 what is recomputed, and what is dropped.
 
-Then check the published copy. After replacing the fictional Acme name and
-domain with your own, point the extension's `schema` in
-`checkout-response.json` at its hosted URL instead of the local path and
-validate again:
+Then check the published copy. Replace the fictional Acme name and domain
+with your own, keep the hosted `schema` URL in `checkout-response.json`, and
+validate again without `--schema` or `--def`:
 
 ```bash
 ucp-schema validate checkout-response.json --op read --response --json
@@ -348,7 +348,8 @@ curl --silent --show-error --dump-header - --output /dev/null \
   https://acme.com/ucp/schemas/carbon.json
 ```
 
-The hosted validation exercises the name/host check that local paths skip.
+The tool now composes from the response declarations, checking `requires`
+and the binding between the extension name and the schema host.
 Confirm that a fresh request to the URL answers `200` directly, without a
 redirect, and sends the cache headers above. Do not use `curl --location` to
 hide a redirect.
@@ -443,7 +444,8 @@ A partial map is not an allow-list: leaving an operation out does not mean
 Checkout's [cancel](shopping/checkout/index.md#cancel-checkout), and recheck
 when supporting a new parent version.
 
-`ucp-schema` 2.0.0 resolves `cancel` but lint warns W003 (and strict lint fails).
+`ucp-schema` 2.0.0 and 2.1.0 resolve `cancel`, but lint warns W003
+(and strict lint fails).
 That tool mismatch is not a reason to remove the entry or disable a required
 check.
 
@@ -518,11 +520,42 @@ compose each one onto the base shape:
 Here `product_with_carbon` is your own `$defs` entry that composes onto the UCP
 product type and adds your product fields. Mirror only the shapes you change,
 and pass the operation, such as `--op search`, when validating or resolving.
-Check the nesting with a failing case: in `ucp-schema` 1.4.1, a container entry
-that composes directly onto a response with `allOf`, without the nested shape
-names, is not applied even though lint and validation report no error. See
+Check the nesting with a failing case: `lint` alone may accept a flat entry
+that lacks the nested shape names. `ucp-schema` 1.4.1 can silently ignore it
+during composition; 2.0 and later reject it when composing or validating. See
 [Container Capabilities](https://github.com/Universal-Commerce-Protocol/ucp-schema#container-capabilities)
 in the `ucp-schema` documentation.
+
+### Extend Another Extension
+
+An extension can extend another extension. The immediate parent is the feature
+you add to. The root capability tells tooling which message or record schema
+to start with. For example:
+
+```text
+dev.ucp.common.feed                         root: feed list and manifest
+  +-- dev.ucp.shopping.catalog.feed         record type: Product
+        +-- com.example.ads.eligibility     enrichment: ads_eligible
+```
+
+The ads extension declares `extends: "dev.ucp.shopping.catalog.feed"`, not a
+new record type. Its records remain Products. See [Extend a Feed](#extend-a-feed)
+for the complete schema, profile, manifest, and record examples.
+
+Keep entries under both the immediate parent's name and the root capability's
+name in your schema's `$defs`, pointing at the same definition. The parent key
+satisfies the Overview's [Extension Schema Pattern](overview/index.md#extension-schema-pattern);
+the root key supplies the entry applied by its
+[Schema Resolution Convention](overview/index.md#schema-resolution-convention).
+The two keys are aliases, not two different versions of your fields.
+
+`ucp-schema` 1.4.1 composes the root-keyed entry.
+[ucp-schema#100](https://github.com/Universal-Commerce-Protocol/ucp-schema/pull/100)
+adds a fallback to an immediate-parent entry when exactly one active
+declared parent has an entry and no root entry is present. Tool support alone
+does not change the specification you target: remove a compatibility key only
+when both that specification and the tooling your consumers use support the
+resulting schema. The examples here keep both keys.
 
 ### Type Your Profile Configuration
 
@@ -583,12 +616,320 @@ for what to cover.
   you introduce, so later versions of your extension, or other extensions, can
   add to them.
 
+## Extend a Feed
+
+[Feeds](common/feed/index.md) deliver records in bulk. Common
+Feed (`dev.ucp.common.feed`) is the root: it defines discovery, the feed list,
+and the manifest, but no record shape of its own. A record type extends it and
+defines what a record is. Catalog Feed (`dev.ucp.shopping.catalog.feed`) is the
+record type whose records are UCP Products with nested Variants (see
+[Records](shopping/catalog/feed.md#records)).
+
+There are two ways to extend feeds:
+
+| You want to | Extend | Records are |
+| --- | --- | --- |
+| Add fields to catalog Products | `dev.ucp.shopping.catalog.feed` | UCP Products, plus your fields |
+| Publish records in your own shape | `dev.ucp.common.feed` | Defined by your specification |
+
+The examples below connect three different documents:
+
+- **Profile:** advertises the extensions a Business's feeds may carry and the
+  Common Feed endpoint that serves its feed list.
+- **Manifest:** describes one immutable snapshot and declares the capabilities
+  and extensions governing the snapshot and its records. It describes the
+  files, not a live request where two participants negotiate which features
+  to use.
+- **Record:** carries the domain data, such as a Product and its extension
+  fields. Each record does not need its own `ucp` block: the manifest lists
+  versions and extensions for the whole snapshot.
+
+The [feed list](common/feed/index.md#feed-list) connects the
+profile's endpoint to the current manifest URL for each feed.
+
+### Add Fields to Catalog Products
+
+An extension of Catalog Feed is an extension of an extension (see
+[Extend Another Extension](#extend-another-extension)). Its records stay UCP
+Products, with the same identity and Catalog Lookup resolution when Lookup is
+advertised. Your fields are added to them.
+
+Catalog Feed exposes two shapes under `$defs["dev.ucp.common.feed"]`: `record`
+(the Product) and `manifest`. Compose onto the one you extend. This extension,
+`com.example.ads.eligibility`, adds an optional `ads_eligible` boolean to
+Products. Both the root and the immediate-parent entries point to its record
+composition:
+
+<!-- extension-authoring-example: feed-extension -->
+<!-- ucp:example skip reason="extension schema example; hosted outside ucp.dev" -->
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ads.example.com/ucp/schemas/ads.json",
+  "name": "com.example.ads.eligibility",
+  "version": "2026-09-01",
+  "title": "Ads Eligibility",
+  "description": "Adds an optional Business declaration of Product ads eligibility.",
+  "requires": {
+    "protocol": { "min": "{{ ucp_version }}" },
+    "capabilities": {
+      "dev.ucp.shopping.catalog.feed": { "min": "{{ ucp_version }}" }
+    }
+  },
+  "$defs": {
+    "ads_record": {
+      "allOf": [
+        { "$ref": "https://ucp.dev/{{ ucp_version }}/schemas/shopping/catalog_feed.json#/$defs/record" },
+        {
+          "type": "object",
+          "properties": {
+            "ads_eligible": {
+              "type": "boolean",
+              "description": "Whether the Business permits considering this Product for ads. An absent field gives no permission."
+            }
+          }
+        }
+      ]
+    },
+    "dev.ucp.common.feed": {
+      "$defs": { "record": { "$ref": "#/$defs/ads_record" } }
+    },
+    "dev.ucp.shopping.catalog.feed": {
+      "$defs": { "record": { "$ref": "#/$defs/ads_record" } }
+    }
+  }
+}
+```
+
+An extension that only adds manifest fields composes onto `manifest` instead and
+needs no `record` entry. Adding a manifest field does not add that field to
+Products; adding a record field does not add it to the manifest.
+
+The Business advertises the extension next to Common Feed and Catalog Feed.
+Only Common Feed carries `config.endpoint`; the other entries declare what
+those feeds may contain:
+
+<!-- extension-authoring-example: feed-profile -->
+<!-- ucp:example schema=profile def=business_schema -->
+```json
+{
+  "ucp": {
+    "version": "{{ ucp_version }}",
+    "services": {},
+    "capabilities": {
+      "dev.ucp.common.feed": [
+        {
+          "version": "{{ ucp_version }}",
+          "spec": "https://ucp.dev/{{ ucp_version }}/specification/common/feed",
+          "schema": "https://ucp.dev/{{ ucp_version }}/schemas/common/feed.json",
+          "config": { "endpoint": "https://merchant.example.com/ucp/feeds" }
+        }
+      ],
+      "dev.ucp.shopping.catalog.feed": [
+        {
+          "version": "{{ ucp_version }}",
+          "extends": "dev.ucp.common.feed",
+          "spec": "https://ucp.dev/{{ ucp_version }}/specification/shopping/catalog/feed",
+          "schema": "https://ucp.dev/{{ ucp_version }}/schemas/shopping/catalog_feed.json"
+        }
+      ],
+      "com.example.ads.eligibility": [
+        {
+          "version": "2026-09-01",
+          "extends": "dev.ucp.shopping.catalog.feed",
+          "spec": "https://ads.example.com/docs/ucp/ads",
+          "schema": "https://ads.example.com/ucp/schemas/ads.json"
+        }
+      ]
+    },
+    "payment_handlers": {}
+  }
+}
+```
+
+Each manifest whose records carry the field declares the extension in its
+`ucp.capabilities`. The declarations describe this snapshot, not every feed
+the Business publishes. The Business should also advertise those capabilities
+and extensions in its profile, but it can declare an extension only in the
+manifest, for example when offering it to one Platform:
+
+<!-- extension-authoring-example: feed-manifest -->
+<!-- ucp:example schema=shopping/catalog_feed op=list def=manifest -->
+```json
+{
+  "ucp": {
+    "version": "{{ ucp_version }}",
+    "capabilities": {
+      "dev.ucp.common.feed": [
+        {"version": "{{ ucp_version }}"}
+      ],
+      "dev.ucp.shopping.catalog.feed": [
+        {"version": "{{ ucp_version }}", "extends": "dev.ucp.common.feed"}
+      ],
+      "com.example.ads.eligibility": [
+        {"version": "2026-09-01", "extends": "dev.ucp.shopping.catalog.feed"}
+      ]
+    }
+  },
+  "id": "us-en-usd",
+  "format": "dev.ucp.shopping.catalog.jsonl",
+  "context": {
+    "address_country": "US",
+    "language": "en-US",
+    "currency": "USD"
+  },
+  "generated_at": "2026-09-22T06:00:00Z",
+  "expires_at": "2026-09-29T06:00:00Z",
+  "files": [
+    {
+      "url": "part-00000.jsonl.gz",
+      "digest": "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:"
+    }
+  ]
+}
+```
+
+The file URL resolves relative to the manifest URL. Catalog JSONL files are
+gzip-compressed; `digest` is computed over the file's bytes as served, not the
+uncompressed JSON. The digest above is illustrative: compute your own for the
+actual file, and do not reuse it after changing or recompressing that file.
+
+Records carry the field inline, alongside the Product's own fields. Expanded
+for readability, one record is:
+
+<!-- extension-authoring-example: feed-record -->
+<!-- ucp:example schema=shopping/catalog_feed op=list def=record -->
+```json
+{
+  "id": "P100",
+  "title": "Oxford Shirt",
+  "description": { "plain": "Cotton oxford shirt." },
+  "price_range": {
+    "min": { "amount": 4500, "currency": "USD" },
+    "max": { "amount": 4500, "currency": "USD" }
+  },
+  "variants": [
+    {
+      "id": "V100",
+      "title": "Medium",
+      "description": { "plain": "Medium" },
+      "price": { "amount": 4500, "currency": "USD" }
+    }
+  ],
+  "ads_eligible": true
+}
+```
+
+In the JSONL file, that same Product occupies one line, not the multiple lines
+of the readable example:
+
+<!-- extension-authoring-example: feed-record-jsonl -->
+```text
+{"id": "P100", "title": "Oxford Shirt", "description": {"plain": "Cotton oxford shirt."}, "price_range": {"min": {"amount": 4500, "currency": "USD"}, "max": {"amount": 4500, "currency": "USD"}}, "variants": [{"id": "V100", "title": "Medium", "description": {"plain": "Medium"}, "price": {"amount": 4500, "currency": "USD"}}], "ads_eligible": true}
+```
+
+For this example, the extension's specification defines `true` as Business
+permission to consider the Product for ads, subject to other applicable
+conditions. `false` denies permission through this extension. An absent flag
+makes no permission assertion; it is not an implicit `true`.
+
+A Platform that recognizes `com.example.ads.eligibility` processes the flag
+with those semantics. One that does not recognize the extension may ignore its
+fields and still consume the snapshot as ordinary Products, provided it
+supports the record type, format, and context (see
+[Manifest](common/feed/index.md#manifest)). Ignoring enrichment
+does not turn it into ads permission: neither an absent nor an unrecognized
+flag supplies that permission. Normal catalog consumption can continue without
+treating the Product as authorized for ads by this extension.
+
+To deliver the field separately from the base catalog, for example on a
+different update schedule or to only some Platforms, publish it as a
+[supplemental feed](common/feed/index.md#supplemental-feeds).
+A supplement is a complete snapshot of its partial records, joined to the base
+on the Business's identifiers and validated after composition. Base and
+supplemental snapshots may be generated at different times, but a Platform
+composes only snapshots named in one feed-list response. See the specification
+for multi-base supplements and context overrides.
+
+### Publish Your Own Record Type
+
+If your records are not Products, define a record type of your own that extends
+Common Feed directly. Your specification defines what a record is and which
+identifiers related operations accept. The Business still **MUST** use stable
+identifiers that it can resolve in those operations; publishing a feed does
+not require advertising corresponding live operations (see
+[Manifest](common/feed/index.md#manifest)).
+
+A record type that uses a different file layout, such as tab-separated rows,
+also defines its own `format` identifier (see
+[Formats](common/feed/index.md#formats)). The format defines
+layout, serialization, and compression; the record-type specification defines
+conformance, with a record schema where provided. A record schema is optional,
+regardless of serialization. This example adds neither a record schema nor
+manifest fields, so its schema needs only the Common Feed entry, which must
+still contain a nested `$defs`, even if it is empty:
+
+<!-- extension-authoring-example: feed-custom-extension -->
+<!-- ucp:example skip reason="extension schema example; hosted outside ucp.dev" -->
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://provider.com/ucp/schemas/catalog_feed.json",
+  "name": "com.provider.shopping.catalog.feed",
+  "version": "2026-09-01",
+  "title": "Provider Catalog Feed",
+  "description": "Tab-separated catalog rows in the provider's own layout.",
+  "requires": {
+    "protocol": { "min": "{{ ucp_version }}" },
+    "capabilities": {
+      "dev.ucp.common.feed": { "min": "{{ ucp_version }}" }
+    }
+  },
+  "$defs": {
+    "dev.ucp.common.feed": { "$defs": {} }
+  }
+}
+```
+
+The Business advertises this record type with `extends: "dev.ucp.common.feed"`;
+its manifest declares the record type and uses the format its specification
+defines. If you provide a record schema, define a `record` shape under that
+Common Feed entry; the format determines how serialized values map to it.
+Unlike optional enrichment of a recognized record type, a record type or
+format the Platform does not recognize prevents consumption of the snapshot.
+
+### Serve the Same Fields in Feeds and Live Search
+
+If your fields belong in both feed records and live Catalog Search responses,
+one extension can serve both. Declare `dev.ucp.shopping.catalog.feed` and
+`dev.ucp.shopping.catalog.search` as parents in `extends`, and add the
+corresponding `$defs` entries, reusing shared types as
+[multi-parent extensions](#extend-more-than-one-capability) do across cart and
+checkout. Keep the root-keyed `dev.ucp.common.feed` alias for the feed
+composition as described in [Extend Another Extension](#extend-another-extension).
+The feed contribution uses `record`; the Search contribution uses
+`search_response` and composes fields into its `products` items.
+
+Applicability is explicit: declaring Catalog Feed does not make your fields
+appear in Search responses, or the reverse. An extension can expose different
+data on each surface. At least one negotiated parent keeps a multi-parent
+extension active; operation responses declare only extensions relevant to
+that operation. Static feed manifests declare snapshot conformance instead.
+
+When testing such an extension, note that the `ucp-schema` 1.4.1 release reports
+`references unknown parent` when a payload declares an alternative parent that
+is not active in that payload, such as Catalog Search in a feed manifest.
+Newer tooling can ignore inactive alternative parents when an active path
+still reaches the root, matching UCP's any-parent negotiation rule. That older
+tool failure is not a reason to change the extension's declared applicability
+or add an unrelated root capability to the manifest.
+
 ## Version Your Extension
 
 Third-party extensions version independently of UCP (see
 [Component Versioning and Release Snapshots](overview/index.md#component-versioning-and-release-snapshots)):
 
-- **Your version is your own.** It is an ISO 8601 date that you advance on your
+- **Your version is your own.** It is a `YYYY-MM-DD` date that you advance on your
   own schedule; it never has to match `ucp.version`.
 - **Declare what you depend on in `requires`.** `requires.protocol` constrains
   the selected `ucp.version`, and `requires.capabilities` constrains the
@@ -611,9 +952,10 @@ Third-party extensions version independently of UCP (see
 - [ ] A `$defs` entry for each capability in `extends`, composed with `allOf`
 - [ ] UCP base schemas referenced by absolute, versioned URL
 - [ ] Container parents extended per shape, checked with a failing case
+- [ ] Extensions of extensions keyed on both the root and the parent
 - [ ] `version` and `requires` declared
 - [ ] Hosted over HTTPS, without redirects, with cacheable headers
-- [ ] Hosted schema validated after replacing local paths with its URL
+- [ ] Hosted schema validated using the response’s HTTPS declaration
 - [ ] A `spec` page describing behavior and fallbacks
 - [ ] Listed in Business and Platform profiles, with both profiles validated
 - [ ] Linted and validated with `ucp-schema`, including a failing case and visibility checks

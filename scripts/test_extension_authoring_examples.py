@@ -19,15 +19,14 @@ When contributing to the guide, run:
     uv run python scripts/test_extension_authoring_examples.py
 
 These tests check the complete examples and response-only annotation against
-local UCP schemas, including values that must fail. By default, published UCP
-URLs are mapped to this checkout's source schemas. Pass --published to check
-the walkthrough and container pattern against published UCP schemas instead.
-Fictional vendor URLs are not fetched.
+local UCP schemas, including values that must fail. Self-describing composition
+uses local copies of UCP and vendor schemas, preserving HTTPS declarations.
+Pass --published to run the walkthrough's explicit-schema and profile checks
+against published UCP schemas. Fictional vendor URLs are never fetched.
 """
 
 import copy
 import json
-import os
 import re
 import subprocess
 import sys
@@ -38,6 +37,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "source"
+PUBLISHED_VERSION = "2026-08-25"
 GUIDE = ROOT / "docs/specification/extension-authoring.md"
 TEXT = GUIDE.read_text(encoding="utf-8")
 PUBLISHED = False
@@ -57,8 +57,10 @@ def _blocks():
 BLOCKS = _blocks()
 
 
-def _example(name, version="2026-09-25"):
-  raw = BLOCKS[name][1].replace("{{ ucp_version }}", version)
+def _example(name, version=None):
+  raw = BLOCKS[name][1]
+  if version is not None:
+    raw = raw.replace("{{ ucp_version }}", version)
   return json.loads(raw)
 
 
@@ -84,6 +86,7 @@ class _Examples(unittest.TestCase):
     directory = tempfile.TemporaryDirectory(prefix="extension-authoring-")
     self.addCleanup(directory.cleanup)
     self.directory = Path(directory.name)
+    (self.directory / "schemas").symlink_to(SOURCE / "schemas")
 
   def _write(self, name, data):
     path = self.directory / name
@@ -91,20 +94,18 @@ class _Examples(unittest.TestCase):
     path.write_text(json.dumps(data), encoding="utf-8")
     return path
 
-  def _reference(self, path):
-    if PUBLISHED:
-      return str(path)
-    # With a local base, non-URL references are resolved against that base.
-    return os.path.relpath(path, SOURCE)
+  def _stage_schema(self, schema):
+    """Stage the vendor file at the path of its canonical HTTPS URL."""
+    return self._write(urlsplit(schema["$id"]).path.lstrip("/"), schema)
 
-  def _cli(self, arguments, version, expected=0):
+  def _cli(self, arguments, version, expected=0, *, published=False):
     mapping = []
-    if not PUBLISHED:
+    if not published:
       mapping = [
         "--schema-remote-base",
         "https://ucp.dev/" + version,
         "--schema-local-base",
-        str(SOURCE),
+        str(self.directory),
       ]
     result = subprocess.run(
       ["ucp-schema", *map(str, arguments), *mapping],
@@ -120,6 +121,17 @@ class _Examples(unittest.TestCase):
       msg=f"Command: {arguments}\n{result.stdout}\n{result.stderr}",
     )
     return result
+
+  def _assert_error(self, result, path, message):
+    report = json.loads(result.stdout)
+    self.assertFalse(report["valid"])
+    self.assertTrue(
+      any(
+        error["path"] == path and message in error["message"]
+        for error in report["errors"]
+      ),
+      result.stdout,
+    )
 
   def _authority(self, schema):
     host = urlsplit(schema["$id"]).hostname
@@ -140,9 +152,7 @@ class CarbonExamples(_Examples):
     self.response = _example("carbon-response")
     self.profile = _example("carbon-profile")
     self.version = self.response["ucp"]["version"]
-    schema_path = self._write("schemas/carbon.json", self.schema)
-    extension = self.response["ucp"]["capabilities"][self.schema["name"]][0]
-    extension["schema"] = self._reference(schema_path)
+    self.schema_path = self._stage_schema(self.schema)
 
   def _validate(self, response, expected=0):
     return self._cli(
@@ -167,19 +177,27 @@ class CarbonExamples(_Examples):
     """A negative estimate proves that the extension's rules are applied."""
     response = copy.deepcopy(self.response)
     response["acme_carbon_estimate"]["grams_co2e"] = -1
-    self.assertFalse(json.loads(self._validate(response, 1).stdout)["valid"])
+    self._assert_error(
+      self._validate(response, 1),
+      "/acme_carbon_estimate/grams_co2e",
+      "less than the minimum",
+    )
 
   def test_wrong_estimate_type(self):
     """The estimate uses integer grams, not strings."""
     response = copy.deepcopy(self.response)
     response["acme_carbon_estimate"]["grams_co2e"] = "120"
-    self._validate(response, 1)
+    self._assert_error(
+      self._validate(response, 1), "/acme_carbon_estimate/grams_co2e", "integer"
+    )
 
   def test_estimate_required_when_object_present(self):
     """An estimate object must include its computed grams of CO2 equivalent."""
     response = copy.deepcopy(self.response)
     response["acme_carbon_estimate"] = {"methodology": "example-method"}
-    self._validate(response, 1)
+    self._assert_error(
+      self._validate(response, 1), "/acme_carbon_estimate", "required property"
+    )
 
   def test_request_and_response_views(self):
     """Computed estimates belong in the response view, not the request view."""
@@ -199,8 +217,66 @@ class CarbonExamples(_Examples):
       _property_defined(json.loads(response.stdout), "acme_carbon_estimate")
     )
 
+  def test_explicit_schema_walkthrough(self):
+    """Run the documented local-schema commands without changing the payload."""
+    parent = "dev.ucp.shopping.checkout"
+    for invalid in (False, True):
+      with self.subTest(invalid=invalid):
+        payload = copy.deepcopy(self.response)
+        if invalid:
+          payload["acme_carbon_estimate"]["grams_co2e"] = -1
+        result = self._cli(
+          [
+            "validate",
+            self._write("response.json", payload),
+            "--schema",
+            self.schema_path,
+            "--def",
+            parent,
+            "--op",
+            "read",
+            "--response",
+            "--json",
+          ],
+          self.version,
+          int(invalid),
+          published=PUBLISHED,
+        )
+        if invalid:
+          self._assert_error(
+            result, "/acme_carbon_estimate/grams_co2e", "less than the minimum"
+          )
+        else:
+          self.assertTrue(json.loads(result.stdout)["valid"])
+    for direction in ("request", "response"):
+      with self.subTest(direction=direction):
+        result = self._cli(
+          [
+            "resolve",
+            self.schema_path,
+            "--def",
+            parent,
+            "--" + direction,
+            "--op",
+            "create" if direction == "request" else "read",
+            "--bundle",
+          ],
+          self.version,
+          published=PUBLISHED,
+        )
+        selected = json.loads(result.stdout)["$defs"][parent]
+        self.assertEqual(
+          _property_defined(selected, "acme_carbon_estimate"),
+          direction == "response",
+        )
+
   def test_both_profile_roles(self):
-    """Run the walkthrough's commands for both saved profile variants."""
+    """Check both profile variants against the selected schema source."""
+    profile_schema = (
+      f"https://ucp.dev/{self.version}/schemas/profile.json"
+      if PUBLISHED
+      else SOURCE / "schemas/profile.json"
+    )
     for role in ("business", "platform"):
       with self.subTest(role=role):
         self._cli(
@@ -208,7 +284,7 @@ class CarbonExamples(_Examples):
             "validate",
             self._write(f"{role}-profile.json", self.profile),
             "--schema",
-            f"https://ucp.dev/{self.version}/schemas/profile.json",
+            profile_schema,
             "--def",
             f"{role}_schema",
             "--op",
@@ -217,6 +293,7 @@ class CarbonExamples(_Examples):
             "--json",
           ],
           self.version,
+          published=PUBLISHED,
         )
 
   def test_names_and_versions_match(self):
@@ -235,6 +312,7 @@ class CarbonExamples(_Examples):
     self.assertEqual(extension["version"], self.schema["version"])
     self.assertEqual(extension["extends"], "dev.ucp.shopping.checkout")
     declared = self.response["ucp"]["capabilities"][self.schema["name"]][0]
+    self.assertEqual(declared["schema"], extension["schema"])
     self.assertEqual(declared["version"], extension["version"])
     self.assertEqual(declared["extends"], extension["extends"])
 
@@ -262,7 +340,11 @@ class CarbonExamples(_Examples):
     self.assertIn("/loyalty/com.acme.rewards", result.stdout)
     self.assertIn("required property", result.stdout)
     response["acme_carbon_estimate"]["grams_co2e"] = -1
-    self._validate(response, 1)
+    self._assert_error(
+      self._validate(response, 1),
+      "/acme_carbon_estimate/grams_co2e",
+      "less than the minimum",
+    )
 
   def test_absent_estimate_is_valid(self):
     """Supporting the extension does not require an estimate on every reply."""
@@ -289,10 +371,7 @@ class OperationVisibilityExamples(_Examples):
       "id": "order_123",
       "permalink_url": "https://acme.com/orders/order_123",
     }
-    path = self._write("schemas/completion-carbon.json", self.schema)
-    self.response["ucp"]["capabilities"][self.schema["name"]][0]["schema"] = (
-      self._reference(path)
-    )
+    self._stage_schema(self.schema)
 
   def _validate(self, data, op="complete", expected=0):
     result = self._cli(
@@ -333,7 +412,9 @@ class OperationVisibilityExamples(_Examples):
     bad = copy.deepcopy(self.response)
     bad[self.field]["grams_co2e"] = -1
     result = self._validate(bad, expected=1)
-    self.assertIn("/acme_carbon_estimate/grams_co2e", result.stdout)
+    self._assert_error(
+      result, "/acme_carbon_estimate/grams_co2e", "less than the minimum"
+    )
 
   def test_omission_does_not_reject_unknown_response_fields(self):
     """Read/cancel views omit the field without closing the base object."""
@@ -353,7 +434,7 @@ class ContainerExamples(_Examples):
   def setUp(self):
     """Complete the pattern fragment with reusable types and a Product."""
     super().setUp()
-    self.version = "2026-08-25"
+    self.version = PUBLISHED_VERSION
     self.parent = "dev.ucp.shopping.catalog.search"
     self.schema = _example("container-pattern", self.version)
     self.schema.update(
@@ -383,7 +464,7 @@ class ContainerExamples(_Examples):
         },
       ]
     }
-    path = self._write("schemas/catalog-carbon.json", self.schema)
+    self._stage_schema(self.schema)
     self.response = {
       "ucp": {
         "version": self.version,
@@ -397,7 +478,7 @@ class ContainerExamples(_Examples):
           self.schema["name"]: [
             {
               "version": self.schema["version"],
-              "schema": self._reference(path),
+              "schema": self.schema["$id"],
               "extends": self.parent,
             }
           ],
@@ -444,13 +525,16 @@ class ContainerExamples(_Examples):
     self._validate()
     self.response["products"][0]["acme_carbon_estimate"]["grams_co2e"] = -1
     result = self._validate(1)
-    self.assertFalse(json.loads(result.stdout)["valid"])
-    self.assertIn("grams_co2e", result.stdout)
+    self._assert_error(
+      result,
+      "/products/0/acme_carbon_estimate/grams_co2e",
+      "less than the minimum",
+    )
 
   def test_product_constraints_are_preserved(self):
     """Adding an estimate does not relax the base Product's required fields."""
     del self.response["products"][0]["variants"]
-    self._validate(1)
+    self._assert_error(self._validate(1), "/products/0", "required property")
 
   def test_www_host_is_rejected(self):
     """A www URL does not bind to the apex-domain extension name."""
