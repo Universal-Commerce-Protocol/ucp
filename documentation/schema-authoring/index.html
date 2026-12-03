@@ -2284,6 +2284,16 @@ breaking capability negotiation.</p>
 <ul>
 <li><strong>Top-level fields</strong>: <code>$schema</code>, <code>$id</code>, <code>title</code>, <code>description</code>, <code>name</code>, <code>version</code></li>
 <li><strong>Variants</strong>: <code>platform_schema</code>, <code>business_schema</code>, <code>response_schema</code></li>
+<li><strong>Business-authored entities</strong>: <code>ucp_request</code> / <code>ucp_response</code> describe
+  which party authors a field (Platform→Business is the request direction,
+  Business→Platform the response direction), not which HTTP message carries
+  it. An entity with no Platform-authored operation in any service binding
+  (and any extension targeting it) carries no <code>ucp_request</code> annotations; its
+  <code>required</code> array is its response contract. Deliveries the Business pushes
+  to the Platform (webhooks) resolve in the response direction. Annotating
+  only some fields <code>omit</code> on such an entity reads as if the rest were
+  Platform-writable. Example: <code>order.json</code>, returned by <code>get_order</code> and pushed
+  via the order event webhook.</li>
 </ul>
 <p>Examples: <code>checkout.json</code>, <code>fulfillment.json</code>, <code>discount.json</code>, <code>order.json</code></p>
 <h3 id="service-schemas">Service Schemas<a class="headerlink" href="#service-schemas" title="Permanent link">&para;</a></h3>
