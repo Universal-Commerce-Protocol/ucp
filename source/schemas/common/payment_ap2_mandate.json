@@ -393,6 +393,7 @@
         "receipt_totals_mismatch",
         "receipt_exceeds_mandate",
         "receipt_capture_exceeds_authorization",
+        "receipt_authorization_after_mandate_expiry",
         "receipt_refund_exceeds_capture",
         "receipt_exceeds_seller_total",
         "receipt_mandate_unknown",
