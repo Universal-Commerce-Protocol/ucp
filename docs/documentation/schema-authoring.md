@@ -571,8 +571,9 @@ evolution:
 - **No `allOf` property composition** — Extensions compose onto target schemas
   by adding `properties` via `allOf`, which only applies to `"type": "object"`
   schemas.
-- **No ambient `ucp` member** — Only structured object scopes (`"type": "object"`)
-  can host the [reserved `ucp` member](#the-reserved-ucp-member) (such as
+- **No ambient `ucp` member** — Only structured object scopes (objects with
+  schema-defined properties, not arrays or dictionaries) can host the
+  [reserved `ucp` member](#the-reserved-ucp-member) (such as
   `request_constraints`).
 
 Consequently:
@@ -580,15 +581,18 @@ Consequently:
 - **Capability, extension, and operation payload schemas MUST NOT use
   `"type": "array"` at the root.** Top-level request and response payloads must
   be `"type": "object"`.
-- **Reusable type schemas (`types/*.json`) SHOULD define the singular item as
-  `"type": "object"`** (e.g., `line_item.json`, `policy.json`, `link.json`,
-  `message.json`) and declare `"type": "array"` on the parent property, or wrap
-  the collection in a `"type": "object"` container (e.g., `fulfillment.json`,
-  `discount.json`) when collection-level fields or extension points may be
-  needed. Reserve a standalone array type schema (such as
-  `common/types/totals.json`) strictly for cases where multiple parent objects
-  share identical array-level `contains` constraints over a singular item
-  schema.
+- **Reusable type schemas (`types/*.json`) SHOULD define `"type": "object"`
+  containers or singular items, not standalone arrays.** Wrap a collection in a
+  `"type": "object"` container (e.g., `shopping/types/fulfillment.json`,
+  `common/types/payment.json`) whenever the collection itself may need sibling
+  fields, `allOf` extension points, or ambient `ucp`. For simple homogeneous
+  lists where the parent object owns any metadata or extensions, define the
+  singular item as `"type": "object"` (e.g., `line_item.json`, `policy.json`,
+  `link.json`, `message.json`) and declare `"type": "array"` on the parent
+  property so the item type remains reusable. Reserve a standalone array type
+  schema (such as `common/types/totals.json`) strictly for cases where multiple
+  parent objects share identical array-level `contains` constraints over a
+  singular item schema.
 
 <!-- ucp:example skip reason="schema authoring example" -->
 ```json
