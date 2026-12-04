@@ -1428,6 +1428,136 @@ def test_parallel_validation_keeps_order_and_single_resolve() -> None:
     v._schema_cache.clear()
 
 
+def test_schema_cache_independent_keys() -> None:
+  """Different cold keys enter the resolver before either one completes."""
+  import concurrent.futures
+  import threading
+
+  original_run = v.run_ucp_schema
+  first_started = threading.Event()
+  second_started = threading.Event()
+  release_first = threading.Event()
+  calls: list[str] = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args[1])
+    if args[1].endswith("first.json"):
+      first_started.set()
+      release_first.wait()
+    else:
+      second_started.set()
+    return v.subprocess.CompletedProcess(
+      args, 0, stdout='{"type": "object"}', stderr=""
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      first = pool.submit(
+        v.resolve_schema, "first", "response", "read", Path("source/schemas")
+      )
+      try:
+        _check("schema_cache_first_started", first_started.wait(timeout=10))
+        second = pool.submit(
+          v.resolve_schema, "second", "response", "read", Path("source/schemas")
+        )
+        _check(
+          "schema_cache_independent_keys_overlap",
+          second_started.wait(timeout=10),
+        )
+      finally:
+        release_first.set()
+      _check(
+        "schema_cache_independent_results", first.result() == second.result()
+      )
+    _check("schema_cache_independent_calls", len(calls) == 2)
+  finally:
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+def test_schema_cache_hit_during_other_resolve() -> None:
+  """Cached reads complete while a different key is still resolving."""
+  import concurrent.futures
+  import threading
+
+  original_run = v.run_ucp_schema
+  cold_started = threading.Event()
+  release_cold = threading.Event()
+  calls = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args[1])
+    if args[1].endswith("cold.json"):
+      cold_started.set()
+      release_cold.wait()
+    return v.subprocess.CompletedProcess(
+      args, 0, stdout='{"type": "object"}', stderr=""
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    base = Path("source/schemas")
+    cached = v.resolve_schema("warm", "response", "read", base)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      cold = pool.submit(v.resolve_schema, "cold", "response", "read", base)
+      try:
+        _check("schema_cache_cold_started", cold_started.wait(timeout=10))
+        hit = pool.submit(v.resolve_schema, "warm", "response", "read", base)
+        try:
+          _check(
+            "schema_cache_hit_not_blocked", hit.result(timeout=10) is cached
+          )
+        except concurrent.futures.TimeoutError:
+          _check("schema_cache_hit_not_blocked", False)
+      finally:
+        release_cold.set()
+      _check("schema_cache_cold_completed", cold.result() == cached)
+    _check("schema_cache_hit_no_extra_resolve", len(calls) == 2)
+  finally:
+    release_cold.set()
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+def test_schema_cache_failure_can_retry() -> None:
+  """Failed resolves neither cache an error nor leave the key blocked."""
+  original_run = v.run_ucp_schema
+  calls = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args)
+    return v.subprocess.CompletedProcess(
+      args,
+      1 if len(calls) == 1 else 0,
+      stdout='{"type": "object"}',
+      stderr="failed",
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    try:
+      v.resolve_schema("retry", "response", "read", Path("source/schemas"))
+      _check("schema_cache_error_propagates", False)
+    except RuntimeError as error:
+      _check("schema_cache_error_propagates", "failed" in str(error))
+    result = v.resolve_schema(
+      "retry", "response", "read", Path("source/schemas")
+    )
+    _check(
+      "schema_cache_failure_retry",
+      result == {"type": "object"} and len(calls) == 2,
+    )
+    v.resolve_schema("retry", "response", "read", Path("source/schemas"))
+    _check("schema_cache_retry_cached", len(calls) == 2)
+  finally:
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
 # -----------------------------------------------------------
 # JSONPath subset: bare, indexed and bracket-quoted segments
 # -----------------------------------------------------------
@@ -1594,6 +1724,9 @@ def main() -> int:
   test_pointer_escaping()
   test_resolve_schema_cache_key()
   test_parallel_validation_keeps_order_and_single_resolve()
+  test_schema_cache_independent_keys()
+  test_schema_cache_hit_during_other_resolve()
+  test_schema_cache_failure_can_retry()
   test_process_block_integration()
   test_extension_validation()
   test_checkout_item_source_process_block()
