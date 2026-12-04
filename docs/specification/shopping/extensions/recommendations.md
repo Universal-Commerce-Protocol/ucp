@@ -234,10 +234,10 @@ declaration carries over unchanged.
 10. **Unsupported Relation**: A Business **MUST NOT** ignore `relation`. A
     Business that receives a value it has not advertised (for example, from a
     Platform acting on a stale profile) **MUST** return `ucp.status: "error"`
-    with an `error` message whose `code` is `unsupported_relation`, whose
-    `severity` is `recoverable`, and whose `content` names the relations it
-    supports, together with an empty `products` array; it **MUST NOT** answer
-    with a general search.
+    (an error response with no `products` field) containing an `error` message
+    whose `code` is `unsupported_relation`, whose `severity` is `recoverable`,
+    and whose `content` names the relations it supports; it **MUST NOT**
+    answer with a general search.
 11. **Buyer Identity**: Results reflect the Business's judgment about the
     anchors and are valid without buyer identity. A Business **MAY**
     personalize results for a buyer-authenticated request.
@@ -567,6 +567,31 @@ product references separately keeps the reference and says so:
       "code": "unsupported_combination",
       "path": "$.query",
       "content": "query is not combined with product references; results reflect the reference only."
+    }
+  ]
+}
+```
+
+### Unsupported Relation
+
+A Platform acting on a stale profile requests a relation the Business no
+longer advertises. Rather than fall back to a general search, the Business
+returns an error response naming the relations it supports:
+
+<!-- ucp:example schema=common/types/error_response op=read -->
+```json
+{
+  "ucp": {
+    "version": "{{ ucp_version }}",
+    "status": "error"
+  },
+  "messages": [
+    {
+      "type": "error",
+      "code": "unsupported_relation",
+      "path": "$.relation",
+      "severity": "recoverable",
+      "content": "Relation 'similar' is not supported; supported: complementary, substitute."
     }
   ]
 }
