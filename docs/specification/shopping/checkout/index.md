@@ -870,10 +870,11 @@ disclosure with the escalation mechanisms described in the
 appropriate buyer input is obtained.
 
 When the [Buyer Consent extension](../extensions/buyer-consent.md#policy-agreements)
-is active, businesses use `dev.ucp.consent.policy` for policy agreements required
-to complete checkout. Unlike a notice-only disclosure, this purpose requires
-explicit buyer agreement in the completion request, with escalation via
-`continue_url` if any advertised policy agreement is missing or declined.
+is active, a consent purpose can use a published policy's `type` as its key to
+record explicit buyer agreement. A required agreement keeps checkout
+`incomplete` with a `recoverable` error until the buyer agrees. Previously
+captured agreement need not be resent on completion. Escalation via
+`continue_url` is the fallback when the platform cannot collect the agreement.
 
 #### Jurisdiction and Applicability
 

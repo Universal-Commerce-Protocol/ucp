@@ -20,8 +20,9 @@
 
 The Buyer Consent extension lets businesses communicate the consent options they
 offer and lets platforms transmit buyers' consent decisions for data usage,
-communication preferences, and required policy agreements — purposes like
-marketing, analytics, preferences, sale or sharing of data, and policy.
+communication preferences, and required policy agreements. Purposes include
+marketing, analytics, preferences, sale or sharing of data, and agreement to
+policies published by the business.
 
 Consent is modeled as a two-level structure:
 
@@ -41,8 +42,8 @@ segments do not nest further.
 ## Scope
 
 This extension defines the mechanism by which businesses and platforms establish
-and communicate buyer consent state. Except for the completion requirements of
-the [policy purpose](#policy-agreements), it does not dictate either party's
+and communicate buyer consent state. Except for the handling of required
+[policy agreements](#policy-agreements), it does not dictate either party's
 behavior in response to that state — how a business acts on it (e.g., sending
 emails, sharing data) and how a platform surfaces existing decisions to the
 buyer (e.g., displaying current subscription state with an unsubscribe
@@ -53,7 +54,7 @@ Businesses are responsible for selecting the initial `granted` value according
 to their applicable policy before advertising consent options. The advertised
 value with `source: "business"` is the business's authoritative default;
 buyers may override it through the platform. A business default does not
-constitute buyer agreement to the `policy` purpose or its segments. Policy
+constitute buyer agreement to a policy or its segments. Policy
 reasoning remains the business's responsibility.
 
 ## Discovery
@@ -89,16 +90,11 @@ carries a `consent` field:
 - **Cart path**: `cart.buyer.consent`
 - **Checkout path**: `checkout.buyer.consent`
 
-The `buyer` object (and therefore `consent`) is optional on cart `create` /
-`update` and checkout `create` / `update` operations. On `complete_checkout`,
-platforms MUST submit `buyer.consent` when the business has advertised the
-`dev.ucp.consent.policy` purpose, including that purpose and every advertised
-policy segment. Otherwise, platforms MAY submit captured consent alongside
-payment.
-
-This requirement depends on the business's advertised consent options and is
-enforced by the business at completion, not by making `buyer` or `consent`
-unconditionally required in the schema. See [Policy agreements](#policy-agreements).
+The `buyer` object (and therefore `consent`) is optional on all cart and
+checkout operations — cart `create` / `update`, and checkout `create` / `update`
+/ `complete`. Platforms MAY submit captured consent on `complete_checkout`
+alongside payment. Required [policy agreements](#policy-agreements) can be
+collected on earlier operations and do not need to be resent on completion.
 
 ## Schema Definition
 
@@ -120,7 +116,7 @@ individual policy scopes.
 
 ## Well-known purposes
 
-This extension defines five well-known purpose identifiers under the
+This extension defines four well-known purpose identifiers under the
 `dev.ucp.consent.*` namespace. Businesses may define additional purposes under
 reverse-DNS namespaces they control. These identifiers are operational
 definitions, not legal taxonomies.
@@ -129,7 +125,6 @@ definitions, not legal taxonomies.
 | --------------------------------- | --------------------------------------------------------- |
 | `dev.ucp.consent.analytics`       | Analytics and performance measurement                     |
 | `dev.ucp.consent.marketing`       | Marketing communications                                  |
-| `dev.ucp.consent.policy`          | Policy agreements required to complete checkout           |
 | `dev.ucp.consent.preferences`     | Remembering buyer preferences                             |
 | `dev.ucp.consent.sale_or_sharing` | Sale or sharing of personal data with third parties       |
 
@@ -335,18 +330,30 @@ a prior platform-captured choice.
 
 ## Policy agreements
 
-The `dev.ucp.consent.policy` purpose captures buyer agreement to policies that
-**must be accepted to complete checkout**, such as a business's terms of service.
-Businesses MUST advertise only policies requiring affirmative agreement under
-this purpose. Notice-only policies MUST instead use warning messages with
-`presentation: "disclosure"`, following the [disclosure rendering
+A consent purpose MAY use the `type` of a policy in the response's core
+[`policies[]` array](../../overview/index.md#policies) as its key. That consent
+purpose records the buyer's agreement to the policy. The policy supplies the
+terms and reference URL; the consent `description` supplies the buyer-facing
+agreement prompt. This links agreement to published policy terms without
+introducing another well-known purpose identifier.
+
+Whether agreement is required before completing checkout is a business rule.
+Businesses MUST advertise only policies requiring affirmative agreement as
+policy consent inputs. Notice-only policies MUST instead use warning messages
+with `presentation: "disclosure"`, following the [disclosure rendering
 contract](../checkout/index.md#disclosure); displaying a notice is not consent.
 
-A business MAY advertise one agreement at the purpose level without segments,
-or MAY add segments for individual policies requiring separate agreement.
-Segments use the existing consent segment shape and reverse-DNS identifiers
-under a namespace the business controls. This extension does not define
-well-known policy segment identifiers.
+As with other consent purposes, a business MAY advertise one agreement without
+segments, or MAY add multiple segments for finer-grained agreements. Segments
+are optional to advertise, not optional to agree to once advertised for a
+required policy agreement.
+The purpose key links the agreement to the policy; segment keys remain
+reverse-DNS refinements of that purpose under a namespace the business controls.
+No well-known policy segment identifiers are introduced. When a business
+advertises segments for a required policy agreement, the purpose and every
+advertised segment MUST be agreed to before checkout can complete. Parent
+agreement does not substitute for an outstanding segment, nor does a segment's
+agreement satisfy another segment or the parent.
 
 Businesses MUST advertise an agreement for which no buyer decision applies with
 `granted: false` and `source: "business"`. A buyer's explicit refusal is instead
@@ -355,122 +362,198 @@ the buyer's explicit agreement before submitting `granted: true` with
 `source: "platform"`; they MUST NOT infer agreement from displaying a disclosure,
 a business default, or the buyer's intent to purchase.
 
-### Completion requirements
+### Checkout lifecycle
 
-Policy consent MAY be submitted on cart or checkout create and update
-operations. Missing or declined policy consent on those operations does not,
-by itself, require escalation; the platform can collect it before completion.
-A checkout MAY be `ready_for_complete` with policy agreements still to be
-supplied in the completion request, provided all other completion prerequisites
-are satisfied.
+Businesses enforce required policy agreements through the existing [Checkout
+Status Lifecycle](../checkout/index.md#checkout-status-lifecycle) and [Error
+Handling](../checkout/index.md#error-handling):
 
-On `complete_checkout`, when the business has advertised
-`dev.ucp.consent.policy`:
+- When the platform can collect consent, businesses MUST surface an outstanding
+  required agreement as a `recoverable` error on the first applicable checkout
+  create or update response, and on later checkout responses where the business
+  determines agreement is outstanding. Checkout remains `incomplete` until
+  agreement is obtained, unless another condition requires escalation. The
+  error SHOULD use the policy's `type` as its `code` and SHOULD identify the
+  outstanding purpose or segment using `path`.
+- Platforms can collect the agreement and submit it on `update_checkout`.
+  Once the purpose and every advertised segment have `granted: true` and
+  `source: "platform"`, the business MAY return `ready_for_complete` if all
+  other completion prerequisites are satisfied.
+- Before accepting `complete_checkout`, businesses MUST evaluate any consent
+  supplied in the request and any policy changes against the recorded consent
+  state. If a required agreement remains outstanding, businesses MUST NOT place
+  an order or accept asynchronous completion. They return the same recoverable
+  error when the platform can collect consent, with `incomplete` unless another
+  condition requires escalation. Businesses MUST NOT force a web handoff merely
+  because the buyer has not yet agreed. The core checkout lifecycle's other
+  completion prerequisites still apply.
+- If a required agreement is outstanding and the platform cannot collect it,
+  for example because Buyer Consent was not negotiated, businesses MUST return
+  `status: "requires_escalation"`, an error with
+  `severity: "requires_buyer_input"`, and a `continue_url` where the buyer can
+  review and agree on the web. Platforms MUST hand off via that URL.
 
-- Platforms MUST include the policy purpose and every advertised policy segment
-  in `buyer.consent`, each with `granted: true` and `source: "platform"`.
-- A purpose-level agreement MUST NOT substitute for an omitted or declined
-  segment. Agreement to a segment MUST NOT substitute for the purpose-level
-  agreement or any other advertised segment. All advertised policy agreements
-  are required, regardless of the general segment override rule.
-- Agreements captured on earlier operations MUST still be included in the
-  completion request. Stored consent alone does not satisfy this request
-  requirement; the submitted agreements MUST reflect the policies currently
-  advertised by the business.
-- If any required agreement is absent, has `granted: false`, or is not attributed
-  to `source: "platform"`, businesses MUST reject completion. This includes
-  omission of `buyer`, `consent`, the policy purpose, or any advertised policy
-  segment. Businesses MUST NOT place an order or accept asynchronous completion
-  while any such agreement is outstanding.
-- The rejection MUST return the checkout with `status: "requires_escalation"`,
-  a `policy_consent_required` error with `severity: "requires_buyer_review"`, and
-  a `continue_url` where the buyer can review and agree to the policies on the
-  web. The error SHOULD identify the outstanding agreement using `path`.
-  Platforms MUST hand off via `continue_url` as specified by [Error
-  Handling](../checkout/index.md#error-handling).
+The `consent` field remains optional on requests, including
+`complete_checkout`. Omitting it means no consent update: the business retains
+previously recorded decisions. An agreement accepted on an earlier operation
+MUST NOT require resubmission solely because checkout is being completed.
+When submitting a consent map, platforms still MUST include all advertised
+purposes and segments under the ordinary [confirm
+semantics](#normative-requirements). Malformed consent entries remain subject to
+normal request validation.
 
-These requirements apply only to the policy purpose and its advertised segments;
-other purposes retain their existing consent semantics, including the requirement
-to include all advertised purposes when submitting a consent map. A checkout
-without an advertised policy purpose does not require policy consent. Malformed
-consent entries remain subject to normal request validation.
+### Policy changes
+
+Businesses MUST ensure recorded agreement still applies to the policy terms in
+effect at completion. If changed terms invalidate an agreement, the business
+MUST reset the affected purpose or segments to `granted: false` and
+`source: "business"`, and surface the outstanding agreement through the
+[checkout lifecycle](#checkout-lifecycle), including on a read response that
+discovers the change. An advertised `granted: false`, `source: "business"` for
+a policy agreement means there is no applicable accepted agreement. Platforms
+MUST obtain buyer agreement to the currently advertised terms before replacing
+that state with `granted: true`; a persisted preference MUST NOT override it.
+Valid agreements retained and advertised by the business do not require renewed
+buyer input or resubmission.
+
+How the business detects changed terms is an implementation detail; for example,
+it can compare when agreement was captured with when the policy was updated.
+This does not introduce policy-version or agreement-timestamp fields into the
+protocol.
 
 ### Example: one agreement without segments
 
-A business can advertise a single agreement without requiring separate inputs
-for each linked policy:
+A business publishes its custom-order policy and requires agreement. With Buyer
+Consent negotiated, a create response advertises the outstanding agreement as a
+recoverable condition (unrelated checkout fields elided):
 
-<!-- ucp:example schema=shopping/buyer_consent def=consent op=read -->
+<!-- ucp:example schema=shopping/buyer_consent def=dev.ucp.shopping.checkout op=create -->
 
 ```json
 {
-  "dev.ucp.consent.policy": {
-    "granted": false,
-    "source": "business",
-    "description": "I agree to the terms of service and refund policy.",
-    "links": [
-      { "type": "terms_of_service", "url": "https://example.com/terms" },
-      { "type": "refund_policy", "url": "https://example.com/refunds" }
-    ]
-  }
+  "ucp": { ... },
+  "id": "checkout_456",
+  "line_items": [ ... ],
+  "status": "incomplete",
+  "currency": "USD",
+  "totals": [ ... ],
+  "links": [ ... ],
+  "policies": [
+    {
+      "type": "com.example.policy.custom_order",
+      "description": { "plain": "Custom orders cannot be canceled after production begins." },
+      "url": "https://example.com/custom-orders"
+    }
+  ],
+  "buyer": {
+    "consent": {
+      "com.example.policy.custom_order": {
+        "granted": false,
+        "source": "business",
+        "description": "I agree to the custom-order policy."
+      }
+    }
+  },
+  "messages": [
+    {
+      "type": "error",
+      "code": "com.example.policy.custom_order",
+      "severity": "recoverable",
+      "path": "$.buyer.consent['com.example.policy.custom_order']",
+      "content": "Agree to the custom-order policy to continue."
+    }
+  ]
 }
 ```
 
 After the buyer explicitly agrees, the platform includes this consent map in
-`buyer.consent` on `complete_checkout`:
+`buyer.consent` on `update_checkout`:
 
-<!-- ucp:example schema=shopping/buyer_consent def=consent op=complete direction=request -->
+<!-- ucp:example schema=shopping/buyer_consent def=consent op=update direction=request -->
 
 ```json
 {
-  "dev.ucp.consent.policy": { "granted": true, "source": "platform" }
+  "com.example.policy.custom_order": { "granted": true, "source": "platform" }
 }
 ```
 
-### Example: separate policy agreements
+If all other prerequisites are satisfied, checkout becomes `ready_for_complete`.
+The platform can then call `complete_checkout` without resending `buyer.consent`;
+the recorded agreement remains valid unless the applicable terms change.
 
-A business requires agreement to its terms of service and a separate
-custom-order cancellation policy. It advertises the latter as a segment:
+### Example: policy agreement with segments
 
-<!-- ucp:example schema=shopping/buyer_consent def=consent op=read extract=$.buyer.consent -->
+A business can require separate agreements within the same policy. Here the
+buyer has agreed to the overall policy and its cancellation terms, but has not
+yet agreed to its proof-approval terms. The outstanding segment keeps checkout
+`incomplete` even though the parent purpose is `true`:
+
+<!-- ucp:example schema=shopping/buyer_consent def=dev.ucp.shopping.checkout op=update -->
 
 ```json
 {
+  "ucp": { ... },
+  "id": "checkout_456",
+  "line_items": [ ... ],
+  "status": "incomplete",
+  "currency": "USD",
+  "totals": [ ... ],
+  "links": [ ... ],
+  "policies": [
+    {
+      "type": "com.example.policy.custom_order",
+      "description": { "plain": "Production starts only after proof approval. Custom orders cannot be canceled after production begins." },
+      "url": "https://example.com/custom-orders"
+    }
+  ],
   "buyer": {
     "consent": {
-      "dev.ucp.consent.policy": {
-        "granted": false,
-        "source": "business",
-        "description": "I agree to the terms of service.",
-        "links": [{ "type": "terms_of_service", "url": "https://example.com/terms" }],
+      "com.example.policy.custom_order": {
+        "granted": true,
+        "source": "platform",
+        "description": "I agree to the custom-order policy.",
         "segments": {
-          "com.example.policy.custom_order": {
+          "com.example.policy.custom_order.cancellation": {
+            "granted": true,
+            "source": "platform",
+            "description": "I agree that custom orders cannot be canceled after production begins."
+          },
+          "com.example.policy.custom_order.proof_approval": {
             "granted": false,
             "source": "business",
-            "description": "I agree that custom orders cannot be canceled after production begins.",
-            "links": [{ "type": "refund_policy", "url": "https://example.com/custom-orders" }]
+            "description": "I agree that production starts only after I approve the proof."
           }
         }
       }
     }
-  }
+  },
+  "messages": [
+    {
+      "type": "error",
+      "code": "com.example.policy.custom_order",
+      "severity": "recoverable",
+      "path": "$.buyer.consent['com.example.policy.custom_order'].segments['com.example.policy.custom_order.proof_approval']",
+      "content": "Agree to the proof-approval terms to continue."
+    }
+  ]
 }
 ```
 
-After capturing both agreements, the platform submits them on `complete_checkout`
-alongside payment. Descriptions and links remain response-only:
+After capturing the outstanding agreement, the platform submits the complete
+consent map on `update_checkout`. Descriptions and links remain response-only:
 
-<!-- ucp:example schema=shopping/buyer_consent def=consent op=complete direction=request extract=$.buyer.consent -->
+<!-- ucp:example schema=shopping/buyer_consent def=consent op=update direction=request extract=$.buyer.consent -->
 
 ```json
 {
   "buyer": {
     "consent": {
-      "dev.ucp.consent.policy": {
+      "com.example.policy.custom_order": {
         "granted": true,
         "source": "platform",
         "segments": {
-          "com.example.policy.custom_order": { "granted": true, "source": "platform" }
+          "com.example.policy.custom_order.cancellation": { "granted": true, "source": "platform" },
+          "com.example.policy.custom_order.proof_approval": { "granted": true, "source": "platform" }
         }
       }
     }
@@ -478,11 +561,13 @@ alongside payment. Descriptions and links remain response-only:
 }
 ```
 
-If the platform instead omits the custom-order segment or sends `granted: false`,
-the business rejects completion and returns a checkout response like this
-(other checkout fields elided):
+### Example: platform cannot collect agreement
 
-<!-- ucp:example schema=shopping/checkout op=complete -->
+If Buyer Consent was not negotiated and the business needs an agreement that
+has not been captured, it returns a web handoff instead of an in-band consent
+input (other checkout fields elided):
+
+<!-- ucp:example schema=shopping/checkout op=create -->
 
 ```json
 {
@@ -493,15 +578,13 @@ the business rejects completion and returns a checkout response like this
   "currency": "USD",
   "totals": [ ... ],
   "links": [ ... ],
-  "buyer": { ... },
   "continue_url": "https://example.com/checkout/checkout_456",
   "messages": [
     {
       "type": "error",
-      "code": "policy_consent_required",
-      "severity": "requires_buyer_review",
-      "content": "Agree to the custom-order cancellation policy to complete checkout.",
-      "path": "$.buyer.consent['dev.ucp.consent.policy'].segments['com.example.policy.custom_order']"
+      "code": "com.example.policy.custom_order",
+      "severity": "requires_buyer_input",
+      "content": "Review and agree to the custom-order policy on the web to continue."
     }
   ]
 }
@@ -552,14 +635,12 @@ Handling](../checkout/index.md#error-handling) flow.
    alone. UCP-defined identifiers carry the semantics established in this
    specification.
 
-2. **Confirm semantics.** Except for [policy agreements on
-   completion](#completion-requirements), the `consent` field is optional on
-   requests; omitting it provides no consent update and the business retains
-   its prior position. When submitting `consent`, platforms MUST include every
-   advertised purpose and segment key, carrying both `granted` and `source` for
-   each. Omitting an advertised key within a submitted `consent` map MUST NOT
-   be used to signal any value; omission of a required policy agreement on
-   completion MUST result in escalation.
+2. **Confirm semantics.** The `consent` field is optional on requests;
+   omitting it provides no consent update and the business retains its prior
+   position. When submitting `consent`, platforms MUST include every advertised
+   purpose and segment key, carrying both `granted` and `source` for each.
+   Omitting an advertised key within a submitted `consent` map MUST NOT be
+   used to signal any value.
 
 3. **Advertised set is authoritative.** Businesses MUST ignore purposes and
    segments in a request that were not advertised in a prior response. Platforms
@@ -568,8 +649,8 @@ Handling](../checkout/index.md#error-handling) flow.
 
 4. **More-specific values win.** For an advertised segment, the segment's
    `granted` value overrides the parent purpose's `granted` for that segment.
-   For the policy purpose, this does not waive the requirement to agree to
-   the purpose and every advertised segment before completion.
+   For a required policy agreement, this does not waive the requirement to
+   agree to the purpose and every advertised segment before completion.
 
 5. **Source attribution requires a buyer-stated preference.** Platforms MUST
    set `source: "platform"` only when the `granted` value reflects the buyer's
