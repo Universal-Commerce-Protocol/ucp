@@ -166,7 +166,7 @@ declaration carries over unchanged.
     `query` when the Business supports the combination (see Ignored Inputs),
     nothing is excluded, and the request follows the
     [Search Inputs](../catalog/search.md#search-inputs) requirements. A
-    Business **MUST** reject a request that violates these rules using the
+    Business **MUST** reject a request that violates this rule using the
     binding's invalid-request mechanism, never with an empty or general result.
 3. **Anchor Kinds**: Each reference carries exactly one anchor kind. This
     extension defines `id`, which names a product or variant in the Business's
@@ -192,8 +192,8 @@ declaration carries over unchanged.
     product ID is one anchor even when the product has several variants). The
     Business **MUST NOT** choose one. It drops the reference as it would an
     unresolved one and **SHOULD** include an informational
-    `ambiguous_reference` message whose `path` points at the reference and
-    whose `content` names the matching identifiers, so the Platform can resend
+    `ambiguous_reference` message whose `path` points at the reference's `id`
+    and whose `content` names the matching identifiers, so the Platform can resend
     with one of them; as [Catalog Lookup](../catalog/lookup.md) already treats
     an identifier matching several products as a successful outcome, so does
     this extension. When no reference remains, the empty result of the

@@ -13,6 +13,7 @@
         "references": {
           "type": "object",
           "description": "Anchor kinds this Business accepts for this relation or regular search, keyed by kind, each with its limits. Absent means `id` with `max` 1. A kind that is absent is not accepted; a reference of an unlisted kind is dropped with an informational `unsupported_reference` message. Kinds listed together MAY appear together in one request, each bounded by its own `max`.",
+          "minProperties": 1,
           "properties": {
             "id": {
               "$ref": "#/$defs/reference_kind_policy"
