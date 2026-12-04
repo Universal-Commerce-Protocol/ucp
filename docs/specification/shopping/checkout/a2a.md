@@ -77,32 +77,36 @@ The URI for UCP A2A extension:
 
 Businesses supporting UCP must advertise the extension and any optional
 capabilities in their A2A Agent Card to allow platforms to activate the
-extension.
+extension. The extension is declared in the Agent Card's
+`capabilities.extensions` array, which is where A2A clients read agent
+extensions.
 
-An example:
+An example Agent Card fragment:
 
 <!-- ucp:example schema=transports/a2a_message def=agent_card -->
 ```json
 {
-  "extensions": [
-    {
-      "uri": "https://ucp.dev/{{ ucp_version }}/specification/reference",
-      "description": "Business agent supporting UCP",
-      "params": {
-        "capabilities": {
-          "dev.ucp.shopping.checkout": [
-            {"version": "{{ ucp_version }}"}
-          ],
-          "dev.ucp.shopping.fulfillment": [
-            {
-              "version": "{{ ucp_version }}",
-              "extends": "dev.ucp.shopping.checkout"
-            }
-          ]
+  "capabilities": {
+    "extensions": [
+      {
+        "uri": "https://ucp.dev/{{ ucp_version }}/specification/reference",
+        "description": "Business agent supporting UCP",
+        "params": {
+          "capabilities": {
+            "dev.ucp.shopping.checkout": [
+              {"version": "{{ ucp_version }}"}
+            ],
+            "dev.ucp.shopping.fulfillment": [
+              {
+                "version": "{{ ucp_version }}",
+                "extends": "dev.ucp.shopping.checkout"
+              }
+            ]
+          }
         }
       }
-    }
-  ]
+    ]
+  }
 }
 ```
 
@@ -167,7 +171,7 @@ Examples:
       "role": "user",
       "parts": [
         {
-          "type": "text",
+          "kind": "text",
           "text": "add Pixel 10 Pro to my checkout"
         }
       ],
@@ -192,7 +196,7 @@ Examples:
       "role": "user",
       "parts": [
         {
-          "type": "data",
+          "kind": "data",
           "data": {
             "action": "add_to_checkout",
             "product_id": "PIXEL-10-PRO",
@@ -258,7 +262,7 @@ checkout object containing an `order` attribute with `id` and `permalink_url`.
       "role": "user",
       "parts": [
         {
-          "type": "data",
+          "kind": "data",
           "data": {"action":"complete_checkout"}
         },
         {
@@ -371,7 +375,7 @@ verification and processing of the mandates to complete the checkout.
       "role": "user",
       "parts": [
         {
-          "type": "data",
+          "kind": "data",
           "data": {
             "action": "complete_checkout"
           }
