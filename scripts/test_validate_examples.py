@@ -948,6 +948,37 @@ def test_process_block_integration() -> None:
     f"got {result.status}: {result.message}",
   )
 
+  # When extract= ends with target=, values shown next to the target are
+  # validated too, while the rest of the fragment still comes from the scaffold.
+  sibling_md = (
+    "<!-- ucp:example schema=profile def=business_schema extract=$.ucp.payment_handlers target=$.ucp.payment_handlers -->\n"  # noqa: E501
+    '```json\n{ "ucp": { "version": VERSION, "payment_handlers": { "com.example.handler": [{ "id": "h1", "version": "{{ ucp_version }}" }] }, "...": "..." } }\n```\n'  # noqa: E501
+  )
+  result = _process(sibling_md.replace("VERSION", '"2026-13"'))
+  _check(
+    "process_extract_target_invalid_sibling_fails",
+    result.status == "fail" and "/ucp/version" in result.message,
+    f"got {result.status}: {result.message}",
+  )
+  result = _process(sibling_md.replace("VERSION", '"{{ ucp_version }}"'))
+  _check(
+    "process_extract_target_valid_sibling_fragment_ok",
+    result.status == "ok",
+    f"got {result.status}: {result.message}",
+  )
+
+  # def= without target= still validates only the extracted subtree.
+  md = (
+    "<!-- ucp:example schema=common/identity_linking def=scope_policy extract=$.policy -->\n"  # noqa: E501
+    '```json\n{ "note": 42, "policy": { "description": { "plain": "Manage orders" } } }\n```\n'  # noqa: E501
+  )
+  result = _process(md)
+  _check(
+    "process_extract_def_without_target_ignores_siblings",
+    result.status == "ok",
+    f"got {result.status}: {result.message}",
+  )
+
   # Missing extract= path is a hard annotation/runtime error, not skip/fail.
   md = (
     "<!-- ucp:example schema=profile def=business_schema extract=$.missing target=$.ucp.payment_handlers -->\n"  # noqa: E501
