@@ -8,7 +8,7 @@
     "reference_policy": {
       "type": "object",
       "title": "Reference Policy",
-      "description": "Policy for accepted anchor kinds under one supported relation or regular search. An empty object means the entry is supported with no advertised limits.",
+      "description": "Policy for accepted anchor kinds under one supported relation or regular search. An empty object means the entry accepts `id`, one per request.",
       "properties": {
         "references": {
           "type": "object",
@@ -139,7 +139,7 @@
                 "required": ["references"],
                 "properties": {
                   "references": {
-                    "description": "The item being replaced, named by `id` (the default accepted kind). The Business processes up to `config.relations.substitute.references.id.max` references (default 1); when several are processed, the response does not say which result replaces which. An `id` that resolves to more than one product or variant is dropped with an informational `ambiguous_reference` message. The item's attributes guide relevance and are not matching constraints."
+                    "description": "Anchors being replaced. Multiple references form one joint anchor set; results are not correlated to individual references. An `id` that resolves to more than one product or variant is dropped with an informational `ambiguous_reference` message. The anchors' attributes guide relevance and are not matching constraints."
                   }
                 }
               }

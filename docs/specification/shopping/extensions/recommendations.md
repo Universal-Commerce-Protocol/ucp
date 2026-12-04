@@ -108,7 +108,7 @@ reference inputs it can use.
 {{ extension_schema_fields('catalog_recommendations.json#/$defs/business_config', 'shopping/extensions/recommendations') }}
 
 `config.search` and each entry in `config.relations` is a reference policy.
-An empty object means the entry is supported with no advertised limits.
+An empty object means the entry accepts `id`, one per request.
 
 {{ extension_schema_fields('catalog_recommendations.json#/$defs/reference_policy', 'shopping/extensions/recommendations') }}
 
@@ -127,11 +127,11 @@ relation or regular search.
 
 ## Relations
 
-| `relation` | Returns | `references` |
-| :-- | :-- | :-- |
-| `similar` | Alternatives that resemble the anchors ("more like this") | One or more; one joint anchor set |
-| `complementary` | Items that go with the anchors (cross-sell, basket completion) | One or more; one joint anchor set |
-| `substitute` | A replacement for one specific item, for the same need | The item being replaced; one per request unless the Business advertises more |
+| `relation` | Returns |
+| :-- | :-- |
+| `similar` | Alternatives that resemble the anchors ("more like this") |
+| `complementary` | Items that go with the anchors (cross-sell, basket completion) |
+| `substitute` | Replacements for the anchors, for the same need |
 
 A request names the relation it wants in `relation`; a Business advertises the
 anchored relations it answers in `config.relations`. When `relation` is
@@ -160,15 +160,11 @@ declaration carries over unchanged.
     nor more references of a kind than its `max`.
 2. **Pairing**: When `relation` is `similar`, `complementary`, or
     `substitute`, `references` **MUST** contain at least one reference;
-    results bear the relation to the references as a set, and the response
-    does not correlate results to individual references. For `substitute`,
-    the Business processes up to
-    `config.relations.substitute.references.id.max` references (default 1); a
-    Platform that needs a correlated replacement per item sends one request
-    per item. When `relation` is omitted, `references` are
-    ranking inputs combined with `query` when the Business supports the
-    combination (see Ignored Inputs), nothing is excluded, and the request
-    follows the
+    results bear the relation to the references as a joint anchor set, and the
+    response does not correlate results to individual references. When
+    `relation` is omitted, `references` are ranking inputs combined with
+    `query` when the Business supports the combination (see Ignored Inputs),
+    nothing is excluded, and the request follows the
     [Search Inputs](../catalog/search.md#search-inputs) requirements. A
     Business **MUST** reject a request that violates these rules using the
     binding's invalid-request mechanism, never with an empty or general result.
