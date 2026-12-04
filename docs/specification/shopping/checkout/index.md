@@ -1107,6 +1107,12 @@ without changing its purchase terms. Changes to those terms **MUST** happen
 through Update Checkout before completion. This invariant ensures that the act
 of placing an order cannot also change what the Buyer authorized.
 
+A Business **MUST NOT** place an order in response to Complete Checkout unless
+the Checkout is `ready_for_complete` when the request is received. A duplicate
+request under the idempotency rules returns the original response. Otherwise
+the Business returns the current Checkout with an error Message that names what
+blocks completion.
+
 The response is the checkout object:
 
 * When completion finishes synchronously, `status` is `completed` and the
