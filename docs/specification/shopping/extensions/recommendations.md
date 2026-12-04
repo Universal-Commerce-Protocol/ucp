@@ -136,8 +136,8 @@ relation or regular search.
 A request names the relation it wants in `relation`; a Business advertises the
 anchored relations it answers in `config.relations`. When `relation` is
 omitted, the request is a regular [Catalog Search](../catalog/search.md), and
-any `references` advertised in `config.search` act as ranking inputs with
-nothing excluded.
+any `references` advertised in `config.search` act as ranking inputs and
+anchors are not excluded.
 
 The vocabulary is open. A Business **MAY** support additional anchored
 relations, and lists every value it supports in `config.relations`.
@@ -164,7 +164,7 @@ declaration carries over unchanged.
     response does not correlate results to individual references. When
     `relation` is omitted, `references` are ranking inputs combined with
     `query` when the Business supports the combination (see Ignored Inputs),
-    nothing is excluded, and the request follows the
+    anchors are not excluded, and the request follows the
     [Search Inputs](../catalog/search.md#search-inputs) requirements. A
     Business **MUST** reject a request that violates this rule using the
     binding's invalid-request mechanism, never with an empty or general result.
@@ -201,18 +201,19 @@ declaration carries over unchanged.
     that line's product or variant ID.
 6. **Exclusion**: Under `similar`, `complementary`, and `substitute`,
     references are the subject and catalog anchors are never returned, on any
-    page of the result set; when `relation` is omitted nothing is excluded. A
-    product ID excludes the product. A variant ID excludes that variant, and
-    other variants of its product **MAY** be returned, except under
-    `complementary`, where it excludes the product. See
+    page of the result set; when `relation` is omitted anchors are not
+    excluded. A product ID excludes the product. A variant ID excludes that
+    variant, and other variants of its product **MAY** be returned, except
+    under `complementary`, where it excludes the product. See
     [Exclusion](#exclusion) for the table and mechanics.
 7. **Anchor Limit**: A Business advertises, per kind (for each relation and
     for regular search), the maximum references it processes as `max` (default
     1). When a request carries more references of a kind, the Business
     processes the first `max` of that kind in request order (before
-    deduplication) and includes an informational `batch_limit_applied` message
-    stating the limit and how many references were not processed. References
-    that were not processed **MUST NOT** be reported as `not_found`.
+    deduplication) and **MUST** include an informational `batch_limit_applied`
+    message stating the limit and how many references were not processed.
+    References that were not processed **MUST NOT** be reported as
+    `not_found`.
 8. **Ignored Inputs**: A Business that cannot combine the ranking inputs a
     request supplies (`query` and `references`) **MAY** process a subset of
     them. It **MUST** process at least one (and at least one reference when

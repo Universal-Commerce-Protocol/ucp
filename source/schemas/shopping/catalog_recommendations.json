@@ -90,7 +90,7 @@
             "relation": {
               "type": "string",
               "minLength": 1,
-              "description": "Relation the results bear to `references`. Well-known values: `similar`, `complementary`, `substitute`. When omitted, the request is a regular search where `references` (if accepted under `config.search`) act as ranking inputs and nothing is excluded. A Platform MUST NOT send a `relation` value unless the Business lists it in `config.relations`. A Business MUST NOT ignore `relation`; an unadvertised value yields an `unsupported_relation` error message, never a general search.",
+              "description": "Relation the results bear to `references`. Well-known values: `similar`, `complementary`, `substitute`. When omitted, the request is a regular search where `references` (if accepted under `config.search`) act as ranking inputs and anchors are not excluded. A Platform MUST NOT send a `relation` value unless the Business lists it in `config.relations`. A Business MUST NOT ignore `relation`; an unadvertised value yields an `unsupported_relation` error message, never a general search.",
               "examples": ["similar", "complementary", "substitute"]
             },
             "references": {
@@ -99,7 +99,7 @@
                 "$ref": "#/$defs/reference"
               },
               "minItems": 1,
-              "description": "Anchors for the request. When `relation` is omitted (regular search), they are ranking inputs combined with `query` when the Business supports the combination (otherwise it reports the input it did not use with an informational `unsupported_combination` message), and nothing is excluded. When `relation` is present, they are the subject: results bear that relation to them and catalog anchors are never returned. Each reference carries one anchor kind; which kinds a Business accepts is advertised in `config.search.references` (when `relation` is omitted) and `config.relations.<relation>.references` (when `relation` is present)."
+              "description": "Anchors for the request. When `relation` is omitted (regular search), they are ranking inputs combined with `query` when the Business supports the combination (otherwise it reports the input it did not use with an informational `unsupported_combination` message), and anchors are not excluded. When `relation` is present, they are the subject: results bear that relation to them and catalog anchors are never returned. Each reference carries one anchor kind; which kinds a Business accepts is advertised in `config.search.references` (when `relation` is omitted) and `config.relations.<relation>.references` (when `relation` is present)."
             }
           },
           "allOf": [
