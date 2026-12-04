@@ -126,6 +126,22 @@
         "name": "response",
         "schema": {"$ref": "#/components/schemas/ask_result"}
       }
+    },
+    {
+      "name": "get_identity",
+      "summary": "Get the authenticated buyer's identity profile",
+      "description": "Get the authenticated buyer's identity profile and negotiated identity extensions.",
+      "params": [
+        {
+          "name": "meta",
+          "required": true,
+          "schema": {"$ref": "#/components/schemas/meta"}
+        }
+      ],
+      "result": {
+        "name": "identity",
+        "schema": {"$ref": "../../schemas/common/identity.json"}
+      }
     }
   ]
 }
