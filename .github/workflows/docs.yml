@@ -128,6 +128,9 @@ jobs:
       - name: Run schema table macro tests
         run: uv run python scripts/test_schema_tables.py
 
+      - name: Run spec redirect generator tests
+        run: uv run python scripts/test_generate_spec_redirects.py
+
   build_and_verify_main:
     needs: lint
     runs-on: ubuntu-latest
@@ -242,9 +245,12 @@ jobs:
           cp -r ../site/* .
           rm -rf ../site
 
-          # Add redirects for all specification files
+          # Redirect unversioned spec URLs (/specification/...) to the same
+          # page under /latest/. Skipped until a release has created /latest/.
           rm -rf specification
-          ln -s latest/specification specification
+          if [ -d latest/specification ]; then
+            python3 ../scripts/generate_spec_redirects.py .
+          fi
 
           # Commit and push
           git add .
@@ -290,6 +296,17 @@ jobs:
 
           if [ "$VERSION_NAME" = "$LATEST_VERSION" ]; then
             uv run mike deploy --push --update-aliases "$VERSION_NAME" latest
+
+            # /latest/ now points at this release: regenerate the unversioned
+            # spec redirects so they match its set of pages.
+            git clone --branch gh-pages "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages-branch
+            python3 scripts/generate_spec_redirects.py gh-pages-branch
+            cd gh-pages-branch
+            git add specification
+            if ! git diff --cached --quiet; then
+              git commit -m "Update spec redirects for $VERSION_NAME"
+              git push origin gh-pages
+            fi
           else
             uv run mike deploy --push "$VERSION_NAME"
           fi
