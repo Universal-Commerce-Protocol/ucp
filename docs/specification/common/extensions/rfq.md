@@ -371,8 +371,8 @@ payment term, so reconciliation after the Order can key off what was awarded.
 When the Business proposes a change to an Order that carries `rfq` and the
 change needs the Buyer's approval, the Platform **MUST** re-run `delivery_by`,
 `payment_terms` and `max_value` on the revised Order before any person is asked
-to approve it. A revision that fails is not offered for approval, and the
-failed check is recorded. Under the default `quantity_rounding: exact`, a
+to approve it. The approver sees which checks failed, and the outcomes are
+added to the award record. Under the default `quantity_rounding: exact`, a
 quantity raised to an order multiple already departs from what the Business
 quoted, and the higher total can cross the Buyer's ceiling.
 
