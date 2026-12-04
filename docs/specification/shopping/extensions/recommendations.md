@@ -208,10 +208,10 @@ declaration carries over unchanged.
 7. **Anchor Limit**: A Business advertises, per kind (for each relation and
     for regular search), the maximum references it processes as `max` (default
     1). When a request carries more references of a kind, the Business
-    processes the first `max` of that kind in request order and includes an
-    informational `batch_limit_applied` message stating the limit and how many
-    references were not processed. References that were not processed **MUST
-    NOT** be reported as `not_found`.
+    processes the first `max` of that kind in request order (before
+    deduplication) and includes an informational `batch_limit_applied` message
+    stating the limit and how many references were not processed. References
+    that were not processed **MUST NOT** be reported as `not_found`.
 8. **Ignored Inputs**: A Business that cannot combine the ranking inputs a
     request supplies (`query` and `references`) **MAY** process a subset of
     them. It **MUST** process at least one (and at least one reference when
