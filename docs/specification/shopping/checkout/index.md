@@ -1094,6 +1094,12 @@ general replacement rule does not apply during `complete_in_progress` because
 Update Checkout is not permitted; see
 [Accepted completion](#accepted-completion) for the frozen operation contract.
 
+Captured `buyer.consent` is also an exception for a business that supports
+Buyer Consent, whether or not the request negotiated the capability: an update
+that omits `consent` **MUST NOT** clear previously submitted consent. See
+[Buyer Consent](../extensions/buyer-consent.md#normative-requirements)
+for the persistence rule.
+
 {{ method_fields('update_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 
 ### Complete Checkout
