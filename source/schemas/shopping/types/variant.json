@@ -50,8 +50,7 @@
       "description": "Variant description in one or more formats."
     },
     "url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "../../common/types/https_url.json",
       "description": "Canonical variant page URL."
     },
     "categories": {

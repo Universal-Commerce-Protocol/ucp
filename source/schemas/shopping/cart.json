@@ -116,8 +116,7 @@
       "ucp_request": "omit"
     },
     "continue_url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "../common/types/https_url.json",
       "description": "URL for cart handoff and session recovery. Enables sharing and human-in-the-loop flows.",
       "ucp_request": "omit"
     },

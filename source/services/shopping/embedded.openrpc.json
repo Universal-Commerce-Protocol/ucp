@@ -332,8 +332,7 @@
           "name": "url",
           "required": true,
           "schema": {
-            "type": "string",
-            "format": "uri",
+            "$ref": "../../schemas/common/types/https_url.json",
             "description": "The URL of the resource to present."
           }
         }
