@@ -155,6 +155,7 @@ up-to-date list.
 | `dev.ucp.shopping.order` | Order lifecycle events |
 | `dev.ucp.shopping.permalink` | Shareable links to pre-populated carts and products |
 | `dev.ucp.common.identity_linking` | OAuth-based account linking |
+| `dev.ucp.common.identity` | Authenticated buyer identity profile and account state |
 | `dev.ucp.common.location.search` | Search for physical stores and pickup locations |
 | `dev.ucp.common.location.lookup` | Retrieve location details, operating hours, and amenities |
 | `dev.ucp.common.ask` | Natural-language questions about a business's resources, policies, and services |

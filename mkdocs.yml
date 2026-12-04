@@ -47,6 +47,11 @@ nav:
       - Glossary: specification/glossary.md
       - Common:
           - Identity Linking: specification/common/identity-linking/index.md
+          - Identity Capability:
+              - Overview: specification/common/identity/index.md
+              - Transports:
+                  - REST: specification/common/identity/rest.md
+                  - MCP: specification/common/identity/mcp.md
           - Location Capability:
               - Overview: specification/common/location/index.md
               - Search: specification/common/location/search.md
@@ -444,6 +449,19 @@ plugins:
               for memberships, tiers, benefits, and reward earning forecasts
               while managing provisional eligibility claims and enforcing
               data-minimization privacy rules.
+        Identity Capability:
+          - specification/common/identity/index.md: >-
+              Core Identity Capability (`dev.ucp.common.identity`), defining the
+              authenticated buyer identity resource and extension composition
+              for upper-funnel account and profile retrieval.
+          - specification/common/identity/rest.md: >-
+              HTTP REST transport binding for the Identity Capability on the
+              Common service, detailing the `GET /identity` endpoint, headers,
+              and response payloads.
+          - specification/common/identity/mcp.md: >-
+              Model Context Protocol (MCP) transport binding for the Identity
+              Capability on the Common service, mapping the `get_identity` tool
+              to JSON-RPC with metadata validation rules.
         Location Capability:
           - specification/common/location/index.md: >-
               Core Location Capability, detailing physical Location discovery,
