@@ -18,7 +18,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 100,
-          "description": "Largest share of the total, in percent, the Buyer will pay at completion. Upfront means payment schedules with `type: \"immediate\"`."
+          "description": "Largest share of the total, in percent, the Buyer will pay upfront. Upfront means payment schedules with `type` `immediate`, `on_acknowledgment` or `before_shipment`."
         }
       }
     },

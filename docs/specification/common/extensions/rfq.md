@@ -253,8 +253,12 @@ by name, and later checks do not run.
 | `requirements_met` | any requirement is answered `declined` or left unanswered |
 | `valid_through_award` | `quote.expires_at` is earlier than `rfq.award_by` |
 | `delivery_by` | the selected fulfillment option has no `latest_fulfillment_time`, or it is later than `rfq.need_by` |
-| `payment_terms` | the selected term's schedules with `type: "immediate"` exceed `rfq.payment.max_upfront_percent` of the term's total |
+| `payment_terms` | the selected term's upfront schedules together exceed `rfq.payment.max_upfront_percent` of the term's total |
 | `max_value` | the comparable amount exceeds the Buyer's ceiling, a Platform-private input |
+
+A schedule is upfront when its `type` is `immediate`, `on_acknowledgment` or
+`before_shipment`. The check counts these three values whether or not Payment
+Terms defines them as well-known, and counts no other `type`.
 
 ### Ranking
 
@@ -363,6 +367,18 @@ leak the budget in the same way as a "no award" outcome.
 
 The Order carries `rfq.id` next to the accepted `quote` and the accepted
 payment term, so reconciliation after the Order can key off what was awarded.
+
+When the Business proposes a change to an Order that carries `rfq` and the
+change needs the Buyer's approval, the Platform **MUST** re-run `delivery_by`,
+`payment_terms` and `max_value` on the revised Order before any person is asked
+to approve it. A revision that fails is not offered for approval, and the
+failed check is recorded. Under the default `quantity_rounding: exact`, a
+quantity raised to an order multiple already departs from what the Business
+quoted, and the higher total can cross the Buyer's ceiling.
+
+A rejected revision does not pass the award to the next-ranked quotation. The
+closed notices went out once the bind held, so a Buyer who still needs the
+goods starts a new RFQ.
 
 ## Examples
 
