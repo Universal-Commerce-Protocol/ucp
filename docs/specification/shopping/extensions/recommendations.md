@@ -182,9 +182,10 @@ declaration carries over unchanged.
     [Supported Identifiers](../catalog/lookup.md#supported-identifiers).
     An `id` that does not resolve is dropped, and the Business **SHOULD**
     include an informational `not_found` message naming it. When no reference
-    remains after dropping unresolved and unrecognized references, the
-    Business **MUST** return an empty `products` array, regardless of `query`
-    or `filters`; it **MUST NOT** fall back to a general search or browse.
+    remains after dropping references, the Business **MUST** return an empty
+    `products` array — never a fallback search or browse — except on a regular
+    search (`relation` omitted) with `query` present, which proceeds on `query`
+    and any `filters`.
 5. **Substitute Target**: For `substitute`, a reference whose `id` resolves
     to more than one product or variant has no single item to replace (a
     product ID is one anchor even when the product has several variants). The
@@ -213,11 +214,12 @@ declaration carries over unchanged.
     NOT** be reported as `not_found`.
 8. **Ignored Inputs**: A Business that cannot combine the ranking inputs a
     request supplies (`query` and `references`) **MAY** process a subset of
-    them. It **MUST** process at least one, **MUST NOT** silently ignore any,
-    and **MUST** include an informational `unsupported_combination` message,
-    with `path` pointing at each input it did not use (for example `$.query`
-    or `$.references[1]`). A Platform **MUST NOT** assume an input influenced
-    the results unless no such message names it.
+    them. It **MUST** process at least one (and at least one reference when
+    `relation` is present), **MUST NOT** silently ignore any, and **MUST**
+    include an informational `unsupported_combination` message, with `path`
+    pointing at each input it did not use (for example `$.query` or
+    `$.references[1]`). A Platform **MUST NOT** assume an input influenced the
+    results unless no such message names it.
 9. **Query and Filters**: `query` and `filters` apply as defined by
     [Catalog Search](../catalog/search.md#search-inputs). `filters` narrow
     the candidates and do not constrain the resolution of `references`: an
