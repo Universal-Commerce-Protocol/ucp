@@ -444,10 +444,9 @@ A partial map is not an allow-list: leaving an operation out does not mean
 Checkout's [cancel](shopping/checkout/index.md#cancel-checkout), and recheck
 when supporting a new parent version.
 
-`ucp-schema` 2.0.0 and 2.1.0 resolve `cancel`, but lint warns W003
-(and strict lint fails).
-That tool mismatch is not a reason to remove the entry or disable a required
-check.
+`ucp-schema` resolves `cancel`, but if your version reports W003 for it,
+strict lint will fail. That tool mismatch is not a reason to remove the
+entry or disable a required check.
 
 See [Visibility Rules](https://github.com/Universal-Commerce-Protocol/ucp-schema#visibility-rules)
 in the `ucp-schema` documentation for the full resolution rules.
@@ -549,13 +548,13 @@ the root key supplies the entry applied by its
 [Schema Resolution Convention](overview/index.md#schema-resolution-convention).
 The two keys are aliases, not two different versions of your fields.
 
-`ucp-schema` 1.4.1 composes the root-keyed entry.
-[ucp-schema#100](https://github.com/Universal-Commerce-Protocol/ucp-schema/pull/100)
-adds a fallback to an immediate-parent entry when exactly one active
-declared parent has an entry and no root entry is present. Tool support alone
-does not change the specification you target: remove a compatibility key only
-when both that specification and the tooling your consumers use support the
-resulting schema. The examples here keep both keys.
+`ucp-schema` 1.4.1 composes the root-keyed entry. Version 2.0.0 added a
+[fallback to an immediate-parent entry](https://github.com/Universal-Commerce-Protocol/ucp-schema/pull/100)
+when exactly one active declared parent has an entry and no root entry is
+present. Tool support alone does not change the specification you target:
+remove a compatibility key only when both that specification and the tooling
+your consumers use support the resulting schema. The examples here keep both
+keys.
 
 ### Type Your Profile Configuration
 
@@ -855,7 +854,7 @@ for multi-base supplements and context overrides.
 
 If your records are not Products, define a record type of your own that extends
 Common Feed directly. Your specification defines what a record is and which
-identifiers related operations accept. The Business still **MUST** use stable
+identifiers related operations accept. The Business still must use stable
 identifiers that it can resolve in those operations; publishing a feed does
 not require advertising corresponding live operations (see
 [Manifest](common/feed/index.md#manifest)).
@@ -955,7 +954,7 @@ Third-party extensions version independently of UCP (see
 - [ ] Extensions of extensions keyed on both the root and the parent
 - [ ] `version` and `requires` declared
 - [ ] Hosted over HTTPS, without redirects, with cacheable headers
-- [ ] Hosted schema validated using the response’s HTTPS declaration
+- [ ] Hosted schema validated using the response's HTTPS declaration
 - [ ] A `spec` page describing behavior and fallbacks
 - [ ] Listed in Business and Platform profiles, with both profiles validated
 - [ ] Linted and validated with `ucp-schema`, including a failing case and visibility checks
