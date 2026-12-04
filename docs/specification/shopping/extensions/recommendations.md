@@ -30,13 +30,15 @@ the answer guarantees.
 
 This extension adds two fields to the Catalog Search request:
 
-* `purpose`: the relation the results bear to the references (`similar`,
-    `complementary`, or `substitute`; `search` is the default).
+* `relation`: the relation the results bear to the references (`similar`,
+    `complementary`, or `substitute`). When `relation` is omitted, the request
+    is a regular search.
 * `references`: the anchors for the request. Each reference carries one
     anchor kind; this extension defines `id`, a product or variant in the
     Business's catalog, and a Business advertises which kinds it accepts for
-    each relation. Under `search`, references are ranking inputs; under the
-    other relations they are the subject the results relate to.
+    each relation and for regular search. When `relation` is omitted, references
+    (if advertised in `config.search`) act as ranking inputs; when `relation`
+    is present, references are the subject the results relate to.
 
 Responses are ordinary Catalog Search responses. Every returned item is a
 `products[]` entry, so other extensions that enrich Catalog Search results
@@ -51,8 +53,9 @@ without further composition.
 
 Support for each relation varies by Business: recommendations often run on a
 separate merchandising service, and substitution is common in grocery,
-pharmacy, and B2B catalogs. A Business declares the extension and lists the
-relations it supports in `config.relations`:
+pharmacy, and B2B catalogs. A Business declares the extension and advertises
+its supported anchored relations in `config.relations`, its search
+ranking-input support in `config.search`, or both:
 
 <!-- ucp:example schema=profile def=business_schema extract=$.ucp.capabilities target=$.ucp.capabilities -->
 ```json
@@ -67,8 +70,8 @@ relations it supports in `config.relations`:
           "spec": "https://ucp.dev/{{ ucp_version }}/specification/shopping/extensions/recommendations",
           "schema": "https://ucp.dev/{{ ucp_version }}/schemas/shopping/catalog_recommendations.json",
           "config": {
+            "search": { "references": { "id": { "max": 1 } } },
             "relations": {
-              "search": { "references": { "id": { "max": 1 } } },
               "similar": { "references": { "id": { "max": 2 } } },
               "complementary": { "references": { "id": { "max": 20 } } },
               "substitute": {}
@@ -81,32 +84,36 @@ relations it supports in `config.relations`:
 }
 ```
 
-A Business lists the relations it answers. Under each, `references` lists the
-anchor kinds it accepts and how many of each it processes per request; when
-`references` is absent, the relation accepts `id`, one per request. A kind
-that is not listed is not accepted, so a Platform never sends a reference
-speculatively. Listing `search` advertises the kinds plain search accepts as
-ranking inputs; when it is absent, plain search accepts none. A Business that
-supports none of them does not declare the extension.
+In `config.relations`, a Business lists the anchored relations it answers. In
+`config.search`, it advertises the anchor kinds regular search accepts as
+ranking inputs; when `config.search` is absent, regular search accepts no
+references. Under each entry in `config.relations` and under `config.search`,
+`references` lists the anchor kinds the Business accepts and how many of each
+it processes per request; when `references` is absent, the entry accepts `id`,
+one per request. A kind that is not listed is not accepted, so a Platform
+never sends a reference speculatively. A Business declaring the extension
+advertises at least one of `config.search` or `config.relations`; a Business
+that supports neither does not declare the extension.
 
 A Platform that supports the extension declares it in its own profile without
 `config`. The extension is active only when both parties declare it and Catalog
 Search is in the negotiated intersection (see
 [Intersection Algorithm](../../overview/index.md#intersection-algorithm)).
-A Platform reads `config.relations` from the profile it already fetches, so it
-knows before calling which relations it can offer.
+A Platform reads `config.relations` and `config.search` from the profile it
+already fetches, so it knows before calling which relations and search
+reference inputs it can use.
 
 ### Configuration
 
 {{ extension_schema_fields('catalog_recommendations.json#/$defs/business_config', 'shopping/extensions/recommendations') }}
 
-Each entry in `config.relations` is a relation policy. An empty object means the
-relation is supported with no advertised limits.
+`config.search` and each entry in `config.relations` is a reference policy.
+An empty object means the entry is supported with no advertised limits.
 
-{{ extension_schema_fields('catalog_recommendations.json#/$defs/relation_policy', 'shopping/extensions/recommendations') }}
+{{ extension_schema_fields('catalog_recommendations.json#/$defs/reference_policy', 'shopping/extensions/recommendations') }}
 
 Each entry in `references` is the policy for one anchor kind under that
-relation.
+relation or regular search.
 
 {{ extension_schema_fields('catalog_recommendations.json#/$defs/reference_kind_policy', 'shopping/extensions/recommendations') }}
 
@@ -120,18 +127,20 @@ relation.
 
 ## Relations
 
-| `purpose` | Returns | `references` |
+| `relation` | Returns | `references` |
 | :-- | :-- | :-- |
-| `search` (default) | Text or filter results, as in [Catalog Search](../catalog/search.md) | Ranking inputs, combined with `query` where supported; nothing excluded |
 | `similar` | Alternatives that resemble the anchors ("more like this") | One or more; one joint anchor set |
 | `complementary` | Items that go with the anchors (cross-sell, basket completion) | One or more; one joint anchor set |
 | `substitute` | A replacement for one specific item, for the same need | The item being replaced; one per request unless the Business advertises more |
 
-A request names the relation it wants in `purpose`; a Business advertises the
-relations it answers in `config.relations`.
+A request names the relation it wants in `relation`; a Business advertises the
+anchored relations it answers in `config.relations`. When `relation` is
+omitted, the request is a regular [Catalog Search](../catalog/search.md), and
+any `references` advertised in `config.search` act as ranking inputs with
+nothing excluded.
 
-The vocabulary is open. A Business **MAY** support additional values, and
-lists every value it supports in `config.relations`.
+The vocabulary is open. A Business **MAY** support additional anchored
+relations, and lists every value it supports in `config.relations`.
 
 A relation is defined by what its results are to the references,
 independently of the operation that requests it. This version requests
@@ -143,19 +152,20 @@ declaration carries over unchanged.
 
 ## Rules
 
-1. **Negotiation**: A Platform **MUST NOT** send a `purpose` other than
-    `search` unless this extension is active and the value is a key of
-    `config.relations`. A Platform **MUST NOT** send a reference of a kind the
-    Business has not advertised for that relation, nor more references of a
-    kind than its `max`.
-2. **Pairing**: When `purpose` is `similar`, `complementary`, or
+1. **Negotiation**: A Platform **MUST NOT** send `relation` unless this
+    extension is active and the value is a key of `config.relations`. A
+    Platform **MUST NOT** send a reference of a kind the Business has not
+    advertised — in `config.relations.<relation>.references` when `relation`
+    is present, or in `config.search.references` when `relation` is omitted —
+    nor more references of a kind than its `max`.
+2. **Pairing**: When `relation` is `similar`, `complementary`, or
     `substitute`, `references` **MUST** contain at least one reference;
     results bear the relation to the references as a set, and the response
     does not correlate results to individual references. For `substitute`,
     the Business processes up to
     `config.relations.substitute.references.id.max` references (default 1); a
     Platform that needs a correlated replacement per item sends one request
-    per item. When `purpose` is `search` (or omitted), `references` are
+    per item. When `relation` is omitted, `references` are
     ranking inputs combined with `query` when the Business supports the
     combination (see Ignored Inputs), nothing is excluded, and the request
     follows the
@@ -167,10 +177,11 @@ declaration carries over unchanged.
     catalog. Other extensions define further kinds as additional reference
     properties and **SHOULD** name them with reverse-domain keys, so that
     independently authored kinds cannot collide. A Business advertises the
-    kinds it accepts, per relation, in `config.relations.<relation>.references`.
+    kinds it accepts in `config.relations.<relation>.references` (per
+    relation) and in `config.search.references` (for regular search).
     A reference whose kind the Business has not advertised for that relation
-    is dropped, and the Business **SHOULD** include an informational
-    `unsupported_reference` message whose `path` points at it.
+    or regular search is dropped, and the Business **SHOULD** include an
+    informational `unsupported_reference` message whose `path` points at it.
 4. **Resolution**: An `id` resolves as defined by Catalog Lookup's
     [Supported Identifiers](../catalog/lookup.md#supported-identifiers).
     An `id` that does not resolve is dropped, and the Business **SHOULD**
@@ -192,18 +203,18 @@ declaration carries over unchanged.
     that line's product or variant ID.
 6. **Exclusion**: Under `similar`, `complementary`, and `substitute`,
     references are the subject and catalog anchors are never returned, on any
-    page of the result set; under `search` nothing is excluded. A product ID
-    excludes the product. A variant ID excludes that variant, and other
-    variants of its product **MAY** be returned, except under
+    page of the result set; when `relation` is omitted nothing is excluded. A
+    product ID excludes the product. A variant ID excludes that variant, and
+    other variants of its product **MAY** be returned, except under
     `complementary`, where it excludes the product. See
     [Exclusion](#exclusion) for the table and mechanics.
-7. **Anchor Limit**: A Business advertises, per relation and per kind, the
-    maximum references it processes as `max` (default 1). When a request
-    carries more references of a kind, the Business processes the first
-    `max` of that kind in request order and includes an informational
-    `batch_limit_applied` message stating the limit and how many references
-    were not processed. References that were not processed **MUST NOT** be
-    reported as `not_found`.
+7. **Anchor Limit**: A Business advertises, per kind (for each relation and
+    for regular search), the maximum references it processes as `max` (default
+    1). When a request carries more references of a kind, the Business
+    processes the first `max` of that kind in request order and includes an
+    informational `batch_limit_applied` message stating the limit and how many
+    references were not processed. References that were not processed **MUST
+    NOT** be reported as `not_found`.
 8. **Ignored Inputs**: A Business that cannot combine the ranking inputs a
     request supplies (`query` and `references`) **MAY** process a subset of
     them. It **MUST** process at least one, **MUST NOT** silently ignore any,
@@ -221,10 +232,10 @@ declaration carries over unchanged.
     used `substitute`. Hard constraints come only from supported `filters`
     and negotiated extensions. Checkout remains authoritative (see
     [Relationship to Checkout](../catalog/index.md#relationship-to-checkout)).
-10. **Unsupported Purpose**: A Business **MUST NOT** ignore `purpose`. A
+10. **Unsupported Relation**: A Business **MUST NOT** ignore `relation`. A
     Business that receives a value it has not advertised (for example, from a
     Platform acting on a stale profile) **MUST** return `ucp.status: "error"`
-    with an `error` message whose `code` is `unsupported_purpose`, whose
+    with an `error` message whose `code` is `unsupported_relation`, whose
     `severity` is `recoverable`, and whose `content` names the relations it
     supports, together with an empty `products` array; it **MUST NOT** answer
     with a general search.
@@ -265,7 +276,7 @@ apply to the candidates:
 <!-- ucp:example schema=shopping/catalog_recommendations def=recommendations_search_request op=search direction=request -->
 ```json
 {
-  "purpose": "substitute",
+  "relation": "substitute",
   "references": [{ "id": "prod_abc123_size10" }],
   "context": { "currency": "USD" },
   "filters": {
@@ -361,7 +372,7 @@ active, each result carries its pickup availability:
 <!-- ucp:example schema=shopping/catalog_recommendations def=recommendations_search_request op=search direction=request -->
 ```json
 {
-  "purpose": "substitute",
+  "relation": "substitute",
   "references": [{ "id": "prod_abc123_size10" }],
   "query": "waterproof",
   "context": { "currency": "USD" }
@@ -402,7 +413,7 @@ The Platform resends with the variant ID from the cart line:
 <!-- ucp:example schema=shopping/catalog_recommendations def=recommendations_search_request op=search direction=request -->
 ```json
 {
-  "purpose": "substitute",
+  "relation": "substitute",
   "references": [{ "id": "prod_tee_black_m" }]
 }
 ```
@@ -415,7 +426,7 @@ never returned:
 <!-- ucp:example schema=shopping/catalog_recommendations def=recommendations_search_request op=search direction=request -->
 ```json
 {
-  "purpose": "complementary",
+  "relation": "complementary",
   "references": [{ "id": "prod_tent_4p" }],
   "context": { "address_country": "US", "currency": "USD" },
   "pagination": { "limit": 4 }
@@ -430,7 +441,7 @@ form one joint set, and every anchor's product is excluded on every page:
 <!-- ucp:example schema=shopping/catalog_recommendations def=recommendations_search_request op=search direction=request -->
 ```json
 {
-  "purpose": "complementary",
+  "relation": "complementary",
   "references": [{ "id": "prod_tent_4p" }, { "id": "prod_stove_2b" }],
   "filters": { "categories": ["Sleeping Bags", "Camp Lighting"] },
   "context": { "address_country": "US", "currency": "USD" },
@@ -445,7 +456,7 @@ Alternatives that resemble a product, within a lower price range:
 <!-- ucp:example schema=shopping/catalog_recommendations def=recommendations_search_request op=search direction=request -->
 ```json
 {
-  "purpose": "similar",
+  "relation": "similar",
   "references": [{ "id": "prod_abc123" }],
   "filters": { "price": { "max": 10000 } },
   "context": { "currency": "USD" },
@@ -587,7 +598,7 @@ keeps the image and says so:
         }
       },
       "catalog": {
-        "purpose": "complementary",
+        "relation": "complementary",
         "references": [{ "id": "prod_tent_4p" }],
         "pagination": { "limit": 4 }
       }
@@ -600,9 +611,9 @@ keeps the image and says so:
 
 This extension does not define:
 
-* Recommendations without anchors (for example, recommendations derived from
-    `context` alone). A Business can offer them under an additional `purpose`
-    value it lists in `config.relations`.
+* Recommendations without anchors (such as context-only browse, sort orders
+    like trending, or buyer-history filtering). This extension is scoped to
+    anchored relations and reference-ranked search.
 * Related items returned by Catalog Lookup or Get Product. The relations and
     their configuration are defined to carry over to those operations (see
     [Relations](#relations)); the request and response shapes there are not
