@@ -803,7 +803,7 @@ for status and `order` semantics.
             "display": {
               "brand": "mastercard",
               "last_digits": "5678",
-              "card_art": "https://cart-art-1.html",
+              "card_art": "https://platform.example/cards/mastercard.png",
               "description": "Google Pay •••• 5678"
             },
             "billing_address": {
