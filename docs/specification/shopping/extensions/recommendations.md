@@ -171,10 +171,11 @@ declaration carries over unchanged.
 3. **Anchor Kinds**: Each reference carries exactly one anchor kind. This
     extension defines `id`, which names a product or variant in the Business's
     catalog. Other extensions define further kinds as additional reference
-    properties and **SHOULD** name them with reverse-domain keys, so that
-    independently authored kinds cannot collide. A Business advertises the
-    kinds it accepts in `config.relations.<relation>.references` (per
-    relation) and in `config.search.references` (for regular search).
+    properties and **SHOULD** name them with reverse-domain keys (for example,
+    `com.example.image`), so that independently authored kinds cannot collide.
+    A Business advertises the kinds it accepts in
+    `config.relations.<relation>.references` (per relation) and in
+    `config.search.references` (for regular search).
     A reference whose kind the Business has not advertised for that relation
     or regular search is dropped, and the Business **SHOULD** include an
     informational `unsupported_reference` message whose `path` points at it.
@@ -517,22 +518,14 @@ both outcomes:
 
 ### Inputs the Business Did Not Combine
 
-A Business that accepts image references and text but ranks them separately
-keeps the image and says so:
+A Business that advertises `id` under `config.search` but ranks text and
+product references separately keeps the reference and says so:
 
-<!-- cspell:ignore ABAQAAAQABAAD -->
 <!-- ucp:example schema=shopping/catalog_recommendations def=recommendations_search_request op=search direction=request -->
 ```json
 {
   "query": "waterproof",
-  "references": [
-    {
-      "image": {
-        "content_type": "image/jpeg",
-        "data": "/9j/4AAQSkZJRgABAQAAAQABAAD..."
-      }
-    }
-  ],
+  "references": [{ "id": "prod_jacket_navy" }],
   "filters": { "price": { "max": 10000 } }
 }
 ```
@@ -573,7 +566,7 @@ keeps the image and says so:
       "type": "info",
       "code": "unsupported_combination",
       "path": "$.query",
-      "content": "query is not combined with image references; results reflect the image only."
+      "content": "query is not combined with product references; results reflect the reference only."
     }
   ]
 }
