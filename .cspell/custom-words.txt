@@ -84,6 +84,7 @@ atok
 backorder
 barcodes
 cartebancaire
+chargeback
 checkout
 cimd
 codegen
