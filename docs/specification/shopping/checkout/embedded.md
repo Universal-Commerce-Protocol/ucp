@@ -1145,7 +1145,7 @@ new data with existing state.
 
 **Example Success Response:**
 
-<!-- ucp:example schema=shopping/checkout op=read direction=response extract=$.result.checkout.payment target=$.payment -->
+<!-- ucp:example schema=shopping/checkout op=complete direction=request extract=$.result.checkout.payment target=$.payment -->
 ```json
 {
     "jsonrpc": "2.0",
