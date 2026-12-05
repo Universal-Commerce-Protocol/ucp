@@ -1057,10 +1057,9 @@ lifecycle.
 The `cart_id` source is available only when the Cart capability is negotiated.
 The Platform **MUST NOT** provide `cart_id` otherwise. The Business **MUST**
 reject a create request that provides `cart_id` when the Cart capability is
-not negotiated, and **MUST NOT** ignore `cart_id` and initialize the checkout
-from the inline `line_items` instead. Schema validation checks that the request
-names exactly one item source; it does not establish that the Cart capability
-is negotiated, that the cart exists, or that the Buyer may access it.
+not negotiated. Schema validation checks that the request names exactly one
+item source; it does not establish that the Cart capability is negotiated,
+that the cart exists, or that the Buyer may access it.
 
 {{ method_fields('create_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 
