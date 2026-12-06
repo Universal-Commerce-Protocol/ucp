@@ -27,6 +27,10 @@
                 },
                 "amount": {
                   "$ref": "signed_amount.json"
+                },
+                "local_amount": {
+                  "$ref": "price.json",
+                  "description": "The sub-line amount in the currency it is actually charged in, when that currency differs from the Checkout currency. When present, `amount` is the indicative equivalent."
                 }
               },
               "description": "Sub-line entry. Additional metadata MAY be included."
