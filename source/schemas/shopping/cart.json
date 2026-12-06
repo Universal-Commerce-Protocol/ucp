@@ -17,7 +17,7 @@
           "properties": {
             "cart_id": {
               "type": "string",
-              "description": "Cart ID for checkout initialization. The Business MUST reject requests using it without negotiated Cart support. Cart contents take precedence over overlapping checkout fields; line_items may be omitted or empty.",
+              "description": "Cart ID for checkout initialization. Mutually exclusive with other checkout-state inputs on create (only request-scoped signals may accompany cart_id). Requires negotiated Cart support.",
               "ucp_request": {
                 "create": "optional",
                 "update": "omit",
