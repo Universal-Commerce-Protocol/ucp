@@ -17,7 +17,7 @@
           "properties": {
             "cart_id": {
               "type": "string",
-              "description": "Cart ID for checkout initialization. In create requests, the Platform MUST provide exactly one of cart_id or line_items. The Business MUST reject requests using cart_id without negotiated Cart support.",
+              "description": "Cart ID for checkout initialization. Mutually exclusive with other checkout-state inputs on create (only request-scoped signals may accompany cart_id). Requires negotiated Cart support.",
               "ucp_request": {
                 "create": "optional",
                 "update": "omit",

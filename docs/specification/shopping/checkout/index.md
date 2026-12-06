@@ -1046,20 +1046,23 @@ The Platform invokes this operation when the Buyer has expressed purchase intent
 product data (price/title etc.) provided by the business through the feeds
 **SHOULD** match the actual attributes returned in the response.
 
-The Platform **MUST** provide exactly one source in a Create Checkout request:
-`line_items` inline or a [Cart](../cart/index.md) identified by `cart_id`. The
-Business **MUST** reject a request containing both or neither as invalid,
-without creating a checkout. See
-[Cart-to-Checkout Conversion](../cart/index.md#cart-to-checkout-conversion)
-for conversion by reference or value, idempotent conversion, and the cart
+The Platform **MUST** provide either `line_items` inline or a
+[Cart](../cart/index.md) identified by `cart_id`, and **MUST NOT** include
+other checkout-state inputs alongside `cart_id` (the Platform **MAY** include
+request-scoped `signals`). The Business **MUST** reject as invalid, without
+creating a checkout, a request containing neither source or `cart_id` alongside
+recognized checkout-state inputs. See
+[Cart-to-Checkout Conversion](../cart/index.md#cart-to-checkout-conversion) for
+conversion by reference or value, idempotent conversion, and the cart
 lifecycle.
 
 The `cart_id` source is available only when the Cart capability is negotiated.
 The Platform **MUST NOT** provide `cart_id` otherwise. The Business **MUST**
 reject a create request that provides `cart_id` when the Cart capability is
-not negotiated. Schema validation checks that the request names exactly one
-item source; it does not establish that the Cart capability is negotiated,
-that the cart exists, or that the Buyer may access it.
+not negotiated. Schema validation checks only that the request names one item
+source (`line_items` or `cart_id`); it does not establish that the Cart
+capability is negotiated, that the cart exists, that the Buyer may access it,
+or that no other checkout-state inputs accompany `cart_id`.
 
 {{ method_fields('create_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 

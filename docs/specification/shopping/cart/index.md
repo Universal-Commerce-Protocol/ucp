@@ -57,8 +57,15 @@ The [Create Checkout](../checkout/index.md#create-checkout) request identifies
 exactly one source: `cart_id` or `line_items`.
 
 **By reference:** When the Cart capability is negotiated, the Platform provides
-`cart_id`. When creating a new checkout, the Business **MUST** initialize it
-from the Cart's state; Checkout negotiation then proceeds as usual.
+`cart_id` and **MUST NOT** include other checkout-state inputs (`line_items`,
+`buyer`, `context`, `attribution`, `payment`, or extension checkout state); the
+Platform **MAY** include request-scoped `signals`. The Business **MUST** reject
+as invalid, without creating a checkout, requests that supply recognized
+checkout-state inputs alongside `cart_id` (unknown properties remain tolerated
+under open-schema rules). When creating a new checkout, the Business **MUST**
+initialize it from the Cart's state, applying normal Checkout validation and
+pricing without carrying forward `signals` from earlier cart requests;
+subsequent changes proceed via Update Checkout.
 
 <!-- ucp:example schema=shopping/cart def=checkout op=create direction=request -->
 ```json
