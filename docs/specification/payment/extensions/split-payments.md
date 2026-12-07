@@ -105,12 +105,12 @@ if any valid assignment exists, the combination matches.
 #### Schedule type
 
 A group MAY carry `schedule_type`, in the vocabulary of a [payment
-schedule](terms.md#timing-class)'s `type`. An instrument of a type listed in
-such a group MUST NOT be charged against a schedule of any other type, and a
+schedule](terms.md#timing-class)'s `type`. An instrument assigned to such a
+group MUST NOT be charged against a schedule of any other type, and a
 business MUST reject a submission whose allocation would do so. `immediate` is
-the only value with defined meaning: a type listed in an `immediate` group can
-be charged at completion only. A group without `schedule_type` carries no such
-restriction.
+the only value with defined meaning: an instrument assigned to an `immediate`
+group can be charged at completion only. A group without `schedule_type`
+carries no such restriction.
 
 This is how a business offers an instrument it can charge only at completion
 — a gift card without a balance hold, a voucher — on a checkout where part of
@@ -118,6 +118,10 @@ the payment is due later. The platform MAY state an `amount` on it, within
 what is due at completion. Submitted without one, it contributes up to what
 remains due at completion, and is never charged after completion; the rest
 of the payment falls to the other instruments.
+
+A combination MAY list a type both in an `immediate` group and in a group
+without `schedule_type`. An instrument of such a type submitted without an
+`amount` MUST be assigned to a group without `schedule_type`.
 
 #### Example Configuration
 
@@ -662,6 +666,35 @@ is a later charge, paid by the instruments submitted without an amount: the
 second card, charged $50 on October 16. Had the platform stated `"amount": 3000` on the first
 card, the business would have rejected the submission: a stated amount
 applies to the first charge only, and $30 exceeds the $25 due at completion.
+
+### Deposit Now, Balance Later: One Card Kept
+
+> "Put $20 of the deposit on this card; the other card covers the rest."
+
+The same $75 order and payment term as above, from a business that keeps
+exactly one card for what is due later and accepts one more card toward what
+is due at completion. It lists `card` in both an
+[`immediate` group](#schedule-type) and a group without `schedule_type`:
+
+<!-- ucp:example schema=common/types/business_split_payments_config -->
+```json
+{
+  "allowed_combinations": [
+    [
+      { "types": ["card"], "max": 1, "schedule_type": "immediate" },
+      { "types": ["card"], "min": 1, "max": 1 }
+    ]
+  ]
+}
+```
+
+* **Two cards, neither with an `amount`**: rejected. Both must be assigned to
+  the group without `schedule_type`, which admits one, so the submission
+  matches no combination.
+* **The first card with `"amount": 2000`, the second without one**: accepted.
+  The first card is assigned to the `immediate` group and pays $20 at
+  completion. The second pays the remaining $5 at completion and the $50 on
+  October 16.
 
 ### Partial Failure with Recovery
 
