@@ -344,16 +344,12 @@ with `presentation: "disclosure"`, following the [disclosure rendering
 contract](../checkout/index.md#disclosure); displaying a notice is not consent.
 
 As with other consent purposes, a business MAY advertise one agreement without
-segments, or MAY add multiple segments for finer-grained agreements. Segments
-are optional to advertise, not optional to agree to once advertised for a
-required policy agreement.
-The purpose key links the agreement to the policy; segment keys remain
-reverse-DNS refinements of that purpose under a namespace the business controls.
-No well-known policy segment identifiers are introduced. When a business
-advertises segments for a required policy agreement, the purpose and every
-advertised segment MUST be agreed to before checkout can complete. Parent
-agreement does not substitute for an outstanding segment, nor does a segment's
-agreement satisfy another segment or the parent.
+segments, or MAY add multiple segments for finer-grained agreements. The purpose
+key links the agreement to the policy; segment keys remain reverse-DNS
+refinements of that purpose under a namespace the business controls. No
+well-known policy segment identifiers are introduced. The ordinary
+[segment override rule](#normative-requirements) applies; which agreements are
+required is a business rule surfaced through the checkout lifecycle below.
 
 Businesses MUST advertise an agreement for which no buyer decision applies with
 `granted: false` and `source: "business"`. A buyer's explicit refusal is instead
@@ -368,17 +364,19 @@ Businesses enforce required policy agreements through the existing [Checkout
 Status Lifecycle](../checkout/index.md#checkout-status-lifecycle) and [Error
 Handling](../checkout/index.md#error-handling):
 
-- When the platform can collect consent, businesses MUST surface an outstanding
-  required agreement as a `recoverable` error on the first applicable checkout
-  create or update response, and on later checkout responses where the business
-  determines agreement is outstanding. Checkout remains `incomplete` until
-  agreement is obtained, unless another condition requires escalation. The
-  error SHOULD use the policy's `type` as its `code` and SHOULD identify the
-  outstanding purpose or segment using `path`.
-- Platforms can collect the agreement and submit it on `update_checkout`.
-  Once the purpose and every advertised segment have `granted: true` and
-  `source: "platform"`, the business MAY return `ready_for_complete` if all
-  other completion prerequisites are satisfied.
+- When the platform can collect consent, businesses MUST return a `recoverable`
+  error for each purpose or segment the buyer still needs to agree to, on the
+  first applicable checkout create or update response and on later checkout
+  responses where the business determines agreement is outstanding. Each error
+  MUST identify the corresponding purpose or segment using `path` and SHOULD
+  use the policy's `type` as its `code`. Checkout remains `incomplete` until
+  the required agreements are obtained, unless another condition requires
+  escalation.
+- Platforms can collect the required agreements and submit them on
+  `update_checkout`. Once the business's agreement requirements are satisfied
+  by explicit buyer decisions (`granted: true`, `source: "platform"`), the
+  business MAY return `ready_for_complete` if all other completion prerequisites
+  are satisfied.
 - Before accepting `complete_checkout`, businesses MUST evaluate any consent
   supplied in the request and any policy changes against the recorded consent
   state. If a required agreement remains outstanding, businesses MUST NOT place
@@ -483,10 +481,12 @@ the recorded agreement remains valid unless the applicable terms change.
 
 ### Example: policy agreement with segments
 
-A business can require separate agreements within the same policy. Here the
-buyer has agreed to the overall policy and its cancellation terms, but has not
-yet agreed to its proof-approval terms. The outstanding segment keeps checkout
-`incomplete` even though the parent purpose is `true`:
+A business requires agreement to cancellation and proof-approval terms through
+separate segments, but does not require a separate purpose-level agreement.
+Here the parent purpose remains at its business default, `granted: false`. The
+buyer has agreed to the cancellation terms but not the proof-approval terms.
+The business identifies that outstanding requirement with a recoverable error
+whose `path` points to the proof-approval segment:
 
 <!-- ucp:example schema=shopping/buyer_consent def=dev.ucp.shopping.checkout op=update -->
 
@@ -509,8 +509,8 @@ yet agreed to its proof-approval terms. The outstanding segment keeps checkout
   "buyer": {
     "consent": {
       "com.example.policy.custom_order": {
-        "granted": true,
-        "source": "platform",
+        "granted": false,
+        "source": "business",
         "description": "I agree to the custom-order policy.",
         "segments": {
           "com.example.policy.custom_order.cancellation": {
@@ -549,8 +549,8 @@ consent map on `update_checkout`. Descriptions and links remain response-only:
   "buyer": {
     "consent": {
       "com.example.policy.custom_order": {
-        "granted": true,
-        "source": "platform",
+        "granted": false,
+        "source": "business",
         "segments": {
           "com.example.policy.custom_order.cancellation": { "granted": true, "source": "platform" },
           "com.example.policy.custom_order.proof_approval": { "granted": true, "source": "platform" }
@@ -560,6 +560,11 @@ consent map on `update_checkout`. Descriptions and links remain response-only:
   }
 }
 ```
+
+Both business-required segment agreements are now granted, so checkout can
+become `ready_for_complete` if all other prerequisites are satisfied. The
+parent remains `granted: false`; the segment values override it for their
+respective scopes, and the business has no separate parent-level requirement.
 
 ### Example: platform cannot collect agreement
 
@@ -649,8 +654,6 @@ Handling](../checkout/index.md#error-handling) flow.
 
 4. **More-specific values win.** For an advertised segment, the segment's
    `granted` value overrides the parent purpose's `granted` for that segment.
-   For a required policy agreement, this does not waive the requirement to
-   agree to the purpose and every advertised segment before completion.
 
 5. **Source attribution requires a buyer-stated preference.** Platforms MUST
    set `source: "platform"` only when the `granted` value reflects the buyer's

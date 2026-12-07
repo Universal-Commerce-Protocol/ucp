@@ -33,7 +33,7 @@
         },
         "segments": {
           "type": "object",
-          "description": "Optional refinements scoping this purpose to specific channels, vendors, programs, or policies. For a required policy agreement, every advertised segment must be agreed to before checkout can complete; parent consent cannot substitute for it. Keys are reverse-DNS identifiers. UCP currently defines two well-known segment identifiers under `dev.ucp.consent.marketing`: `dev.ucp.consent.marketing.email`, `dev.ucp.consent.marketing.sms`. Other segments follow vendor or merchant reverse-DNS conventions.",
+          "description": "Optional refinements scoping this purpose to specific channels, vendors, programs, or policies. Keys are reverse-DNS identifiers. UCP currently defines two well-known segment identifiers under `dev.ucp.consent.marketing`: `dev.ucp.consent.marketing.email`, `dev.ucp.consent.marketing.sms`. Other segments follow vendor or merchant reverse-DNS conventions.",
           "propertyNames": { "$ref": "../common/types/reverse_domain_name.json" },
           "additionalProperties": { "$ref": "#/$defs/consent_segment" }
         }
