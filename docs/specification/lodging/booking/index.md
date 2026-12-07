@@ -150,6 +150,48 @@ occupancy taxes, or a remaining stay balance).
   the guest is presented with the complete stay liability before booking confirmation. Hidden
   fees or undisclosed property charges violate price transparency standards.
 
+#### Expected Totals Hint (`expected_totals`)
+
+Platforms **MAY** send `expected_totals` on Create, Update, or Complete Booking Session to convey
+the expected booking pricing from the selected upstream offer. This value is an optional
+price-matching and offer-reconciliation hint.
+
+* `expected_totals` is request-supplied and non-authoritative.
+* Businesses **MUST NOT** return `expected_totals` in booking responses.
+* `totals` remains the only authoritative price returned by the Business.
+* When Business pricing differs from `expected_totals`, the Business **SHOULD** return updated
+  `totals` and a warning message (for example `code: "totals_changed"`) so the Platform can
+  re-present pricing to the buyer before completion.
+
+Example request fragment:
+
+```json
+{
+  "property": {
+    "id": "pp_grand_hotel"
+  },
+  "stays": [
+    {
+      "id": "stay_king_std"
+    }
+  ],
+  "expected_totals": [
+    {
+      "type": "subtotal",
+      "amount": 120000
+    },
+    {
+      "type": "tax",
+      "amount": 12000
+    },
+    {
+      "type": "total",
+      "amount": 132000
+    }
+  ]
+}
+```
+
 #### Payment Timing & Terms (`dev.ucp.common.payment.terms`)
 
 * **Authoritative Stay Liability (`total`)**: In accordance with the core `totals.json`
@@ -436,6 +478,8 @@ Businesses **MUST** provide `continue_url` when returning `status` =
   `ready_for_complete` without an identified lead **MUST NOT** call Complete
   Booking Session, and **SHOULD** correct the session via Update Booking Session
   or escalate via `continue_url` if available.
+* **SHOULD** send `expected_totals` when booking originates from an offer with known pricing,
+  so the Business can perform price matching and offer reconciliation.
 * **MUST** generate unique, stable, session-scoped string identifiers in the Platform
   namespace for each entry in the root `guests[]` array (e.g., `"gst_01"`, `"gst_02"`).
 * **MUST** ensure every `guest_assignments[].guest_id` references a valid `id`

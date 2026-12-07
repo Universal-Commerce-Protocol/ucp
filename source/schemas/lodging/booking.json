@@ -116,6 +116,16 @@
       "description": "Authoritative pricing breakdown for the booking. The `total` entry represents the authoritative all-in stay liability across all requested units. All non-total entries are price addends that sum to `total`. When payment timing is split across schedules or property-collected charges apply, timing breakdowns are conveyed via payment terms (`payment.terms[]`) schedules rather than within `totals`.",
       "ucp_request": "omit"
     },
+    "expected_totals": {
+      "$ref": "../common/types/totals.json",
+      "description": "Platform-supplied expected pricing totals derived from the previously selected lodging offer. Businesses MAY use this hint for price matching and offer reconciliation. The authoritative booking price is always returned in `totals`.",
+      "ucp_request": {
+        "create": "optional",
+        "update": "optional",
+        "complete": "optional"
+      },
+      "ucp_response": "omit"
+    },
     "actions": {
       "$ref": "../common/types/actions.json",
       "description": "Outstanding extension-defined Actions for this booking.",
