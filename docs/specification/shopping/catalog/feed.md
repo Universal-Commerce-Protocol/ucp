@@ -146,11 +146,11 @@ A catalog feed is resolved for one market. Its `context` **SHOULD** carry
 `CA`/`fr-CA`/`CAD` are two feeds. A supplemental feed's `context` **SHOULD**
 be empty, or carry `address_country`, `language`, and `currency`. A Business
 that materializes sub-national markets **MAY** scope a feed further with
-`address_region` or `postal_code`. A catalog feed **SHOULD NOT** be scoped by
-members that describe a Buyer rather than a market (`location`, `geo`,
-`eligibility`, `intent`, `payment`); a Platform obtains those Buyer-specific
-resolutions and the authoritative serving-time price and availability from
-Catalog Search or Catalog Lookup when advertised.
+`address_region`, `address_locality`, or `postal_code`. A catalog feed
+**SHOULD NOT** be scoped by members that describe a Buyer rather than a market
+(`location`, `geo`, `eligibility`, `intent`, `payment`); a Platform obtains
+those Buyer-specific resolutions and the authoritative serving-time price and
+availability from Catalog Search or Catalog Lookup when advertised.
 
 ## Filters
 
