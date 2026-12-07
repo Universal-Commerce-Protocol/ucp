@@ -113,7 +113,9 @@ An empty object means the entry accepts `id`, one per request.
 {{ extension_schema_fields('catalog_recommendations.json#/$defs/reference_policy', 'shopping/extensions/recommendations') }}
 
 Each entry in `references` is the policy for one anchor kind under that
-relation or regular search.
+relation or regular search. For `substitute`, a Business **SHOULD** set `id`
+`max` above `1` only when it supports joint-set substitution, since flat
+`products[]` does not correlate replacements to individual references.
 
 {{ extension_schema_fields('catalog_recommendations.json#/$defs/reference_kind_policy', 'shopping/extensions/recommendations') }}
 
@@ -202,7 +204,9 @@ example, `$.query`, `$.relation`, or `$.references[0]`).
     an identifier matching several products as a successful outcome, so does
     this extension. When no reference remains, the empty result of the
     Resolution rule applies. A Platform replacing a cart line **SHOULD** use
-    that line's product or variant ID.
+    that line's product or variant ID, sending one request per independent
+    line; multiple references express a single joint anchor set (such as a kit
+    replaced as a whole).
 6. **Exclusion**: Under `similar`, `complementary`, and `substitute`,
     references are the subject and catalog anchors are never returned, on any
     page of the result set; when `relation` is omitted anchors are not
