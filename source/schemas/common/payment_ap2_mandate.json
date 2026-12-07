@@ -136,6 +136,7 @@
       "type": "string",
       "enum": [
         "mandate_required",
+        "mandate_malformed",
         "agent_missing_key",
         "mandate_invalid_signature",
         "mandate_expired",
