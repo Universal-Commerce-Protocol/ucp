@@ -258,7 +258,9 @@ by name, and later checks do not run.
 
 A schedule is upfront when its `type` is `immediate`, `on_acknowledgment` or
 `before_shipment`. The check counts these three values whether or not Payment
-Terms defines them as well-known, and counts no other `type`.
+Terms defines them as well-known, and counts no other `type`. In particular,
+`on_shipment` is not upfront: it falls due against shipping documents, after
+the goods are handed over.
 
 ### Ranking
 
