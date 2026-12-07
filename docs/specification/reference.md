@@ -53,7 +53,7 @@ within the UCP.
 
 ### Selected Payment Instrument {: #payment-instrument-selected-payment-instrument }
 
-{{ extension_schema_fields('types/payment_instrument.json#/$defs/selected_payment_instrument', 'reference') }}
+{{ extension_schema_fields('types/payment_instrument.json#/$defs/selected_payment_instrument', 'reference', direction='request') }}
 
 ### Pagination Request {: #pagination-request }
 

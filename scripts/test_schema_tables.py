@@ -1854,6 +1854,30 @@ def test_base_def_inherits_root_title_except_ucp(macros: dict) -> None:
   )
 
 
+def test_extension_fields_direction_selects_view(macros: dict) -> None:
+  """A response-omitted field renders only in the request view."""
+  entity = "types/payment_instrument.json#/$defs/selected_payment_instrument"
+  response_table = macros["extension_schema_fields"](entity, "reference")
+  request_table = macros["extension_schema_fields"](
+    entity, "reference", direction="request"
+  )
+  _check_eq(
+    "extension_fields_response_view_omits_credential",
+    _type_cell(response_table, "credential"),
+    None,
+  )
+  _check(
+    "extension_fields_request_view_keeps_credential",
+    _type_cell(request_table, "credential") is not None,
+    request_table,
+  )
+  _check(
+    "extension_fields_request_view_keeps_other_fields",
+    _type_cell(request_table, "selected") == "boolean",
+    request_table,
+  )
+
+
 def test_json_pointer_fragments() -> None:
   """Resolve RFC 6901 section 6 examples and reject invalid array indices."""
   resolve = sys.modules["main"]._resolve_json_pointer
@@ -1982,6 +2006,7 @@ def main() -> int:
   test_inline_object_all_of_merge_precedence(macros)
   test_no_header_render_emits_no_dangling_inline_links(internals)
   test_base_def_inherits_root_title_except_ucp(macros)
+  test_extension_fields_direction_selects_view(macros)
   test_json_pointer_fragments()
   test_escaped_pointer_composition_renders_fields(macros)
   return _report()
