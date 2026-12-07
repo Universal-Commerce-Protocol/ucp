@@ -7106,7 +7106,7 @@ new data with existing state.</p>
 </li>
 </ul>
 <p><strong>Example Success Response:</strong></p>
-<!-- ucp:example schema=shopping/checkout op=read direction=response extract=$.result.checkout.payment target=$.payment -->
+<!-- ucp:example schema=shopping/checkout op=complete direction=request extract=$.result.checkout.payment target=$.payment -->
 <div class="language-json highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="p">{</span>
 </span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="w">    </span><span class="nt">&quot;jsonrpc&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2.0&quot;</span><span class="p">,</span>
 </span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="w">    </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;payment_credential_request_1&quot;</span><span class="p">,</span>
@@ -7844,7 +7844,7 @@ account, or wallet credential) available to the buyer.</p>
 <td style="text-align: left;">credential</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#payment-credential">Payment Credential</a></td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">The base definition for any payment credential. Handlers define specific credential types.</td>
+<td style="text-align: left;">The payment credential for this instrument. Sent from platform to business only; businesses do not return it in responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">display</td>
@@ -7894,7 +7894,7 @@ account, or wallet credential) available to the buyer.</p>
 <td style="text-align: left;">credential</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#payment-credential">Payment Credential</a></td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">The base definition for any payment credential. Handlers define specific credential types.</td>
+<td style="text-align: left;">The payment credential for this instrument. Sent from platform to business only; businesses do not return it in responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">display</td>
@@ -7949,7 +7949,7 @@ account, or wallet credential) available to the buyer.</p>
 <td style="text-align: left;">credential</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#payment-credential">Payment Credential</a></td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">The base definition for any payment credential. Handlers define specific credential types.</td>
+<td style="text-align: left;">The payment credential for this instrument. Sent from platform to business only; businesses do not return it in responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">display</td>

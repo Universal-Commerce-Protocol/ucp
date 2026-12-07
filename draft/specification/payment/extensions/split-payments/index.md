@@ -27,15 +27,15 @@ When this capability is active, each payment instrument in `checkout.payment.ins
 
 Payment instrument extended with an optional per-instrument amount for split payments.
 
-| Name            | Type                                                                     | Requirement  | Description                                                                                                                                                                                                                                                                                                                                                                           |
-| --------------- | ------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| id              | string                                                                   | **Required** | A unique identifier for this instrument instance. Typically assigned by the platform for instruments it collects. For a business-owned saved instrument returned on an identity-linked response, this identifier is assigned by the business; the platform MUST treat it as an opaque, business-scoped reference, and the business resolves it server-side when the buyer selects it. |
-| handler_id      | string                                                                   | **Required** | The unique identifier for the handler instance that produced this instrument. This corresponds to the 'id' field in the Payment Handler definition.                                                                                                                                                                                                                                   |
-| type            | string                                                                   | **Required** | The broad category of the instrument (e.g., 'card', 'tokenized_card'). Specific schemas will constrain this to a constant value.                                                                                                                                                                                                                                                      |
-| billing_address | [Postal Address](/draft/specification/reference/#postal-address)         | Optional     | The billing address associated with this payment method.                                                                                                                                                                                                                                                                                                                              |
-| credential      | [Payment Credential](/draft/specification/reference/#payment-credential) | Optional     | The base definition for any payment credential. Handlers define specific credential types.                                                                                                                                                                                                                                                                                            |
-| display         | object                                                                   | Optional     | Display information for this payment instrument. Each payment instrument schema defines its specific display properties, as outlined by the payment handler.                                                                                                                                                                                                                          |
-| amount          | [Amount](/draft/specification/reference/#amount)                         | Optional     | Contribution amount for this instrument expressed in ISO 4217 minor units of the containing capability object's `currency`. On request: the platform's requested contribution (omit for open-amount). On response: the actual amount authorized or charged (omitted when not finally processed).                                                                                      |
+| Name            | Type                                                             | Requirement  | Description                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------- | ---------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id              | string                                                           | **Required** | A unique identifier for this instrument instance. Typically assigned by the platform for instruments it collects. For a business-owned saved instrument returned on an identity-linked response, this identifier is assigned by the business; the platform MUST treat it as an opaque, business-scoped reference, and the business resolves it server-side when the buyer selects it. |
+| handler_id      | string                                                           | **Required** | The unique identifier for the handler instance that produced this instrument. This corresponds to the 'id' field in the Payment Handler definition.                                                                                                                                                                                                                                   |
+| type            | string                                                           | **Required** | The broad category of the instrument (e.g., 'card', 'tokenized_card'). Specific schemas will constrain this to a constant value.                                                                                                                                                                                                                                                      |
+| billing_address | [Postal Address](/draft/specification/reference/#postal-address) | Optional     | The billing address associated with this payment method.                                                                                                                                                                                                                                                                                                                              |
+| credential      | Payment Credential                                               | Optional     | The payment credential for this instrument. Sent from platform to business only; businesses do not return it in responses.                                                                                                                                                                                                                                                            |
+| display         | object                                                           | Optional     | Display information for this payment instrument. Each payment instrument schema defines its specific display properties, as outlined by the payment handler.                                                                                                                                                                                                                          |
+| amount          | [Amount](/draft/specification/reference/#amount)                 | Optional     | Contribution amount for this instrument expressed in ISO 4217 minor units of the containing capability object's `currency`. On request: the platform's requested contribution (omit for open-amount). On response: the actual amount authorized or charged (omitted when not finally processed).                                                                                      |
 
 ## Configuration
 
@@ -164,6 +164,8 @@ On the checkout response, the business MUST set `amount` on every instrument tha
 
 Response `amount` is informational. It conveys what the business processed for buyer-facing UX and audit (e.g., "$10.00 charged to your gift card"). The platform MUST NOT treat prior response `amount` values as preserved state on subsequent requests, and the business MUST NOT rely on the platform echoing them. Each request is fresh intent — the platform sets `amount` to specify a contribution or omits it for open-amount, independent of any prior response.
 
+Instruments in the response identify what was processed by `id`, `handler_id`, and `type`. Credentials flow from platform to business only, and businesses do not echo them in responses; see [Credential Flow & PCI Scope](https://ucp.dev/draft/specification/overview/#credential-flow-pci-scope).
+
 ## Examples
 
 ### Gift Card + Credit Card
@@ -205,14 +207,12 @@ Neither instrument includes `amount` — the business determines both.
         "id": "pi_gc_1",
         "handler_id": "example_handler_1",
         "type": "gift_card",
-        "credential": { "type": "gift_card", "token": "gc_abc123" },
         "amount": 1000
       },
       {
         "id": "pi_card_1",
         "handler_id": "example_handler_1",
         "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" },
         "amount": 4000
       }
     ]
@@ -262,14 +262,12 @@ The platform specifies `amount: 500` on the loyalty instrument (the customer cho
         "id": "pi_lp_1",
         "handler_id": "example_handler_1",
         "type": "loyalty",
-        "credential": { "type": "loyalty", "token": "lp_abc123" },
         "amount": 500
       },
       {
         "id": "pi_card_1",
         "handler_id": "example_handler_1",
         "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" },
         "amount": 4500
       }
     ]
@@ -322,21 +320,18 @@ The business charged the loyalty points for $5 as requested, and the credit card
         "id": "pi_gc_1",
         "handler_id": "handler_gc",
         "type": "gift_card",
-        "credential": { "type": "gift_card", "token": "gc_abc123" },
         "amount": 2500
       },
       {
         "id": "pi_gc_2",
         "handler_id": "handler_gc",
         "type": "gift_card",
-        "credential": { "type": "gift_card", "token": "gc_def456" },
         "amount": 0
       },
       {
         "id": "pi_card_1",
         "handler_id": "handler_card",
         "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" },
         "amount": 7500
       }
     ]
@@ -360,14 +355,12 @@ The first gift card had a $25 balance (charged in full). The second gift card ha
       {
         "id": "pi_gc_1",
         "handler_id": "example_handler_1",
-        "type": "gift_card",
-        "credential": { "type": "gift_card", "token": "gc_abc123" }
+        "type": "gift_card"
       },
       {
         "id": "pi_card_1",
         "handler_id": "example_handler_1",
-        "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" }
+        "type": "card"
       }
     ]
   },
