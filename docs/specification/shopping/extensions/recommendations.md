@@ -152,6 +152,9 @@ declaration carries over unchanged.
 
 ## Rules
 
+In these rules, `messages[].path` targets the search request object (for
+example, `$.query`, `$.relation`, or `$.references[0]`).
+
 1. **Negotiation**: A Platform **MUST NOT** send `relation` unless this
     extension is active and the value is a key of `config.relations`. A
     Platform **MUST NOT** send a reference of a kind the Business has not
@@ -177,12 +180,13 @@ declaration carries over unchanged.
     `config.relations.<relation>.references` (per relation) and in
     `config.search.references` (for regular search).
     A reference whose kind the Business has not advertised for that relation
-    or regular search is dropped, and the Business **SHOULD** include an
+    or regular search is dropped, and the Business **MUST** include an
     informational `unsupported_reference` message whose `path` points at it.
 4. **Resolution**: An `id` resolves as defined by Catalog Lookup's
     [Supported Identifiers](../catalog/lookup.md#supported-identifiers).
-    An `id` that does not resolve is dropped, and the Business **SHOULD**
-    include an informational `not_found` message naming it. When no reference
+    An `id` that does not resolve is dropped, and the Business **MUST**
+    include an informational `not_found` message whose `path` points at its
+    `id` and whose `content` names it. When no reference
     remains after dropping references, the Business **MUST** return an empty
     `products` array — never a fallback search or browse — except on a regular
     search (`relation` omitted) with `query` present, which proceeds on `query`
@@ -191,7 +195,7 @@ declaration carries over unchanged.
     to more than one product or variant has no single item to replace (a
     product ID is one anchor even when the product has several variants). The
     Business **MUST NOT** choose one. It drops the reference as it would an
-    unresolved one and **SHOULD** include an informational
+    unresolved one and **MUST** include an informational
     `ambiguous_reference` message whose `path` points at the reference's `id`
     and whose `content` names the matching identifiers, so the Platform can resend
     with one of them; as [Catalog Lookup](../catalog/lookup.md) already treats
@@ -511,6 +515,7 @@ both outcomes:
     {
       "type": "info",
       "code": "not_found",
+      "path": "$.references[3].id",
       "content": "prod_retired_001"
     }
   ]
