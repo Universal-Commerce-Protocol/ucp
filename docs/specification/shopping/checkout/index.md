@@ -1109,9 +1109,10 @@ of placing an order cannot also change what the Buyer authorized.
 
 A Business **MUST NOT** place an order in response to Complete Checkout unless
 the Checkout is `ready_for_complete` when the request is received. A duplicate
-request under the idempotency rules returns the original response. Otherwise
-the Business returns the current Checkout with an error Message that names what
-blocks completion.
+request under the [idempotency rules](../../signatures.md#replay-protection)
+returns the original response. For a new Complete Checkout request received
+when the Checkout is not `ready_for_complete`, the Business returns the current
+Checkout with an error Message that names what blocks completion.
 
 The response is the checkout object:
 
