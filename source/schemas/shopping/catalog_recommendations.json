@@ -3,24 +3,50 @@
   "$id": "https://ucp.dev/schemas/shopping/catalog_recommendations.json",
   "name": "dev.ucp.shopping.catalog.recommendations",
   "title": "Catalog Recommendations",
-  "description": "Extends Catalog Search with anchored retrieval purposes: items similar to, complementary to, or substitutes for the anchors the Platform names in `references`. Responses reuse the Catalog Search response unchanged.",
+  "description": "Extends Catalog Search with anchored relations: items similar to, complementary to, or substitutes for the anchors the Platform names in `references`. Responses reuse the Catalog Search response unchanged.",
   "$defs": {
-    "purpose_policy": {
+    "reference_policy": {
       "type": "object",
-      "title": "Purpose Policy",
-      "description": "Policy for one supported `purpose` value. An empty object means the value is supported with no advertised limits.",
+      "title": "Reference Policy",
+      "description": "Policy for accepted anchor kinds under one supported relation or regular search. An empty object means the entry accepts `id`, one per request.",
       "properties": {
-        "max_references": {
+        "references": {
+          "type": "object",
+          "description": "Anchor kinds this Business accepts for this relation or regular search, keyed by kind, each with its limits. Absent means `id` with `max` 1. A kind that is absent is not accepted; a reference of an unlisted kind is dropped with an informational `unsupported_reference` message. Kinds listed together MAY appear together in one request, each bounded by its own `max`.",
+          "minProperties": 1,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/reference_kind_policy"
+            }
+          },
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/reference_kind_policy"
+          }
+        }
+      }
+    },
+    "reference_kind_policy": {
+      "type": "object",
+      "title": "Reference Kind Policy",
+      "description": "Limits for one anchor kind under one relation or regular search. Extensions that define a kind MAY add kind-specific fields (for example accepted media types and a byte limit for an inline image).",
+      "properties": {
+        "max": {
           "type": "integer",
           "minimum": 1,
-          "description": "Maximum distinct `references` the Business processes for this purpose. When a request carries more, the Business processes the first `max_references` distinct references in request order and includes an informational `batch_limit_applied` message. Does not apply to `substitute`, which always takes exactly one."
+          "default": 1,
+          "description": "Maximum references of this kind the Business processes per request. When a request carries more, the Business processes the first `max` in request order and includes an informational `batch_limit_applied` message."
         }
       }
     },
     "reference": {
       "type": "object",
       "title": "Reference",
-      "description": "One anchor for the request. Carries exactly one anchor kind. This extension defines `id`; other extensions MAY define additional anchor kinds as additional properties. A Business that does not recognize a reference's anchor kind drops it and SHOULD include an informational `unsupported_reference` message.",
+      "description": "One anchor for the request. Carries exactly one anchor kind. This extension defines `id`. Other extensions define further kinds as additional properties and SHOULD name them with reverse-domain keys; a Business advertises the kinds it accepts in `config.relations` and `config.search`. A reference whose kind the Business does not accept is dropped with an informational `unsupported_reference` message.",
+      "minProperties": 1,
       "properties": {
         "id": {
           "type": "string",
@@ -32,35 +58,40 @@
     "business_config": {
       "type": "object",
       "title": "Business Catalog Recommendations Config",
-      "description": "Purposes this Business supports.",
-      "required": ["purposes"],
+      "description": "Relations and search reference support this Business advertises.",
+      "minProperties": 1,
       "properties": {
-        "purposes": {
+        "search": {
+          "$ref": "#/$defs/reference_policy",
+          "description": "Anchor kinds regular search (when `relation` is omitted) accepts as ranking inputs. Absent means regular search accepts no references."
+        },
+        "relations": {
           "type": "object",
-          "description": "Supported `purpose` values, keyed by value (e.g., `similar`, `complementary`, `substitute`). A Platform MUST NOT send a `purpose` value other than `search` that is absent from this map. `search` is always supported by Catalog Search and is not listed.",
+          "description": "Supported anchored relations, keyed by the value a Platform sends in `relation` (e.g., `similar`, `complementary`, `substitute`). A Platform MUST NOT send a `relation` value absent from this map.",
+          "minProperties": 1,
           "propertyNames": {
             "type": "string",
             "minLength": 1
           },
           "additionalProperties": {
-            "$ref": "#/$defs/purpose_policy"
+            "$ref": "#/$defs/reference_policy"
           }
         }
       }
     },
     "recommendations_search_request": {
       "title": "Catalog Search Request with Recommendations",
-      "description": "Catalog search request extended with an anchored retrieval purpose.",
+      "description": "Catalog search request extended with an optional relation and anchor references.",
       "allOf": [
         { "$ref": "catalog_search.json#/$defs/search_request" },
         {
           "type": "object",
           "properties": {
-            "purpose": {
+            "relation": {
               "type": "string",
               "minLength": 1,
-              "description": "Retrieval purpose. Well-known values: `search` (default when omitted), `similar`, `complementary`, `substitute`. A Platform MUST NOT send a value other than `search` unless the Business lists it in `config.purposes`. A Business MUST NOT ignore `purpose`; it rejects a value it does not support (error code `unsupported_purpose`).",
-              "examples": ["search", "similar", "complementary", "substitute"]
+              "description": "Relation the results bear to `references`. Well-known values: `similar`, `complementary`, `substitute`. When omitted, the request is a regular search where `references` (if accepted under `config.search`) act as ranking inputs and anchors are not excluded. A Platform MUST NOT send a `relation` value unless the Business lists it in `config.relations`. A Business MUST NOT ignore `relation`; an unadvertised value yields an `unsupported_relation` error message, never a general search.",
+              "examples": ["similar", "complementary", "substitute"]
             },
             "references": {
               "type": "array",
@@ -68,15 +99,14 @@
                 "$ref": "#/$defs/reference"
               },
               "minItems": 1,
-              "uniqueItems": true,
-              "description": "Anchors for the request. Anchors are never returned. Ignored when `purpose` is `search` or omitted."
+              "description": "Anchors for the request. When `relation` is omitted (regular search), they are ranking inputs combined with `query` when the Business supports the combination (otherwise it reports the input it did not use with an informational `unsupported_combination` message), and anchors are not excluded. When `relation` is present, they are the subject: results bear that relation to them and catalog anchors are never returned. Each reference carries one anchor kind; which kinds a Business accepts is advertised in `config.search.references` (when `relation` is omitted) and `config.relations.<relation>.references` (when `relation` is present)."
             }
           },
           "allOf": [
             {
               "if": {
-                "properties": { "purpose": { "const": "similar" } },
-                "required": ["purpose"]
+                "properties": { "relation": { "const": "similar" } },
+                "required": ["relation"]
               },
               "then": {
                 "required": ["references"],
@@ -89,8 +119,8 @@
             },
             {
               "if": {
-                "properties": { "purpose": { "const": "complementary" } },
-                "required": ["purpose"]
+                "properties": { "relation": { "const": "complementary" } },
+                "required": ["relation"]
               },
               "then": {
                 "required": ["references"],
@@ -103,18 +133,14 @@
             },
             {
               "if": {
-                "properties": { "purpose": { "const": "substitute" } },
-                "required": ["purpose"]
+                "properties": { "relation": { "const": "substitute" } },
+                "required": ["relation"]
               },
               "then": {
                 "required": ["references"],
                 "properties": {
                   "references": {
-                    "maxItems": 1,
-                    "items": {
-                      "required": ["id"]
-                    },
-                    "description": "Exactly one catalog item being replaced, named by `id`. It MUST resolve to one product or variant; otherwise the Business returns an `ambiguous_reference` error. Its attributes guide relevance and are not matching constraints."
+                    "description": "Anchors being replaced. Multiple references form one joint anchor set (such as a kit replaced as a whole); results are not correlated to individual references, so Platforms replacing independent items SHOULD send one request per item. An `id` that resolves to more than one product or variant is dropped with an informational `ambiguous_reference` message. The anchors' attributes guide relevance and are not matching constraints."
                   }
                 }
               }
@@ -141,7 +167,7 @@
       },
       "business_schema": {
         "title": "Catalog Recommendations (Business)",
-        "description": "Business declaration for catalog recommendations. Businesses list the purposes they support in `config.purposes`.",
+        "description": "Business declaration for catalog recommendations.",
         "allOf": [
           { "$ref": "../capability.json#/$defs/business_schema" },
           {
