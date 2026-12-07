@@ -31,6 +31,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 # Import the validator module under test
 sys.path.insert(0, str(Path(__file__).parent))
@@ -166,6 +167,112 @@ def test_layer1_to_layer2() -> None:
 # -----------------------------------------------------------
 # Layer 2\u21923: parse_example, ellipsis semantics
 # -----------------------------------------------------------
+
+
+def test_handler_version_templates() -> None:
+  """Provider declarations use configured dates, not the UCP placeholder."""
+  raw = json.dumps(
+    {
+      "google": {
+        "version": "{{ gpay_handler_version }}",
+        "spec": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/",
+        "schema": (
+          "https://pay.google.com/gp/p/ucp/"
+          "{{ gpay_handler_version }}/schemas/config.json"
+        ),
+      },
+      "shop": {
+        "version": "{{ shop_pay_handler_version }}",
+        "spec": (
+          "https://shopify.dev/ucp/shop-pay-handler/"
+          "{{ shop_pay_handler_version }}/spec.md"
+        ),
+        "schema": (
+          "https://shopify.dev/ucp/shop-pay-handler/"
+          "{{ shop_pay_handler_version }}/schema.json"
+        ),
+      },
+      "ucp": "{{ ucp_version }}",
+      "unknown": "{{ other_var }}",
+    }
+  )
+  with tempfile.TemporaryDirectory() as directory:
+    config = Path(directory) / "mkdocs.yml"
+    for google, shop in (
+      ("2030-01-23", "2031-04-08"),
+      ("2032-02-29", "2031-04-08"),
+    ):
+      config.write_text(
+        'extra:\n  ucp_version: "draft"\n'
+        f'  gpay_handler_version: "{google}" # provider release\n'
+        f"  shop_pay_handler_version: '{shop}'\n"
+        "theme:\n  name: material\n",
+        encoding="utf-8",
+      )
+      result = json.loads(v.expand_templates(raw, config))
+      for provider, version in (("google", google), ("shop", shop)):
+        declaration = result[provider]
+        _check(
+          f"handler_template[{provider},{version}]",
+          declaration["version"] == version
+          and f"/{version}/" in declaration["spec"]
+          and f"/{version}/" in declaration["schema"],
+          repr(declaration),
+        )
+      _check(
+        "handler_templates_keep_ucp_independent",
+        result["ucp"] == v.UCP_VERSION_PLACEHOLDER,
+      )
+      _check(
+        "handler_templates_keep_unknown_literal",
+        result["unknown"] == "{{ other_var }}",
+      )
+
+    invalid_configs = {
+      "missing": "extra:\n  ucp_version: draft\n",
+      "outside_extra": 'theme:\n  gpay_handler_version: "2030-01-23"\n',
+      "nested": 'extra:\n  nested:\n    gpay_handler_version: "2030-01-23"\n',
+      "not_a_date": 'extra:\n  gpay_handler_version: "draft"\n',
+      "invalid_calendar_date": 'extra:\n  gpay_handler_version: "2030-02-30"\n',
+      "unquoted": "extra:\n  gpay_handler_version: 2030-01-23\n",
+      "duplicate": (
+        'extra:\n  gpay_handler_version: "2030-01-23"\n'
+        '  gpay_handler_version: "2031-01-23"\n'
+      ),
+    }
+    for name, text in invalid_configs.items():
+      config.write_text(text, encoding="utf-8")
+      try:
+        v.expand_templates('"{{ gpay_handler_version }}"', config)
+        rejected = False
+      except ValueError:
+        rejected = True
+      _check(f"handler_template_rejects[{name}]", rejected)
+
+    config.unlink()
+    _check(
+      "non_handler_templates_need_no_config",
+      v.expand_templates('"{{ ucp_version }}"', config)
+      == json.dumps(v.UCP_VERSION_PLACEHOLDER),
+    )
+
+  block = {
+    "file": "example.md",
+    "line": 1,
+    "content": '{"version": "{{ gpay_handler_version }}"}',
+    "annotation": v.parse_annotation("schema=profile"),
+  }
+  for error in (
+    ValueError("invalid date"),
+    FileNotFoundError("missing config"),
+  ):
+    with patch.object(v, "_handler_version", side_effect=error):
+      result = v.process_block(block, Path(), Path())
+    _check(
+      f"handler_config_error_reported[{type(error).__name__}]",
+      result.status == "error" and "invalid version template" in result.message,
+      result.message,
+    )
 
 
 def test_text_reduction_preserves_strings() -> None:
@@ -1469,6 +1576,7 @@ def main() -> int:
   """Run all contract tests and report. Exit 0 on pass, 1 on failure."""
   print("Running validate_examples contract tests...\n")
   test_layer1_to_layer2()
+  test_handler_version_templates()
   test_text_reduction_preserves_strings()
   test_parse_example_keeps_sentinels()
   test_strip_ellipsis_records_paths()
