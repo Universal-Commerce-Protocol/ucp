@@ -232,10 +232,12 @@ toward today's deposit, and exactly one card":
 ### Later charges
 
 The **first charge** is what the checkout collects first: the checkout
-total, or, where a [payment term](terms.md) is selected, its first payment.
-An extension can define charges that come after it — a payment term's second or third
-schedules, or recurring orders that follow a purchase. The rules below apply
-only where such a later charge exists; otherwise nothing here applies.
+total, or, where a [payment term](terms.md) is selected, everything due at
+completion — the term's `immediate` schedules together. Where a term has no
+`immediate` schedule, the first charge is its first schedule. An extension
+can define charges that come after it — a payment term's remaining schedules,
+or recurring orders that follow a purchase. The rules below apply only where
+such a later charge exists; otherwise nothing here applies.
 
 * A stated `amount` applies to the **first charge only**, and the sum of
   stated amounts MUST NOT exceed it. A stated amount never reaches a later
@@ -312,9 +314,8 @@ Error conditions:
   open-amount instruments, a zero available balance is not a failure.
 * If the first charge cannot be reached after applying all submitted
   instruments, the business MUST return an error.
-* If the sum of all specified `amount` values exceeds the first charge —
-  the checkout total, or the selected payment term's first payment — the
-  business MUST return an error.
+* If the sum of all specified `amount` values exceeds the
+  [first charge](#later-charges), the business MUST return an error.
 * If a later charge exists and no submitted instrument can pay it (see
   [Later charges](#later-charges)), the business MUST return an error.
 * If the submitted instruments did not match any valid `allowed_combinations`

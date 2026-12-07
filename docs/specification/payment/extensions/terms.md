@@ -201,9 +201,9 @@ advertise, and **MUST** reject, one that is not. An instrument that can only
 be charged at completion therefore cannot be offered on a term that defers any
 part of the payment.
 
-With Split Payments, a stated `amount` applies to the term's first payment
-only, and the schedules after the first are later charges, paid by the
-instruments submitted without an `amount` in array order, as [Later
+With Split Payments, a stated `amount` applies to the first charge only, and
+the term's remaining schedules are later charges, paid by the instruments
+submitted without an `amount` in array order, as [Later
 charges](split-payments.md#later-charges) defines. How a Business collects a
 schedule whose charge fails after completion is not defined by this
 extension.
