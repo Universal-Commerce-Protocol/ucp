@@ -153,8 +153,8 @@ class ServiceResponseTests(unittest.TestCase):
       f"Checked {counts['REST']} REST and {counts['OpenRPC']} OpenRPC results."
     )
 
-  def test_error_response_is_open_and_strictly_checkable(self):
-    """ErrorResponse tolerates unknown top-level fields unless strict."""
+  def test_error_response_is_open(self):
+    """ErrorResponse tolerates unknown top-level fields in default mode."""
     error_path = SOURCE / "schemas/common/types/error_response.json"
     error_validator = self.validator(error_path.as_uri())
 
@@ -178,39 +178,45 @@ class ServiceResponseTests(unittest.TestCase):
     )
     self.assertFalse(error_validator.is_valid({**ERROR, "messages": []}))
 
-    # Producer strictness remains available via ucp-schema --strict true.
-    if shutil.which("ucp-schema") is None:
-      self.skipTest("ucp-schema not on PATH")
+  @unittest.skipUnless(shutil.which("ucp-schema"), "ucp-schema not on PATH")
+  def test_error_response_strict_mode_rejects_extra_fields(self):
+    """Producer strictness remains available via ucp-schema --strict true."""
+    error_path = SOURCE / "schemas/common/types/error_response.json"
     with tempfile.TemporaryDirectory() as tmp:
-      payload = Path(tmp) / "extended_error.json"
-      payload.write_text(json.dumps(extended), encoding="utf-8")
-      result = subprocess.run(
-        [
-          "ucp-schema",
-          "validate",
-          str(payload),
-          "--schema",
-          str(error_path),
-          "--response",
-          "--op",
-          "read",
-          "--strict",
-          "true",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-      )
-      self.assertEqual(
-        result.returncode,
-        1,
-        f"Expected validation failure (exit 1), got {result.returncode}: "
-        f"{result.stdout}{result.stderr}",
-      )
-      self.assertIn(
-        "Additional properties are not allowed",
-        result.stdout + result.stderr,
-      )
+      for name, sample in (
+        ("diagnostic_metadata", {**ERROR, "retry_after": 30}),
+        ("id_only_error", {**ERROR, "id": "chk_1"}),
+      ):
+        with self.subTest(case=name):
+          payload = Path(tmp) / f"{name}.json"
+          payload.write_text(json.dumps(sample), encoding="utf-8")
+          result = subprocess.run(
+            [
+              "ucp-schema",
+              "validate",
+              str(payload),
+              "--schema",
+              str(error_path),
+              "--response",
+              "--op",
+              "read",
+              "--strict",
+              "true",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+          )
+          self.assertEqual(
+            result.returncode,
+            1,
+            f"Expected validation failure (exit 1), got {result.returncode}: "
+            f"{result.stdout}{result.stderr}",
+          )
+          self.assertIn(
+            "Additional properties are not allowed",
+            result.stdout + result.stderr,
+          )
 
   def test_response_metadata_constrains_status_to_success(self):
     """Every ucp.json response_* def allows omitted/'success', not error."""
@@ -260,14 +266,27 @@ class ServiceResponseTests(unittest.TestCase):
     )
 
   def test_profile_metadata_omits_operation_status(self):
-    """Discovery profile schemas do not inherit operation status from base."""
+    """Discovery profile schemas do not inherit operation status."""
     ucp_doc = json.loads(
       (SOURCE / "schemas/ucp.json").read_text(encoding="utf-8")
     )
-    self.assertNotIn("status", ucp_doc["$defs"]["base"]["properties"])
-    for name in ("platform_schema", "business_schema"):
-      for branch in ucp_doc["$defs"][name].get("allOf", []):
-        self.assertNotIn("status", branch.get("properties", {}))
+    defs = ucp_doc["$defs"]
+
+    def declared_properties(node: dict, seen: set[str]) -> set[str]:
+      props = set(node.get("properties", {}))
+      ref = node.get("$ref")
+      if isinstance(ref, str) and ref.startswith("#/$defs/"):
+        target = ref.removeprefix("#/$defs/")
+        if target not in seen:
+          seen.add(target)
+          props |= declared_properties(defs[target], seen)
+      for branch in node.get("allOf", []):
+        props |= declared_properties(branch, seen)
+      return props
+
+    for name in ("base", "platform_schema", "business_schema"):
+      with self.subTest(definition=name):
+        self.assertNotIn("status", declared_properties(defs[name], {name}))
 
   def test_checkout_union_partitions_on_ucp_status(self):
     """Resource and ErrorResponse branches partition cleanly on ucp.status."""
@@ -304,16 +323,24 @@ class ServiceResponseTests(unittest.TestCase):
       self.assertFalse(error_v.is_valid(payload))
       self.assertFalse(union_v.is_valid(payload))
 
-    # Hybrid payload with status "error" and messages: matches ONLY open
-    # ErrorResponse (never Checkout), matching ucp.status-first dispatch.
-    hybrid = {
-      **CHECKOUT,
-      "ucp": {**CHECKOUT["ucp"], "status": "error"},
-      "messages": ERROR["messages"],
-    }
-    self.assertFalse(checkout_v.is_valid(hybrid))
-    self.assertTrue(error_v.is_valid(hybrid))
-    self.assertTrue(union_v.is_valid(hybrid))
+    # Error payloads carrying resource fields (id-only or full checkout) with
+    # status "error" and messages match ONLY open ErrorResponse (never
+    # Checkout), matching ucp.status-first dispatch.
+    for name, payload in (
+      ("id_only_error", {**ERROR, "id": "chk_1"}),
+      (
+        "full_checkout_hybrid",
+        {
+          **CHECKOUT,
+          "ucp": {**CHECKOUT["ucp"], "status": "error"},
+          "messages": ERROR["messages"],
+        },
+      ),
+    ):
+      with self.subTest(case=name):
+        self.assertFalse(checkout_v.is_valid(payload))
+        self.assertTrue(error_v.is_valid(payload))
+        self.assertTrue(union_v.is_valid(payload))
 
 
 if __name__ == "__main__":

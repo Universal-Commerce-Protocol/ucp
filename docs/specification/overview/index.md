@@ -1088,9 +1088,9 @@ Application-level UCP responses use `ucp.status` as the shape discriminator:
 
 **Business requirements:**
 
-- When returning a resource payload, a Business **SHOULD** set `ucp.status` to
-  `"success"` (omitted defaults to `"success"`) and **MUST NOT** set it to
-  `"error"`.
+- When returning a resource payload, a Business **MAY** omit `ucp.status`
+  (equivalent to `"success"`); when including it, the Business **MUST** set it
+  to `"success"`.
 - When returning an `ErrorResponse`, a Business **MUST** set `ucp.status` to
   `"error"` and **MUST NOT** include resource payload fields (neither a full
   nor a partial resource representation).
