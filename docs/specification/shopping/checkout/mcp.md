@@ -111,7 +111,7 @@ additional metadata fields.
 
 ## Tools
 
-UCP Capabilities map 1:1 to MCP Tools.
+In an MCP binding, each exposed UCP operation maps to one MCP tool.
 
 ### Identifier Pattern
 
@@ -394,6 +394,9 @@ Checkout is `complete_in_progress`. Duplicate requests remain subject to
 [Replay Protection](../../signatures.md#replay-protection). If the Business receives a
 new `update_checkout` request in that state, it **MUST** leave the Checkout
 unchanged and return the current Checkout with a recoverable error Message.
+
+For identity-linked business-populated response values, see
+[Business-Populated Response Values](../../common/identity-linking/index.md#business-populated-response-values).
 
 #### Input Schema
 

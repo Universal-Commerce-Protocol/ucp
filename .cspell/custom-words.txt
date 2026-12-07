@@ -79,12 +79,14 @@ Zapatillas
 adyen
 agentic
 amortiguación
+aread
 atok
 backorder
 barcodes
 cartebancaire
 checkout
 cimd
+codegen
 credentialization
 credentialless
 datamodel
@@ -100,6 +102,7 @@ gclid
 gpay
 grepable
 gtin
+hardt
 httpsig
 ietf
 ingestions
@@ -118,6 +121,7 @@ midsole
 millilitre
 misparsed
 mkdocs
+modelcontextprotocol
 mtok
 openapi
 openrpc
@@ -143,6 +147,7 @@ shopify
 streamable
 superfences
 talla
+testmode
 thibmeu
 threeDSCompInd
 threeDSMethodData
@@ -195,6 +200,15 @@ Cupertino
 checkin
 cupt
 omni
+luigis
+margherita
+Arancini
+arancini
+foodborne
+Palo
+resends
+subpages
+waitlist
 # rich media formats (video / 3D model source types)
 glb
 gltf

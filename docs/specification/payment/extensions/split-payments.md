@@ -67,7 +67,7 @@ allocation, not processing sequence.
 When this capability is active, each payment instrument in
 `checkout.payment.instruments` gains an optional `amount` field.
 
-{{ extension_schema_fields('payment_split_payments.json#/$defs/payment_instrument', 'payment/extensions/split-payments') }}
+{{ extension_schema_fields('payment_split_payments.json#/$defs/payment_instrument', 'payment/extensions/split-payments', direction='request') }}
 
 ## Configuration
 
@@ -107,13 +107,18 @@ if any valid assignment exists, the combination matches.
 A business that supports (a) a card with up to 2 redeemables, (b) up to 5
 gift cards alone, and (c) two credit cards:
 
-<!-- ucp:example skip reason="illustrative business profile fragment showing allowed_combinations shape" -->
+<!-- ucp:example schema=profile def=business_schema extract=$.capabilities target=$.ucp.capabilities -->
 ```json
 {
-  "capabilities": [{
+  "capabilities": {
     "dev.ucp.common.payment.split_payments": [
       {
         "version": "{{ ucp_version }}",
+        "spec": "https://ucp.dev/{{ ucp_version }}/specification/payment/extensions/split-payments",
+        "schema": "https://ucp.dev/{{ ucp_version }}/schemas/common/payment_split_payments.json",
+        "extends": [
+          "dev.ucp.shopping.checkout"
+        ],
         "config": {
           "allowed_combinations": [
             [
@@ -130,7 +135,7 @@ gift cards alone, and (c) two credit cards:
         }
       }
     ]
-  }]
+  }
 }
 ```
 
@@ -241,6 +246,11 @@ rely on the platform echoing them. Each request is fresh intent — the
 platform sets `amount` to specify a contribution or omits it for
 open-amount, independent of any prior response.
 
+Instruments in the response identify what was processed by `id`,
+`handler_id`, and `type`. Credentials flow from platform to business only, and
+businesses do not echo them in responses; see
+[Credential Flow & PCI Scope](../../overview/index.md#credential-flow-pci-scope).
+
 ## Examples
 
 ### Gift Card + Credit Card
@@ -284,14 +294,12 @@ Neither instrument includes `amount` — the business determines both.
         "id": "pi_gc_1",
         "handler_id": "example_handler_1",
         "type": "gift_card",
-        "credential": { "type": "gift_card", "token": "gc_abc123" },
         "amount": 1000
       },
       {
         "id": "pi_card_1",
         "handler_id": "example_handler_1",
         "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" },
         "amount": 4000
       }
     ]
@@ -346,14 +354,12 @@ the rest.
         "id": "pi_lp_1",
         "handler_id": "example_handler_1",
         "type": "loyalty",
-        "credential": { "type": "loyalty", "token": "lp_abc123" },
         "amount": 500
       },
       {
         "id": "pi_card_1",
         "handler_id": "example_handler_1",
         "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" },
         "amount": 4500
       }
     ]
@@ -409,21 +415,18 @@ credit card covers the remaining $45.
         "id": "pi_gc_1",
         "handler_id": "handler_gc",
         "type": "gift_card",
-        "credential": { "type": "gift_card", "token": "gc_abc123" },
         "amount": 2500
       },
       {
         "id": "pi_gc_2",
         "handler_id": "handler_gc",
         "type": "gift_card",
-        "credential": { "type": "gift_card", "token": "gc_def456" },
         "amount": 0
       },
       {
         "id": "pi_card_1",
         "handler_id": "handler_card",
         "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" },
         "amount": 7500
       }
     ]
@@ -454,14 +457,12 @@ per the atomic invariant):**
       {
         "id": "pi_gc_1",
         "handler_id": "example_handler_1",
-        "type": "gift_card",
-        "credential": { "type": "gift_card", "token": "gc_abc123" }
+        "type": "gift_card"
       },
       {
         "id": "pi_card_1",
         "handler_id": "example_handler_1",
-        "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" }
+        "type": "card"
       }
     ]
   },
