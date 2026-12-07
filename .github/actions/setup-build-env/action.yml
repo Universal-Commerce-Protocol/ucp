@@ -1,5 +1,10 @@
 name: 'Setup Docs Build Environment'
 description: 'Installs dependencies needed to build the UCP documentation'
+inputs:
+  ucp-schema-version:
+    description: 'ucp-schema release to install; empty selects latest'
+    required: false
+    default: ""
 runs:
   using: "composite"
   steps:
@@ -16,16 +21,21 @@ runs:
       shell: bash
       run: uv sync
 
-    - name: Get latest ucp-schema version
+    - name: Resolve ucp-schema version
       id: get-version
       shell: bash
+      env:
+        UCP_SCHEMA_VERSION: ${{ inputs.ucp-schema-version }}
       run: |
-        VERSION=$(cargo info ucp-schema | sed -n 's/^version: //p')
+        VERSION="$UCP_SCHEMA_VERSION"
         if [[ -z "$VERSION" ]]; then
-          echo "Error: Failed to fetch valid version from crates.io using cargo info" >&2
+          VERSION=$(cargo info ucp-schema | sed -n 's/^version: //p')
+        fi
+        if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+          echo "Error: Expected an exact ucp-schema release version" >&2
           exit 1
         fi
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
     - name: Cache ucp-schema binary
       id: cache-ucp-schema
@@ -37,7 +47,9 @@ runs:
     - name: Install ucp-schema
       if: steps.cache-ucp-schema.outputs.cache-hit != 'true'
       shell: bash
-      run: cargo install ucp-schema --version ${{ steps.get-version.outputs.version }}
+      env:
+        UCP_SCHEMA_VERSION: ${{ steps.get-version.outputs.version }}
+      run: cargo install --locked ucp-schema --version "=$UCP_SCHEMA_VERSION"
 
     - name: Add cargo to PATH
       shell: bash
