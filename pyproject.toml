@@ -3,7 +3,7 @@ name = "ucp"
 version = "2026.01.23"
 description = "Universal Commerce Protocol"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 
 [tool.ruff]
 line-length = 80
@@ -23,6 +23,17 @@ dev = [
     "mkdocs-site-urls==0.3.1",
     "pyyaml>=6.0.3",
     "yamllint==1.35.1",
+]
+# The reference implementation in reference/. Kept out of `dev` so a docs-only
+# build does not install a web server and an MCP SDK.
+reference = [
+    "datamodel-code-generator[http]>=0.50.0",
+    "httpx2>=2.16.0",
+    "jsonschema>=4.26.0",
+    "mcp>=2.3.0",
+    "pydantic>=2.13.2",
+    "starlette>=1.10.0",
+    "uvicorn>=0.54.0",
 ]
 
 [[tool.uv.index]]

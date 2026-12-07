@@ -98,6 +98,16 @@ Define negotiated capabilities that appear in `ucp.capabilities{}` registries.
 
 - **Top-level fields**: `$schema`, `$id`, `title`, `description`, `name`, `version`
 - **Variants**: `platform_schema`, `business_schema`, `response_schema`
+- **Business-authored entities**: `ucp_request` / `ucp_response` describe
+  which party authors a field (Platform→Business is the request direction,
+  Business→Platform the response direction), not which HTTP message carries
+  it. An entity with no Platform-authored operation in any service binding
+  (and any extension targeting it) carries no `ucp_request` annotations; its
+  `required` array is its response contract. Deliveries the Business pushes
+  to the Platform (webhooks) resolve in the response direction. Annotating
+  only some fields `omit` on such an entity reads as if the rest were
+  Platform-writable. Example: `order.json`, returned by `get_order` and pushed
+  via the order event webhook.
 
 Examples: `checkout.json`, `fulfillment.json`, `discount.json`, `order.json`
 
@@ -188,7 +198,7 @@ by `name` rather than arrays of objects with `name` fields.
     ]
   },
   "payment_handlers": {
-    "com.google.pay": [{"id": "gpay_1234", "version": "{{ ucp_version }}", "available_instruments": [{"type": "google_pay_card"}]}]
+    "com.google.pay": [{"id": "gpay_1234", "version": "{{ gpay_handler_version }}", "available_instruments": [{"type": "google_pay_card"}]}]
   }
 }
 ```
@@ -264,7 +274,7 @@ All capabilities, services, and handlers extend a common `entity` base schema:
 | ----- | ---- | ----------- |
 | `version` | string | Entity version (`YYYY-MM-DD`) — always required |
 | `spec` | URI | Human-readable specification |
-| `schema` | URI | JSON Schema URL |
+| `schema` | URI | Machine-readable definition (JSON Schema for capabilities and handlers; OpenAPI/OpenRPC for services) |
 | `id` | string | Instance identifier (handlers only) |
 | `config` | object | Entity-specific configuration |
 
@@ -558,6 +568,65 @@ object fields:
 - **`minProperties`** — Empty objects (`{}`) are well-formed and harmless.
   Implementers should accept and process them as a no-op.
 
+### Root Arrays (`"type": "array"`)
+
+Like a closed `enum`, `oneOf`, or `additionalProperties: false`, defining a
+schema with `"type": "array"` at its root is a one-way door for protocol
+evolution:
+
+- **No non-breaking sibling fields** — An array cannot accept collection-level
+  metadata, summary fields, or pagination cursors in future revisions without
+  changing the wire shape from `[...]` to `{"items": [...], ...}`, which is a
+  breaking change for every consumer.
+- **No `allOf` property composition** — Extensions compose onto target schemas
+  by adding `properties` via `allOf`, which only applies to `"type": "object"`
+  schemas.
+- **No ambient `ucp` member** — Only structured object scopes (objects with
+  schema-defined properties, not arrays or dictionaries) can host the
+  [reserved `ucp` member](#the-reserved-ucp-member) (such as
+  `request_constraints`).
+
+Consequently:
+
+- **Capability, extension, and operation payload schemas MUST NOT use
+  `"type": "array"` at the root.** Top-level request and response payloads must
+  be `"type": "object"`.
+- **Reusable type schemas (`types/*.json`) SHOULD define `"type": "object"`
+  containers or singular items, not standalone arrays.** Wrap a collection in a
+  `"type": "object"` container (e.g., `shopping/types/fulfillment.json`,
+  `common/types/payment.json`) whenever the collection itself may need sibling
+  fields, `allOf` extension points, or ambient `ucp`. For simple homogeneous
+  lists where the parent object owns any metadata or extensions, define the
+  singular item as `"type": "object"` (e.g., `line_item.json`, `policy.json`,
+  `link.json`, `message.json`) and declare `"type": "array"` on the parent
+  property so the item type remains reusable. Reserve a standalone array type
+  schema (such as `common/types/totals.json`) strictly for cases where multiple
+  parent objects share identical array-level `contains` constraints over a
+  singular item schema.
+
+<!-- ucp:example skip reason="schema authoring example" -->
+```json
+// PREFER: singular item schema referenced by an array property, or an object
+// container when collection-level fields may be added later
+"fulfillment": {
+  "type": "object",
+  "properties": {
+    "methods": {
+      "type": "array",
+      "items": { "$ref": "types/fulfillment_method.json" }
+    }
+  }
+}
+
+// AVOID: standalone `"type": "array"` schema for a composite domain concept —
+// cannot accept sibling properties or extension fields without a breaking wire change
+{
+  "title": "Fulfillment",
+  "type": "array",
+  "items": { "$ref": "types/fulfillment_method.json" }
+}
+```
+
 ## The `request_constraints` Protocol Member
 
 Normative processing, scope, lifecycle, and invalid-member behavior are defined
@@ -745,6 +814,12 @@ comment. Unannotated blocks fail CI.
 | `def`         | no                | —          | Pull `$defs/<name>` out of the schema and validate against that            |
 | `skip reason` | yes (with skip)   | —          | Free-form prose explaining why this block can't be validated               |
 
+JSONPath here is a small subset: dot-separated bare names with an optional
+array index (`$.a.b[0]`), plus bracket-quoted names for keys that are not
+bare-legal (`$.a['dev.ucp.common.identity_linking'][0]`). Use the quoted form
+for reverse-domain keys and scope tokens, whose dots and colons would
+otherwise be read as path separators.
+
 #### Placement rules
 
 - The annotation **MUST** appear on its own line preceding the ` ```json `
@@ -774,16 +849,15 @@ aid clarity; default to strict JSON otherwise.
 Block comments (`/* */`) are **not** supported. Use multiple `//` lines if you
 need a multi-line note.
 
-**Limitation:** the `//` stripper tracks string boundaries per-line and is
-approximate. An example containing a string literal with an escaped backslash
-followed by `//` will be misparsed. No corpus example currently triggers this;
-if you hit it, restructure the example.
+#### Template variables
 
-#### Template variable
-
-Exactly one variable is substituted: `{{ ucp_version }}` becomes a valid date
-stamp. No other template variables are recognized — any other `{{ name }}`
-will survive into JSON parse and fail.
+The validator recognizes three version variables: `{{ ucp_version }}` becomes
+a valid date stamp for schema validation, while `{{ gpay_handler_version }}`
+and `{{ shop_pay_handler_version }}` use the provider's published date from
+`mkdocs.yml`'s `extra` block. Provider versions are independent of UCP and must
+remain quoted date strings in that block. These variables can be reused in a
+handler's `version` field and the versioned portions of its `spec` and `schema`
+URLs. Other template variables are not substituted.
 
 #### HTTP envelope
 
@@ -871,7 +945,8 @@ string* or *an object with one key.* Prefer the bare form in new examples.
 - **Block comments** `/* */`.
 - **JSON5 features**: single-quoted strings, unquoted keys, hex literals,
   `NaN` / `Infinity`, multi-line strings.
-- **Multiple template variables** beyond `{{ ucp_version }}`.
+- **Template variables** other than `{{ ucp_version }}`,
+  `{{ gpay_handler_version }}`, and `{{ shop_pay_handler_version }}`.
 - **Interior bare ellipsis** `[a, ..., b]`.
 
 ### Skip reasons
@@ -906,6 +981,12 @@ payload for the named operation.
 <!-- ucp:example schema=shopping/cart op=create direction=request -->
 ```
 
+The coverage check runs on the authored example before any scaffold merge:
+every required field must be present or elided (an elided field counts as
+acknowledged), and where the schema offers required-key `anyOf` alternatives,
+at least one alternative must be satisfied by the example's own keys. Scaffold
+data cannot satisfy missing required-key coverage.
+
 **Sub-tree with surrounding context.** Use `target=` when the example focuses
 on one field. The example is spliced into a known-valid scaffold at that
 target path; the rest uses the scaffold's defaults.
@@ -939,8 +1020,11 @@ a profile's `business_schema`, or a named sub-type — select it explicitly with
 <!-- ucp:example schema=transports/jsonrpc def=error_response op=read -->
 ```
 
-**Empty body.** A `{}` payload (e.g. cancel, GET) validates trivially against
-the matching op + direction. No special syntax needed.
+**Empty body.** A `{}` example annotated with `op=read` or `op=cancel` and
+`direction=request`, with no `def=` or `target=`, passes without body
+validation: those operations have no request body. Every other `{}` payload
+(a response, any other operation, or an explicit `def=` or `target=`
+selection) is validated normally against its schema. No special syntax needed.
 
 **Extension fields.** Capability schemas are open, so a field that only an
 extension defines (e.g. `fulfillment` or `discounts` on checkout) would pass
@@ -1016,7 +1100,9 @@ python3 scripts/validate_examples.py --schema-base source/schemas/ --audit
 
 The `--audit` mode lists blocks without validating them — useful for counting
 skips and identifying unannotated blocks. `--file` accepts one or more paths
-for incremental validation.
+for incremental validation. Blocks are validated concurrently by default
+(`--jobs`, default `min(8, CPU count)`); pass `--jobs 1` for serial execution.
+Reporting order and exit codes are identical either way.
 
 #### What runs automatically
 

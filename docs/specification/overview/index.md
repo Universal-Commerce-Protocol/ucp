@@ -737,17 +737,17 @@ example:
       "com.google.pay": [
         {
           "id": "gpay_1234",
-          "version": "2024-12-03",
-          "spec": "https://developers.google.com/merchant/ucp/guides/gpay-payment-handler",
-          "schema": "https://pay.google.com/gp/p/ucp/2026-01-11/schemas/gpay_config.json"
+          "version": "{{ gpay_handler_version }}",
+          "spec": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/",
+          "schema": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/schemas/config.json"
         }
       ],
       "dev.shopify.shop_pay": [
         {
           "id": "shop_pay_1234",
-          "version": "{{ ucp_version }}",
-          "spec": "https://shopify.dev/ucp/shop-pay-handler",
-          "schema": "https://shopify.dev/ucp/schemas/shop-pay-config.json",
+          "version": "{{ shop_pay_handler_version }}",
+          "spec": "https://shopify.dev/ucp/shop-pay-handler/{{ shop_pay_handler_version }}/spec.md",
+          "schema": "https://shopify.dev/ucp/shop-pay-handler/{{ shop_pay_handler_version }}/schema.json",
           "available_instruments": [
             {"type": "shop_pay"}
           ]
@@ -968,7 +968,7 @@ capability negotiation.
 in the UCP-Agent header:
 
 ```text
-POST /checkout HTTP/1.1
+POST /checkout-sessions HTTP/1.1
 UCP-Agent: profile="https://agent.example/profiles/shopping-agent.json"
 Content-Type: application/json
 
@@ -1760,7 +1760,7 @@ splits responsibilities as follows:
 When payment is required, the payment process follows a standard 3-step lifecycle
 within UCP: **Negotiation**, **Acquisition**, and **Completion**.
 
-![High-level payment flow sequence diagram](site:specification/images/ucp-payment-flow.png)
+![High-level payment flow sequence diagram](../images/ucp-payment-flow.png)
 
 1. **Negotiation (Business → Platform):** The business advertises available payment handlers in their UCP profile. This tells the platform *how* to pay (e.g., "Use this specific payment credential provider endpoint with this public key").
 2. **Acquisition (Platform ↔ Payment Credential Provider):** The platform executes the handler's logic. This happens client-side or agent-side, directly with the payment credential provider (e.g., exchanging credentials for a network token). The business is not involved, ensuring raw data never touches the business's frontend API.
@@ -2442,6 +2442,39 @@ Request assertions, mismatch handling, response echo, off-increment request
 handling, pricing, and lifecycle behavior are defined by the capability that
 uses the shared representation.
 
+## List price
+
+`list_price` is a **reference price**: a benchmark a Business offers so Buyers
+can judge the value of `price`, typically shown as a strikethrough. It is
+denominated like `price`: the same currency, per one whole `quantity_unit.unit`,
+or per `each` when `quantity_unit` is absent.
+
+UCP does not specify what a reference price is measured against. That is the
+Business's choice, within what applicable law allows, and jurisdictions
+differ. Bases in use include the price typically charged over a preceding
+period, the lowest price in a recent window (for example, the preceding 30
+days), a price openly offered for a substantial period, and the
+manufacturer's suggested retail price. Some jurisdictions prescribe or
+restrict which may be used, and the Business is generally expected to be
+able to substantiate the comparison. It is the Business's responsibility to
+determine whether to send a `list_price`, and which, for the Buyer's context
+(when known). Because `list_price` carries no basis label and typically reads
+as a price reduction, a Business omits it where its basis (such as a suggested
+retail price) cannot lawfully be shown that way. Platforms do not resolve what
+basis is appropriate; presenting `list_price` is optional, and a Platform that
+presents it uses the value received.
+
+`price` is the item's unit selling price (before any discounts in `totals`). The
+gap between `list_price` and `price` is a comparison, not a deduction: a
+Business **MUST NOT** also report it as a discount (for example, in `totals` or
+`discounts.applied`), and a Platform **MUST NOT** derive an amount owed from
+`list_price`. `totals` remain authoritative.
+
+A Platform **SHOULD NOT** present a saving (a strikethrough, percentage, or
+"save" amount) unless `list_price` is greater than `price`. A `list_price` at or
+below `price` is valid, for example a manufacturer's suggested retail price on
+goods sold at a premium.
+
 ## Request Constraints
 
 After capabilities and extensions are negotiated, the resolved UCP request
@@ -3091,6 +3124,7 @@ A Business publishes well-known and custom policies. Every policy carries a
 | :-- | :-- |
 | `dev.ucp.shopping.policy.return` | Return terms. |
 | `dev.ucp.shopping.policy.warranty` | Warranty terms. |
+| `dev.ucp.shopping.policy.subscription` | Terms for the recurring orders that follow a purchase. See the [Purchase Options Extension](../shopping/extensions/purchase-options.md#subscription-policy). |
 | `dev.ucp.lodging.policy.cancellation` | Cancellation terms for lodging reservations. |
 
 A Business **MAY** define custom types in its own domain (e.g.,
@@ -3478,7 +3512,7 @@ through `supported_versions`; see [Protocol Version](#protocol-version).
 
 ### Version Selection
 
-![High-level resolution flow sequence diagram](site:specification/images/ucp-discovery-negotiation.png)
+![High-level resolution flow sequence diagram](../images/ucp-discovery-negotiation.png)
 
 Protocol version selection chooses one complete Business profile first.
 Capability negotiation then selects active capabilities and extensions by exact
