@@ -29,7 +29,7 @@ PCI DSS compliant to accept card payments through this Capability.
 
 ### Flow overview
 
-![High-level checkout flow sequence diagram](site:specification/images/ucp-checkout-flow.png)
+![High-level checkout flow sequence diagram](../../images/ucp-checkout-flow.png)
 
 ### Payments
 
@@ -1102,9 +1102,14 @@ reject, line items carrying `parent_id` (see
 
 ### Complete Checkout
 
-This is the final checkout placement call. To be invoked when the user has
+This is the final checkout placement call. To be invoked when the Buyer has
 committed to pay and place an order for the chosen items. Complete Checkout
 completes checkout and places the order from `ready_for_complete`.
+
+**Complete Checkout is a command, not an update.** It finalizes the checkout
+without changing its purchase terms. Changes to those terms **MUST** happen
+through Update Checkout before completion. This invariant ensures that the act
+of placing an order cannot also change what the Buyer authorized.
 
 The response is the checkout object:
 
@@ -1459,7 +1464,7 @@ this response root (e.g., `$.line_items[0]`). See
 
 #### Selected Payment Instrument
 
-{{ extension_schema_fields('../common/types/payment_instrument.json#/$defs/selected_payment_instrument', 'shopping/checkout') }}
+{{ extension_schema_fields('../common/types/payment_instrument.json#/$defs/selected_payment_instrument', 'shopping/checkout', direction='request') }}
 
 ### Payment Credential
 

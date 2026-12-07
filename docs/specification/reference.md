@@ -23,21 +23,25 @@ within the UCP.
 
 {{ auto_generate_schema_reference('.', 'reference', include_extensions=False, base_dir='source/schemas/common') }}
 
-{{ auto_generate_schema_reference('.', 'reference', include_extensions=False) }}
+{{ auto_generate_schema_reference('.', 'reference', include_extensions=False, base_dir='source/schemas/shopping') }}
 
 {{ auto_generate_schema_reference('.', 'reference', include_extensions=False, base_dir='source/schemas/lodging') }}
+
+{{ auto_generate_schema_reference('.', 'reference', include_extensions=False, base_dir='source/schemas/food') }}
 
 ## Type Schemas
 
 {{ auto_generate_schema_reference('types', 'reference', include_extensions=False, base_dir='source/schemas/common') }}
 
-{{ auto_generate_schema_reference('types', 'reference', include_extensions=False) }}
+{{ auto_generate_schema_reference('types', 'reference', include_extensions=False, base_dir='source/schemas/shopping') }}
 
 {{ auto_generate_schema_reference('types', 'reference', include_extensions=False, base_dir='source/schemas/lodging') }}
 
+{{ auto_generate_schema_reference('types', 'reference', include_extensions=False, base_dir='source/schemas/food') }}
+
 ### Selected Payment Instrument {: #payment-instrument-selected-payment-instrument }
 
-{{ extension_schema_fields('types/payment_instrument.json#/$defs/selected_payment_instrument', 'reference') }}
+{{ extension_schema_fields('types/payment_instrument.json#/$defs/selected_payment_instrument', 'reference', direction='request') }}
 
 ### Pagination Request {: #pagination-request }
 
@@ -63,9 +67,11 @@ within the UCP.
 
 {{ auto_generate_schema_reference('.', 'reference', include_capability=False, base_dir='source/schemas/common') }}
 
-{{ auto_generate_schema_reference('.', 'reference', include_capability=False) }}
+{{ auto_generate_schema_reference('.', 'reference', include_capability=False, base_dir='source/schemas/shopping') }}
 
 {{ auto_generate_schema_reference('.', 'reference', include_capability=False, base_dir='source/schemas/lodging') }}
+
+{{ auto_generate_schema_reference('.', 'reference', include_capability=False, base_dir='source/schemas/food') }}
 
 ## UCP Metadata <span id="services"></span> <span id="ap2-checkout-response"></span> <span id="ap2-complete-request"></span>
 
