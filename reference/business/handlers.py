@@ -381,7 +381,9 @@ def _open(call: Call) -> StoredCheckout:
   return checkout
 
 
-def _offered(response: models.Checkout, payment: models.Payment) -> bool:
+def _offered(
+  response: models.Checkout, payment: models.PaymentCompleteRequest
+) -> bool:
   """Tell whether a payment is exactly one instrument the checkout offers.
 
   The instrument must name a payment handler the checkout lists and be of
