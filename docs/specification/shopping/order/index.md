@@ -687,8 +687,9 @@ payload is the same **current-state snapshot** described in
 
 ### Order Event Webhook
 
-Businesses POST order events to a webhook URL provided by the platform
-during partner onboarding. The URL format is platform-specific.
+Businesses POST order events to the webhook URL the platform declares in its
+profile (see [Webhook URL Configuration](#webhook-url-configuration)). The URL
+format is platform-specific.
 
 Headers follow **[Standard Webhooks](https://www.standardwebhooks.com/){ target="_blank" }**;
 except for request signing, which follows [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421).
