@@ -79,12 +79,14 @@ Zapatillas
 adyen
 agentic
 amortiguación
+aread
 atok
 backorder
 barcodes
 cartebancaire
 checkout
 cimd
+codegen
 credentialization
 credentialless
 datamodel
@@ -119,6 +121,7 @@ midsole
 millilitre
 misparsed
 mkdocs
+modelcontextprotocol
 mtok
 openapi
 openrpc
@@ -144,6 +147,7 @@ shopify
 streamable
 superfences
 talla
+testmode
 thibmeu
 threeDSCompInd
 threeDSMethodData
@@ -204,6 +208,7 @@ foodborne
 Palo
 resends
 subpages
+waitlist
 # rich media formats (video / 3D model source types)
 glb
 gltf
