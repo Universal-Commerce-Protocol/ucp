@@ -1291,10 +1291,14 @@ In fulfillment and Order references (`fulfillment.methods[].line_item_ids`,
 `groups[].line_item_ids`, `available_methods[].line_item_ids`, and Order
 `expectations`, `events`, and `adjustments`), a Business **MAY** reference
 either parent or component IDs (for example, component IDs for split
-shipments), and **MUST NOT** reference both a parent and its components for the
-same fulfillment scope, event, or adjustment. On Checkout updates, Platforms
-**SHOULD** preserve Business-assigned `fulfillment.methods[].line_item_ids`
-unless intentionally reassigning fulfillment.
+shipments). Within any single `methods[]`, `groups[]`, or `available_methods[]`
+entry, across sibling `methods[]` or sibling `groups[]` of the same method, or
+within a single Order expectation, event, or adjustment, a Business **MUST NOT**
+reference both a parent and its components. A `methods[]` entry **MAY**
+reference the parent while its nested `groups[]` reference components. On
+Checkout updates, Platforms **SHOULD** preserve Business-assigned
+`fulfillment.methods[].line_item_ids` unless intentionally reassigning
+fulfillment.
 
 ##### Submission
 
@@ -1318,11 +1322,14 @@ After the first response, subsequent requests address the parent: its `id` and
 `quantity` are the handle for the bundle. Platforms **SHOULD** preserve the
 parent's `id` on updates unless replacing or removing the bundle, and
 Businesses **MUST** accept a returned parent's `id` and `item.id` on subsequent
-updates (including for dynamically merged bundles). To request a component
-standalone (for example, dropping one item from a merged bundle), the Platform
-omits the parent and sends the desired item as a top-level line item without
-`parent_id`; the Business determines whether it is independently purchasable
-and communicates an unavailable outcome if not.
+updates (including for dynamically merged bundles). Multiple top-level parent
+lines (with distinct `id`s) **MAY** share the same `item.id` (for example, when
+a promotion splits a quantity across paid and discounted lines), each with its
+own components; the Business remains authoritative for splitting or coalescing
+lines on every response. Sending a returned parent `id` is an update handle,
+not a guarantee that line `id`s remain stable across responses — in particular,
+a Business **MAY** reassign component `id`s whenever it recomposes a bundle, so
+Platforms **SHOULD NOT** key cross-request state off component `id`s.
 
 ##### Example
 
