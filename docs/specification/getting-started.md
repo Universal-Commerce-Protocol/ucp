@@ -20,7 +20,7 @@ We will implement a simple checkout server that allows a platform to initiate a 
 
 === "Node.js"
 
-    * Node.js 20 or higher installed.
+    * Node.js 20.10 or higher installed.
     * Basic familiarity with Express and JSON Schema validation (Ajv).
 
 ---
