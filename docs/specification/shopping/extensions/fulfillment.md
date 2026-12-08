@@ -592,7 +592,7 @@ quantities, and combined fulfillment modify the options.
 ### Location and method: `context` and `filters`
 
 * **`context`** carries non-binding hints the Business uses to report
-    `availability`: coarse locality fields and `geo` for where the *Buyer*
+    `availability`: `geo` and coarse locality fields for where the *Buyer*
     is, and `location` for a provisional Business Location (see
     [Location Context](#location-context)). On a market-scoped Catalog a
     Business **MAY** narrow results with the locality and `location` hints;
