@@ -35,6 +35,7 @@
           "oneOf": [
             {
               "type": "object",
+              "additionalProperties": false,
               "description": "Empty acknowledgement confirming acceptance of the requested Payment Authentication extension version."
             },
             {
