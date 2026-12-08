@@ -147,9 +147,9 @@ echo ">>> Merging Spec Versions"
 echo "Extracting: $EXTRACT_LIST"
 git archive "$GH_PAGES_BRANCH" $EXTRACT_LIST | tar -x -C "$OUTPUT_DIR"
 
-# Redirect unversioned spec URLs (/specification/...) to the same page under
-# /latest/ (mirroring .github/workflows/docs.yml)
-python3 scripts/generate_spec_redirects.py "$OUTPUT_DIR"
+# Add redirects for all specification files (mirroring .github/workflows/docs.yml)
+rm -rf "$OUTPUT_DIR/specification"
+(cd "$OUTPUT_DIR" && ln -s latest/specification specification)
 
 echo "=== Build Complete! ==="
 echo "To serve the fully built site (with versioning):"
