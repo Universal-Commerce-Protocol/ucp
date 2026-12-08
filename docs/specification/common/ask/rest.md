@@ -345,10 +345,9 @@ Use HTTP status codes for protocol-level issues that prevent request processing:
 
 ### Business Outcomes
 
-Ask business outcomes return HTTP 200 with the UCP envelope and `entries` —
-at least one `answer` entry for a submission, absent a negotiated extension
-that defers answering. Per-answer warnings or info notes, and history warnings,
-ride in the optional `messages` array. See
+Ask business outcomes return HTTP 200 with the UCP envelope and `entries`.
+See [Answer](index.md#answer) for submission requirements. Per-answer warnings
+or info notes, and history warnings, ride in the optional `messages` array. See
 [Ask Overview](index.md#messages-and-error-handling) for message semantics.
 
 Capability-negotiation failures instead return the core UCP error result without
@@ -427,9 +426,8 @@ A conforming REST transport implementation **MUST**:
    Ask business outcomes through `entries` and the optional `messages` array,
    and use HTTP error status codes only for transport-level issues
    (authentication, rate limiting, unavailability, malformed input).
-4. Absent a negotiated extension that defers answering, return at least one
-   `answer` entry for every submission that yields an Ask business outcome. A
-   "can't answer" outcome is an `answer` entry that states the limitation
-   plainly, **not** an omitted entry, error code, or non-2xx status. A history
-   read may return empty `entries`. Capability-negotiation failures instead
-   return the core UCP error result without `entries`.
+   Capability-negotiation failures return HTTP 200 with the core UCP error
+   result without `entries`.
+4. Follow [Answer](index.md#answer) for submissions. A "can't answer" outcome
+   is an `answer` entry that states the limitation, not an error code or a
+   non-2xx status. A history read may return empty `entries`.

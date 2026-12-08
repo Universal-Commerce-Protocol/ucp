@@ -100,7 +100,7 @@ negotiated extension defines another form it matches.
 
 ## Scoping a Question
 
-A submission carries a natural-language `query` and, optionally, a set of `ids`
+A Platform can submit a natural-language `query` with a set of `ids`
 identifying the resources the question is about. With `ids`, the answer is
 grounded in specific resources ("is this washable?", "does this location have
 parking?"); without them, it applies to the Business broadly ("what is your
@@ -215,9 +215,9 @@ accessible to authorized callers. The Business **MAY** omit entries or redact
 sensitive information under its retention and access policies. It need not
 keep the original text or report what it omitted.
 
-A `query` response answers that question; it need not include everything
-recorded since the Platform last read history. History lets a Platform catch
-up on the rest — when opening a conversation, for example.
+A submission response need not include everything recorded since the Platform
+last read history. History lets a Platform catch up on the rest — when opening
+a conversation, for example.
 
 A Business that makes conversation history readable **MUST** support
 [cursor-based pagination](../../shopping/catalog/search.md#pagination) for
@@ -320,16 +320,20 @@ The answer is free-form content authored by the Business, carried in
 `entries`. `content` holds the entry's text, and `links` relate it to the
 resources it mentions (see [Links](#links)).
 
-`ask` is synchronous. The Business **MUST** include at least one `answer`
-entry replying to the submitted `query` in every successful submission
-response. If the Business cannot answer, the reply states the limitation. If
-the query mixes a question with an operation `ask` does not perform, the reply
-states that the operation was not performed. For a submission, `entries`
-carries the reply, not an echo of the query or of earlier turns. The Business
-**MAY** split a reply into several `answer` entries — one per part of a
-multi-part question, for example. A Platform that receives a successful
-submission response without an `answer` entry **MUST** treat it as a failed
-request, not as an empty answer or a history read.
+The base `ask` capability is synchronous. For every successful submission
+with a `query`, the Business **MUST** include at least one `answer` entry
+replying to that query in the response, unless a negotiated extension permits
+the Business to defer that query and the Business does so. If a negotiated
+extension defines a submission without a `query`, that submission requires no
+answer (see [Operation](#operation)). If a successful response lacks a
+required answer, the Platform **MUST** treat it as a failed request, not as an
+empty answer or a history read.
+
+If the Business cannot answer the question, the reply states the limitation.
+If the query mixes a question with an operation `ask` does not perform, the
+reply states that the operation was not performed. A submission response does
+not echo the query or earlier turns. The Business **MAY** split a reply into
+several `answer` entries — one per part of a multi-part question, for example.
 
 A Business **MUST** include `plain` — the entry's text as plain text — in
 every entry's `content`, and **MAY** additionally include `markdown` or `html`

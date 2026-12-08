@@ -439,9 +439,9 @@ complete error code registry and JSON-RPC error code mappings.
 ### Business Outcomes
 
 Ask business outcomes return a successful JSON-RPC result with the UCP envelope
-and `entries` — at least one `answer` entry for a submission, absent a negotiated
-extension that defers answering. Per-answer warnings or info notes, and
-history warnings, ride in the optional `messages` array. See
+and `entries`. See [Answer](index.md#answer) for submission requirements.
+Per-answer warnings or info notes, and history warnings, ride in the optional
+`messages` array. See
 [Ask Overview](index.md#messages-and-error-handling) for message semantics.
 
 Capability-negotiation failures instead return the core UCP error result without
@@ -523,9 +523,8 @@ A conforming MCP transport implementation **MUST**:
    in-limits request; convey Ask business outcomes through `entries` and the
    optional `messages` array, and use JSON-RPC errors only for transport-level
    issues (authentication, rate limiting, unavailability, malformed input).
-5. Absent a negotiated extension that defers answering, return at least one
-   `answer` entry for every submission that yields an Ask business outcome. A
-   "can't answer" outcome is an `answer` entry that states the limitation
-   plainly, **not** an omitted entry, error code, or JSON-RPC error. A history
-   read may return empty `entries`. Capability-negotiation failures instead
-   return the core UCP error result without `entries`.
+   Capability-negotiation failures return a successful JSON-RPC result carrying
+   the core UCP error result without `entries`.
+5. Follow [Answer](index.md#answer) for submissions. A "can't answer" outcome
+   is an `answer` entry that states the limitation, not an error code or a
+   JSON-RPC error. A history read may return empty `entries`.

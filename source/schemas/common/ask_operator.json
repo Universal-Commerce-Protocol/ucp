@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/ask_operator.json",
+  "name": "dev.ucp.common.ask.operator",
+  "title": "Operator Extension",
+  "description": "Extends Common Ask with Business operator support and conversation state. Operator work requires separate authorization and consent.",
+  "$defs": {
+    "escalation": {
+      "title": "Escalation Request",
+      "description": "Requests operator support, not permission to act.",
+      "type": "object",
+      "required": ["reason"],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Reason for requesting operator support."
+        }
+      }
+    },
+    "context": {
+      "title": "Operator Context",
+      "description": "Optional, provisional Platform-provided hints. Absence means unknown or not provided. Hints are not consent or authority.",
+      "allOf": [
+        { "$ref": "types/context.json" },
+        {
+          "type": "object",
+          "properties": {
+            "user_available": {
+              "type": "boolean",
+              "description": "Whether the Buyer is currently available for conversation, as observed by the Platform."
+            },
+            "time_zone": {
+              "type": "string",
+              "description": "Buyer's IANA time zone identifier, supplied by the Platform."
+            }
+          }
+        }
+      ]
+    },
+    "ask_request": {
+      "title": "Operator Request",
+      "description": "Ask input with optional operator escalation and context hints.",
+      "allOf": [
+        { "$ref": "ask.json#/$defs/ask_request" },
+        {
+          "type": "object",
+          "properties": {
+            "escalate": {
+              "$ref": "#/$defs/escalation",
+              "description": "Requests operator support, with or without a query or conversation id."
+            },
+            "context": {
+              "$ref": "#/$defs/context"
+            }
+          }
+        }
+      ]
+    },
+    "ask_response": {
+      "title": "Operator Response",
+      "description": "Ask entries and the state of the Business's work. The Business can invite the Buyer to join the conversation with a `buyer_requested` entry. Its `content` gives the Buyer the reason for the invitation. The entry is neither an answer nor an approval. As with every entry in readable Ask history, the Business includes its stable entry `id`.",
+      "allOf": [
+        { "$ref": "ask.json#/$defs/ask_response" },
+        {
+          "type": "object",
+          "required": ["id", "status"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Opaque, Business-issued conversation identifier."
+            },
+            "status": {
+              "type": "string",
+              "description": "Current state of the Business's work. Well-known values: `waiting_for_operator`, `answer_in_progress`, `idle`, in descending precedence. Unknown values halt automatic progression."
+            },
+            "responder": {
+              "$ref": "ask.json#/$defs/participant_type",
+              "default": "agent",
+              "description": "Current conversation handler, independent of each entry's author. Absence means `agent`; an unrecognized value remains unknown."
+            }
+          }
+        }
+      ]
+    },
+    "dev.ucp.common.ask": {
+      "title": "Ask with Operator",
+      "description": "Common Ask composed with Operator, inheriting the parent operations and bindings.",
+      "allOf": [
+        { "$ref": "ask.json" }
+      ],
+      "$defs": {
+        "ask_request": { "$ref": "#/$defs/ask_request" },
+        "ask_response": { "$ref": "#/$defs/ask_response" }
+      }
+    }
+  }
+}
