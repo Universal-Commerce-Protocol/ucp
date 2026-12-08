@@ -119,9 +119,11 @@ what is due at completion. Submitted without one, it contributes up to what
 remains due at completion, and is never charged after completion; the rest
 of the payment falls to the other instruments.
 
-A combination MAY list a type both in an `immediate` group and in a group
-without `schedule_type`. An instrument of such a type submitted without an
-`amount` MUST be assigned to a group without `schedule_type`.
+A type MAY be listed both in an `immediate` group and in a group without
+`schedule_type`, in one combination or across several. Where the
+combinations a submission could match list a type both ways, an instrument
+of that type submitted without an `amount` MUST be assigned to a group
+without `schedule_type`.
 
 #### Example Configuration
 
