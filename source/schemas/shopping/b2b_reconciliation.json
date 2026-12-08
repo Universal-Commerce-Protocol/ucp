@@ -286,7 +286,7 @@
         },
         "next_action": {
           "type": "string",
-          "description": "What happens next. Well-known values: `await_corrected_invoice` (the Business must void and reissue), `await_receipt` (the billed goods are not yet received), `await_review` (both parties review; neither a retry nor a new invoice helps until it ends), `none` (nothing can be done on this invoice). A Platform MUST treat an unrecognized value as `await_review`."
+          "description": "What happens next. Well-known values: `await_corrected_invoice` (the Business must void and reissue), `await_receipt` (the billed goods are not yet received), `await_trigger` (the billed schedule's trigger is not yet on the Order), `await_review` (both parties review; neither a retry nor a new invoice helps until it ends), `none` (nothing can be done on this invoice). A Platform MUST treat an unrecognized value as `await_review`."
         },
         "description": {
           "$ref": "../common/types/description.json",

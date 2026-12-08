@@ -164,15 +164,37 @@ Checks run in this order. The first failure is reported in
 | Check | Fails when |
 | --- | --- |
 | `bill_target_exists` | `schedule_id` names no schedule of the accepted term, or a `line_items[].id` names no Order line |
-| `trigger_occurred` | the billed goods or milestone are not yet due: a line invoice bills a line with no accepted quantity, or a schedule invoice with `type: "on_goods_received"` comes before goods are received in full |
+| `trigger_occurred` | the billed goods or milestone are not yet due: a line invoice bills a line with no accepted quantity, or a schedule invoice comes before its trigger is on the Order (see [Schedule triggers](#schedule-triggers)) |
 | `currency_match` | `currency` differs from the Order `currency` |
 | `invoice_id_unique` | the Business already used this invoice `id`, on any Order |
-| `already_billed` | the schedule is already billed by an invoice that is not `void` |
+| `already_billed` | the schedule is already billed by an invoice that is not `void`. For an `on_shipment` schedule, only when earlier non-void invoices already add up to the schedule's `amount` |
 | `quantity_match` | on any line, quantity billed by this and earlier non-void invoices exceeds accepted quantity by more than `tolerance.quantity` |
 | `amount_match` | `amount` differs from the expected amount by more than `tolerance.amount` |
 
-`on_goods_received` is proposed here as a well-known payment schedule `type`.
-For any other schedule `type`, `trigger_occurred` passes.
+### Schedule triggers
+
+A schedule invoice is due once the Order carries the record that opens its
+trigger. Each record comes from the party that owns the event, and a record in
+the other party's name opens nothing.
+
+| Schedule `type` | Due once the Order carries | Recorded by |
+| --- | --- | --- |
+| `immediate` | nothing more: due from placement | |
+| `on_acknowledgment` | the Business's acknowledgment of the Order | Business |
+| `before_shipment` | a readiness record covering the billed lines | Business |
+| `on_inspection` | an inspection record with `result: "passed"` covering the billed lines | Buyer |
+| `on_shipment` | at least one `fulfillment.events[]` entry with `type: "shipped"` | Business |
+| `on_goods_received` | receipts that accept the full ordered quantity of every line | Buyer |
+
+- A failed inspection opens nothing. An inspection after rework is a new
+  record with its own `id`.
+- The acknowledgment, readiness and inspection records are proposed in
+  [#1184](https://github.com/Universal-Commerce-Protocol/ucp/issues/1184).
+  This extension only reads them.
+- `immediate` is well-known in Payment Terms, and `on_shipment` is its example
+  value. The other four are proposed as well-known values.
+- For any other schedule `type`, `trigger_occurred` passes, because the Order
+  has no record to check it against.
 
 ### Expected amount
 
@@ -182,6 +204,12 @@ All rounding is half to even, in minor units.
   `item.price`, summed over the invoice's lines.
 - **Schedule invoice, before goods are received in full.** The schedule's
   `amount`, as accepted.
+- **`on_shipment` schedule, before goods are received in full.** The
+  schedule's `amount` times shipped value divided by ordered value, less the
+  earlier non-void invoices on that schedule. Shipped value is the sum, over
+  `shipped` events, of each line's `quantity` times `item.price`. The invoice
+  that bills the last shipment takes the remainder, so the invoices add up
+  exactly to the schedule's `amount`.
 - **Schedule invoice, after goods are received in full.** The schedule's
   `amount` times accepted value divided by ordered value, where ordered value
   is the sum of `quantity.total` times `item.price`. The last schedule takes
@@ -318,6 +346,39 @@ divided by 1,100,000 is 1,056,000. The invoice is held on `amount_match`.
 }
 ```
 
+### Invoice before the Buyer's inspection
+
+A schedule pays 30% once the Buyer's inspector passes the goods before
+shipment. The Business invoices it after its own readiness record, but before
+any inspection record with `result: "passed"`. The invoice is held on
+`trigger_occurred`.
+
+<!-- ucp:example schema=shopping/b2b_reconciliation def=invoice -->
+```json
+{
+  "id": "INV-A-1050",
+  "issued_at": "2026-12-10T08:00:00Z",
+  "currency": "USD",
+  "amount": 330000,
+  "schedule_id": "sch_psi",
+  "status": "held",
+  "match": {
+    "result": "failed",
+    "failed_check": "trigger_occurred",
+    "expected_amount": 330000,
+    "tolerance": { "amount": 0, "quantity": 0 },
+    "matched_at": "2026-12-10T08:00:04Z"
+  },
+  "hold": {
+    "failed": { "check": "trigger_occurred" },
+    "next_action": "await_trigger",
+    "description": {
+      "plain": "This milestone pays after the buyer's inspection passes. No passed inspection is recorded yet."
+    }
+  }
+}
+```
+
 ### Hold resolved by both parties
 
 The Business agrees the corrected amount and the Buyer confirms. The invoice
@@ -344,10 +405,11 @@ becomes payable at the adjusted amount.
 2. **Receipt write path.** Order has no write operations. Should the Buyer
    submit receipts through a new Order operation, a Platform-to-Business
    webhook, or a separate capability?
-3. **Schedule triggers.** Should `on_goods_received` and similar values (for
-   example `on_dispatch`, and N days after another schedule) become well-known
-   Payment Terms `type` values, so `trigger_occurred` can be checked for
-   every schedule?
+3. **Schedule triggers.** Should `on_acknowledgment`, `before_shipment`,
+   `on_inspection` and `on_goods_received` become well-known Payment Terms
+   `type` values, so `trigger_occurred` can be checked for every schedule? N
+   days after another schedule (`after` with `due_days` in #1153) is still
+   open.
 4. **Tax and fees.** This draft matches amounts before tax and fees. Is that
    enough for Phase 3, or should the match cover tax lines too?
 5. **Tolerance ownership.** Fixed per Order as here, or carried per Buyer
