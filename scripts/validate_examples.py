@@ -46,7 +46,8 @@ THE THREE LAYERS
 Layer 1 — Surface syntax. What authors write. Strict JSON plus:
 
   (a) Line comments        // to end of line
-  (b) Template variable    {{ ucp_version }} (exactly this name)
+  (b) Template variables   {{ ucp_version }}, {{ gpay_handler_version }},
+                           {{ shop_pay_handler_version }}
   (c) HTTP envelope        request/status line + headers + blank
                            line + body — body is extracted
   (d) Elision markers      bare `...` inside [] or {}
@@ -56,8 +57,8 @@ Layer 1 — Surface syntax. What authors write. Strict JSON plus:
 
 Not supported: trailing commas, block comments /* */, JSON5
 features (single quotes, unquoted keys, NaN, hex), interior list
-ellipsis [a, ..., b], template variables other than
-{{ ucp_version }}, HTTP methods other than GET/POST/PUT/PATCH/DELETE.
+ellipsis [a, ..., b], template variables other than the three version
+variables above, HTTP methods other than GET/POST/PUT/PATCH/DELETE.
 
 Layer 2 — Canonical form. RFC 8259 JSON, produced by reducing
 Layer 1 via these stages, in order:
@@ -136,6 +137,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from datetime import date
 from pathlib import Path
 
 # -----------------------------------------------------------
@@ -143,7 +145,7 @@ from pathlib import Path
 # -----------------------------------------------------------
 
 # any valid YYYY-MM-DD satisfies the pattern
-UCP_VERSION_PLACEHOLDER = "2026-04-08"
+UCP_VERSION_PLACEHOLDER = "2026-08-25"
 
 ANNOTATION_RE = re.compile(r"^(\s*)<!--\s*ucp:example\s+(.*?)\s*-->")
 FENCE_OPEN_RE = re.compile(r"^(\s*)```json\s*$")
@@ -332,13 +334,51 @@ def unwrap_http_envelope(content: str) -> str:
   return content
 
 
-def expand_templates(content: str) -> str:
-  """Stage 2. Substitute {{ ucp_version }} with a valid date.
+_HANDLER_VERSION_NAMES = ("gpay_handler_version", "shop_pay_handler_version")
 
-  Strict allowlist of one variable. Other {{ name }} survive into
-  json.loads and produce a parse error — intentional.
+
+def _handler_version(name: str, config_path: Path) -> str:
+  """Read one quoted date scalar directly under mkdocs.yml's extra block.
+
+  This deliberately supports only the provider-version declarations, not
+  arbitrary YAML or template evaluation, keeping the validator stdlib-only.
   """
-  return content.replace("{{ ucp_version }}", UCP_VERSION_PLACEHOLDER)
+  in_extra = False
+  values = []
+  for line in config_path.read_text(encoding="utf-8").splitlines():
+    if line == "extra:":
+      in_extra = True
+      continue
+    if in_extra and line and not line.startswith((" ", "#")):
+      in_extra = False
+    if in_extra and line.startswith(f"  {name}:"):
+      values.append(line.split(":", 1)[1].strip())
+  if len(values) != 1:
+    raise ValueError(f"{config_path}: extra.{name} must be defined once")
+  match = re.fullmatch(r"([\"'])(\d{4}-\d{2}-\d{2})\1\s*(?:#.*)?", values[0])
+  if match is None:
+    raise ValueError(f"{config_path}: extra.{name} must be a quoted date")
+  version = match[2]
+  date.fromisoformat(version)
+  return version
+
+
+def expand_templates(content: str, config_path: Path | None = None) -> str:
+  """Stage 2. Substitute the three allowlisted version variables.
+
+  UCP uses a valid date placeholder. Provider versions come from mkdocs.yml,
+  matching the rendered site without coupling them to the UCP version.
+  Other template variables remain unchanged.
+  """
+  content = content.replace("{{ ucp_version }}", UCP_VERSION_PLACEHOLDER)
+  config_path = (
+    config_path or Path(__file__).resolve().parent.parent / "mkdocs.yml"
+  )
+  for name in _HANDLER_VERSION_NAMES:
+    token = "{{ " + name + " }}"
+    if token in content:
+      content = content.replace(token, _handler_version(name, config_path))
+  return content
 
 
 # Match quoted strings first so authoring syntax never rewrites their contents.
@@ -384,9 +424,10 @@ def lower_ellipsis_to_sentinels(content: str) -> str:
 
 
 def reduce_to_canonical_json(raw: str) -> str:
-  """Layer 1 → Layer 2. Pure text transformation, no JSON parse.
+  """Layer 1 → Layer 2. Reduce authoring syntax to strict JSON.
 
-  Applies the four authoring conveniences in order. Output is
+  Applies the four authoring conveniences in order; provider version
+  templates read their published dates from mkdocs.yml. Output is
   parsable by json.loads. String-sentinel "..." survives into
   Layer 3 and is interpreted there as an elision marker.
   """
@@ -731,10 +772,8 @@ def check_coverage(example, schema: dict, path: str = "$") -> list[str]:
 # -----------------------------------------------------------
 
 _schema_cache: dict[tuple, dict] = {}
-# Blocks are validated on worker threads, so two misses for the same key
-# would otherwise spawn the same resolve twice. Holding the lock across the
-# subprocess call keeps it to exactly one resolve per key.
 _schema_cache_lock = threading.Lock()
+_schema_key_locks: dict[tuple, threading.Lock] = {}
 
 UCP_SCHEMA_MISSING = (
   "ucp-schema not found on PATH. Install it with"
@@ -772,6 +811,14 @@ def resolve_schema(
   with _schema_cache_lock:
     if key in _schema_cache:
       return _schema_cache[key]
+    key_lock = _schema_key_locks.setdefault(key, threading.Lock())
+
+  # Only equal keys share an in-flight resolver; unrelated schemas may
+  # resolve concurrently and cached reads never wait for their subprocesses.
+  with key_lock:
+    with _schema_cache_lock:
+      if key in _schema_cache:
+        return _schema_cache[key]
 
     full_path = schema_base / f"{schema_path}.json"
     result = run_ucp_schema(
@@ -795,7 +842,8 @@ def resolve_schema(
         f" {result.stderr.strip()}"
       )
     schema = json.loads(result.stdout)
-    _schema_cache[key] = schema
+    with _schema_cache_lock:
+      _schema_cache[key] = schema
     return schema
 
 
@@ -810,6 +858,7 @@ def validate_payload(
   direction: str,
   op: str,
   schema_base: Path,
+  schema_def: str | None = None,
 ) -> tuple[bool, list[dict]]:
   """Validate a payload via ucp-schema validate."""
   full_schema = schema_base / f"{schema_path}.json"
@@ -818,17 +867,20 @@ def validate_payload(
     tmp_path = f.name
 
   try:
+    args = [
+      "validate",
+      tmp_path,
+      "--schema",
+      str(full_schema),
+      f"--{direction}",
+      "--op",
+      op,
+    ]
+    if schema_def:
+      args.extend(["--def", schema_def])
+    args.append("--json")
     result = run_ucp_schema(
-      [
-        "validate",
-        tmp_path,
-        "--schema",
-        str(full_schema),
-        f"--{direction}",
-        "--op",
-        op,
-        "--json",
-      ],
+      args,
       capture_output=True,
       text=True,
       cwd=str(schema_base.parent),
@@ -850,58 +902,6 @@ def validate_payload(
     return True, []
   finally:
     Path(tmp_path).unlink()
-
-
-def validate_payload_with_schema(
-  payload: dict,
-  schema_dict: dict,
-  direction: str,
-  op: str,
-  schema_base: Path,
-) -> tuple[bool, list[dict]]:
-  """Validate against an extracted schema dict."""
-  tmp_schema = None
-  tmp_payload = None
-  try:
-    with tempfile.NamedTemporaryFile(
-      mode="w", suffix=".json", delete=False
-    ) as f:
-      json.dump(schema_dict, f)
-      tmp_schema = f.name
-    with tempfile.NamedTemporaryFile(
-      mode="w", suffix=".json", delete=False
-    ) as f:
-      json.dump(payload, f)
-      tmp_payload = f.name
-    result = run_ucp_schema(
-      [
-        "validate",
-        tmp_payload,
-        "--schema",
-        tmp_schema,
-        f"--{direction}",
-        "--op",
-        op,
-        "--json",
-      ],
-      capture_output=True,
-      text=True,
-      cwd=str(schema_base.parent),
-    )
-    if result.stdout.strip():
-      output = json.loads(result.stdout)
-      return (
-        output.get("valid", False),
-        output.get("errors", []),
-      )
-    if result.returncode != 0:
-      return False, [{"path": "", "message": result.stderr.strip()}]
-    return True, []
-  finally:
-    if tmp_schema:
-      Path(tmp_schema).unlink()
-    if tmp_payload:
-      Path(tmp_payload).unlink()
 
 
 # -----------------------------------------------------------
@@ -992,13 +992,13 @@ def validate_extensions(
       continue
     if not (added - declared) & payload.keys():
       continue
-    composed = resolve_schema(ext_path, direction, op, schema_base)
-    valid, errors = validate_payload_with_schema(
+    valid, errors = validate_payload(
       payload,
-      composed["$defs"][capability],
+      ext_path,
       direction,
       op,
       schema_base,
+      schema_def=capability,
     )
     if not valid:
       failures.append((ext_path, errors))
@@ -1096,7 +1096,9 @@ def parse_example(raw: str):
   coverage first (sentinels signal acknowledged-but-elided fields),
   then strip (sentinels are removed for scaffold merge + validate).
 
-  May raise json.JSONDecodeError if the reduced text isn't valid JSON.
+  May raise json.JSONDecodeError if the reduced text isn't valid JSON,
+  or OSError/ValueError if a provider-version declaration is unavailable
+  or invalid.
   """
   canonical = reduce_to_canonical_json(raw)
   return json.loads(canonical)
@@ -1157,6 +1159,10 @@ def process_block(
     parsed_example = parse_example(block["content"])
   except json.JSONDecodeError as e:
     return Result(file, line, "fail", f"invalid JSON: {e}", annotation)
+  except (OSError, ValueError) as e:
+    return Result(
+      file, line, "error", f"invalid version template: {e}", annotation
+    )
 
   try:
     example = jsonpath_get(parsed_example, extract_path)
@@ -1265,20 +1271,16 @@ def process_block(
   else:
     merged = deep_merge(scaffold, stripped)
 
-  # 9. Validate — use extracted $def schema if specified
+  # 9. Validate — pass --def so ucp-schema keeps enclosing $defs in scope
   try:
-    if schema_def:
-      valid, val_errors = validate_payload_with_schema(
-        merged, validation_schema, direction, op, schema_base
-      )
-    else:
-      valid, val_errors = validate_payload(
-        merged,
-        schema_path,
-        direction,
-        op,
-        schema_base,
-      )
+    valid, val_errors = validate_payload(
+      merged,
+      schema_path,
+      direction,
+      op,
+      schema_base,
+      schema_def=schema_def,
+    )
   except RuntimeError as e:
     return Result(file, line, "error", str(e), annotation)
 

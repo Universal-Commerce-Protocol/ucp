@@ -737,17 +737,17 @@ example:
       "com.google.pay": [
         {
           "id": "gpay_1234",
-          "version": "2024-12-03",
-          "spec": "https://developers.google.com/merchant/ucp/guides/gpay-payment-handler",
-          "schema": "https://pay.google.com/gp/p/ucp/2026-01-11/schemas/gpay_config.json"
+          "version": "{{ gpay_handler_version }}",
+          "spec": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/",
+          "schema": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/schemas/config.json"
         }
       ],
       "dev.shopify.shop_pay": [
         {
           "id": "shop_pay_1234",
-          "version": "{{ ucp_version }}",
-          "spec": "https://shopify.dev/ucp/shop-pay-handler",
-          "schema": "https://shopify.dev/ucp/schemas/shop-pay-config.json",
+          "version": "{{ shop_pay_handler_version }}",
+          "spec": "https://shopify.dev/ucp/shop-pay-handler/{{ shop_pay_handler_version }}/spec.md",
+          "schema": "https://shopify.dev/ucp/shop-pay-handler/{{ shop_pay_handler_version }}/schema.json",
           "available_instruments": [
             {"type": "shop_pay"}
           ]
@@ -1076,6 +1076,34 @@ the result in the UCP response:
 
 - **Discovery or version failure** → transport error with optional `continue_url`
 - **Capability negotiation failure** → UCP response with optional `continue_url`
+
+##### Response Discrimination
+
+Application-level UCP responses use `ucp.status` as the shape discriminator:
+
+- `"success"` (default when omitted) indicates that the response carries the
+  expected resource payload.
+- `"error"` indicates that the response carries an `ErrorResponse` (`ucp`,
+  `messages`, and optional `continue_url`) instead of a resource.
+
+**Business requirements:**
+
+- When returning a resource payload, a Business **MAY** omit `ucp.status`
+  (equivalent to `"success"`); when including it, the Business **MUST** set it
+  to `"success"`.
+- When returning an `ErrorResponse`, a Business **MUST** set `ucp.status` to
+  `"error"` and **MUST NOT** include resource payload fields (neither a full
+  nor a partial resource representation).
+
+**Platform requirements:**
+
+- A Platform **MUST** determine whether a response is a resource or an
+  `ErrorResponse` from `ucp.status` before interpreting domain fields, treating
+  an omitted `ucp.status` as `"success"`.
+- When `ucp.status` is `"error"`, a Platform **MUST** interpret the response as
+  an `ErrorResponse`, **MUST** tolerate and ignore unrecognized top-level
+  fields (for forward compatibility, as with all open UCP objects), and
+  **MUST NOT** treat unrecognized fields as resource state.
 
 ##### Error Codes
 
