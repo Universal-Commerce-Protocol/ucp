@@ -298,14 +298,22 @@ purchase)*" with full confidence in the attribution, amount, and allocation.
 Applied discounts are reflected in the core cart or checkout fields using two
 distinct total types:
 
-| Total Type       | When to Use                                               |
-| ---------------- | --------------------------------------------------------- |
-| `items_discount` | Discounts allocated to line items (`$.line_items[*]`)     |
-| `discount`       | Order-level discounts (shipping, fees, flat order amount) |
+| Total Type       | When to Use                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `items_discount` | Discounts allocated to top-level line items (`$.line_items[*]`, without `parent_id`) |
+| `discount`       | Order-level discounts (shipping, fees, flat order amount)                            |
 
-**Determining the type:** If a discount has `allocations` pointing to line
-items, it contributes to `items_discount`. Discounts without allocations, or
-with allocations to shipping/fees, contribute to `discount`.
+**Determining the type:** If a discount has `allocations` pointing to top-level
+line items, it contributes to `items_discount`. Discounts without allocations,
+or with allocations to shipping/fees, contribute to `discount`.
+
+`discounts.applied[]` reflects discounts accounted for in top-level `totals[]`.
+Businesses **MUST** target `discounts.applied[].allocations` to top-level line
+items (lines without `parent_id`) or order-level totals only, and **MUST NOT**
+include component-level discounts from a component's `totals[]` in
+`discounts.applied[]` (those are already reflected in the parent's `subtotal`;
+any checkout discount or code applying to a bundle allocates to the parent line
+item).
 
 | Discount Type        | Where Reflected                            |
 | -------------------- | ------------------------------------------ |
@@ -313,9 +321,10 @@ with allocations to shipping/fees, contribute to `discount`.
 | Order-level discount | `totals[type=discount]`                    |
 
 **Invariant:** `totals[type=items_discount].amount` equals
-`sum(line_items[].totals[type=items_discount].amount)`, summed over lines without
-`parent_id` only — line items carrying `parent_id` are a breakdown of their parent
-and MUST NOT be counted (see
+`sum(line_items[].totals[type=items_discount].amount)`, summed over top-level
+lines (lines without `parent_id`) only — because line items carrying
+`parent_id` are a breakdown of their parent, Businesses and Platforms
+**MUST NOT** count them in `totals[type=items_discount]` (see
 [Nested Line Items](../checkout/index.md#nested-line-items)).
 
 The `discounts.applied` array shows **what** was applied. The `totals[]` and

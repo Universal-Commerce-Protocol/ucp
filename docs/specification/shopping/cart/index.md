@@ -213,11 +213,10 @@ does not exist, has expired, or was canceled.
 
 ### Update Cart
 
-Performs a full replacement of the cart session. The platform **MUST** send
+Performs a full replacement of the cart session. The Platform **MUST** send
 the entire cart resource. The provided resource replaces the existing cart
-state on the business side. Platforms send parent line items only; businesses
-MUST ignore, and MUST NOT reject, line items carrying `parent_id` (see
-[Nested Line Items](../checkout/index.md#nested-line-items)).
+state on the Business side. For `line_items`, Cart follows
+[Checkout's nested line item submission rules](../checkout/index.md#submission).
 
 * [REST Binding](rest.md#update-cart)
 * [MCP Binding](mcp.md#update_cart)

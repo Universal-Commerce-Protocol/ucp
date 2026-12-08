@@ -1094,9 +1094,7 @@ general replacement rule does not apply during `complete_in_progress` because
 Update Checkout is not permitted; see
 [Accepted completion](#accepted-completion) for the frozen operation contract.
 
-Platforms send parent line items only; businesses MUST ignore, and MUST NOT
-reject, line items carrying `parent_id` (see
-[Nested Line Items](#nested-line-items)).
+For `line_items`, see [Nested Line Items — Submission](#submission).
 
 {{ method_fields('update_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 
@@ -1237,43 +1235,76 @@ requirements.
 `line_items[]` is flat. A line item carrying `parent_id` is a component of the
 line item with that `id`; the parent and its components together form a bundle
 — one purchasable unit, priced as a whole, composed of individually
-identifiable products.
+identifiable products. `parent_id` denotes Business-composed, non-additive
+bundle containment; Buyer-selectable additive add-ons (such as warranties or
+optional accessories) are out of scope for `parent_id`.
 
-`parent_id` MUST reference the `id` of a different line item in the same
-`line_items[]` array. Nesting is one level deep: a line item carrying
-`parent_id` MUST NOT be referenced as the `parent_id` of another line item.
+In a Business response, the Business **MUST** set `parent_id` to reference the
+`id` of a different top-level line item in the same `line_items[]` array, and
+**MUST NOT** nest deeper than one level (a line item carrying `parent_id`
+**MUST NOT** be referenced as another line item's `parent_id`). If a Platform
+receives a Business response with an invalid nesting graph (an unresolvable
+`parent_id`, a self-reference, or nesting deeper than one level), the Platform
+**MUST NOT** treat that line as an additive top-level charge and **MUST NOT**
+autonomously complete the checkout; the Platform **SHOULD** reject the checkout
+or escalate to the Buyer via `continue_url` unless the session is canceled or
+abandoned.
+
+When displaying components, Platforms **SHOULD** group them under their parent
+unless the display surface does not support grouping, in which case Platforms
+**MUST NOT** present component totals as separate additive charges alongside
+the parent.
 
 A component's `quantity` is the total quantity across all units of the parent
 bundle.
 
-Components describe what the buyer receives, not what the buyer additionally
-pays. Component `totals[]` are a breakdown of the parent's `totals[]`, never
-additive to them — the same containment contract that governs
+Components describe what the Buyer receives, not what the Buyer additionally
+pays. Component `totals[]` are an informational breakdown of the parent's
+`totals[]`, never additive to them — the same containment contract that governs
 [sub-lines](#sub-lines-lines) within a totals entry.
 
-**Invariant:** the sum of component `totals[type=total].amount` values MUST
-equal the bundle parent's `totals[type=subtotal].amount`.
+A Business **MAY** leave component `totals[]` empty or zero (`item.price` `0`)
+for unpriced components (such as opaque fixed-price kits or `$0` included
+items; standalone comparison values **MAY** use `item.list_price`). When a
+Business populates non-zero component totals, component
+`totals[type=total].amount` values **SHOULD** sum to the bundle parent's
+`totals[type=subtotal].amount` unless rounding or unallocated pricing prevents
+an exact partition. Platforms **MUST NOT** treat component `totals[]` as
+additive or substitute them for parent or checkout `totals[]`.
 
-For example, a business may discount an individual component and apply an
-additional discount to the bundle. The component's discounted amount contributes
+For example, a Business may discount an individual component and apply an
+additional discount to the bundle. The component's discounted total contributes
 to the bundle subtotal; the bundle discount then reduces that subtotal.
 
-Aggregation over `line_items[]` counts lines without `parent_id` only. Line items
-carrying `parent_id` MUST be excluded from `subtotal`, from `items_discount`,
-and from any platform verification sum; including them double-counts the
-bundle.
+Aggregation over `line_items[]` counts top-level lines (lines without
+`parent_id`) only. Businesses **MUST** exclude line items carrying `parent_id`
+from checkout `subtotal` and `items_discount`; Platforms **MUST** exclude them
+from any verification sum over `line_items[]`.
 
-`parent_id` establishes containment without asserting the nature of the
-relationship. This section defines the default semantics — bundle. A
-discriminator for other parent-child relationships is left to an extension.
+##### Referencing
+
+Because `line_items[]` is flat, JSONPath targets (`messages[].path`,
+`policies[].applies_to`) address only the specific line they select; targeting
+a parent line does not automatically cover its components.
+
+In fulfillment and Order references (`fulfillment.methods[].line_item_ids`,
+`groups[].line_item_ids`, `available_methods[].line_item_ids`, and Order
+`expectations`, `events`, and `adjustments`), a Business **MAY** reference
+either parent or component IDs (for example, component IDs for split
+shipments), and **MUST NOT** reference both a parent and its components for the
+same fulfillment scope, event, or adjustment. On Checkout updates, Platforms
+**SHOULD** preserve Business-assigned `fulfillment.methods[].line_item_ids`
+unless intentionally reassigning fulfillment.
 
 ##### Submission
 
-Update operations perform a full replacement of `line_items[]`. Platforms send
-parent line items only. Businesses MUST NOT reject a request carrying line
-items with `parent_id`; those entries are ignored, and the business composes
-the component structure in the response. The business is authoritative for
-component membership, structure, and pricing.
+Update operations perform a full replacement of `line_items[]`. Platforms
+**SHOULD** send top-level line items (lines without `parent_id`) only, unless
+echoing `line_items[]` from a prior response. Businesses **MUST** ignore
+schema-valid line items carrying `parent_id` on update and **MUST NOT** reject
+an otherwise valid request solely because they appear. The Business is
+authoritative for bundle composition and returns the resulting component
+structure in every response.
 
 Bundles are formed in one of two directions, both converging on the same
 steady state:
@@ -1284,9 +1315,14 @@ steady state:
 | Merge     | The constituent products as line items | A parent whose components are those line items |
 
 After the first response, subsequent requests address the parent: its `id` and
-`quantity` are the handle for the bundle. Businesses re-derive component
-structure when their inputs change; nothing here requires parentage to be
-recomputed on every request.
+`quantity` are the handle for the bundle. Platforms **SHOULD** preserve the
+parent's `id` on updates unless replacing or removing the bundle, and
+Businesses **MUST** accept a returned parent's `id` and `item.id` on subsequent
+updates (including for dynamically merged bundles). To request a component
+standalone (for example, dropping one item from a merged bundle), the Platform
+omits the parent and sends the desired item as a top-level line item without
+`parent_id`; the Business determines whether it is independently purchasable
+and communicates an unavailable outcome if not.
 
 ##### Example
 
@@ -1344,9 +1380,13 @@ checkout-level `subtotal` counts the parent only.
 
 Component totals sum to the bundle subtotal: `1800 + 3500 == 5300`. The mug's
 `200` discount is already reflected in that subtotal. The additional bundle
-discount gives `5300 - 500 == 4800`; the checkout counts the parent only.
+discount gives `5300 - 500 == 4800`; the checkout counts the parent only. When
+the [Discount extension](../extensions/discount.md) is active,
+`discounts.applied[]` attributes the `500` bundle discount on `li_kit` (shown as
+`-500` in `totals[]`); the mug's `200` discount is a component breakdown already
+reflected in `li_kit`'s `subtotal` and does not appear in `discounts.applied[]`.
 
-Raising the bundle quantity. The platform sends the parent only:
+Raising the bundle quantity. The Platform sends the parent only:
 
 <!-- ucp:example schema=shopping/checkout op=update direction=request -->
 ```json
@@ -1357,7 +1397,7 @@ Raising the bundle quantity. The platform sends the parent only:
 }
 ```
 
-The business returns the recomposed bundle:
+The Business returns the recomposed bundle:
 
 <!-- ucp:example schema=shopping/checkout op=read -->
 ```json
@@ -1556,9 +1596,11 @@ The `type` field is an open string — businesses MAY use values beyond the
 well-known set. Unknown types MUST include `display_text` (schema-enforced)
 and the sign on the amount is self-describing.
 
-Sums over `line_items[]` count lines without `parent_id` only — lines carrying
-`parent_id` are a breakdown of their parent and MUST NOT be counted again (see
-[Nested Line Items](#nested-line-items)).
+Sums over `line_items[]` count top-level lines (lines without `parent_id`)
+only. Because lines carrying `parent_id` are a breakdown of their parent,
+Businesses **MUST NOT** include them in `subtotal` or `items_discount`, and
+Platforms **MUST NOT** include them in verification sums over `line_items[]`
+(see [Nested Line Items](#nested-line-items)).
 
 #### Repeating Types
 

@@ -63,7 +63,7 @@
     },
     "parent_id": {
       "type": "string",
-      "description": "Identifier of the parent line item this entry is a component of — parent and components together form a bundle. Component totals are a breakdown of the parent's totals, never additive; order aggregate totals count lines without parent_id only."
+      "description": "Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from order aggregate totals."
     }
   }
 }
