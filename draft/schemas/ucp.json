@@ -120,15 +120,6 @@
           "description": "Preferred key-traversal order for sibling registry fields inside the root `ucp` envelope (`services`, `capabilities`, and `payment_handlers`).",
           "ucp_request": "omit"
         },
-        "status": {
-          "type": "string",
-          "enum": [
-            "success",
-            "error"
-          ],
-          "default": "success",
-          "description": "Application-level status of the UCP operation."
-        },
         "services": {
           "type": "object",
           "description": "Service registry keyed by reverse-domain name.",
@@ -170,21 +161,47 @@
         }
       }
     },
+    "response_base": {
+      "description": "Base UCP metadata for successful resource responses.",
+      "allOf": [
+        {
+          "properties": {
+            "version": {
+              "$ref": "#/$defs/version"
+            },
+            "status": {
+              "type": "string",
+              "const": "success",
+              "default": "success",
+              "description": "Application-level status of the UCP operation. Defaults to 'success' when omitted."
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/base"
+        }
+      ]
+    },
     "success": {
       "description": "UCP metadata with status 'success'. Use for response branches that carry the expected payload.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
-        },
-        {
           "properties": {
+            "version": {
+              "$ref": "#/$defs/version"
+            },
             "status": {
-              "const": "success"
+              "type": "string",
+              "const": "success",
+              "description": "Application-level status of the UCP operation."
             }
           },
           "required": [
             "status"
           ]
+        },
+        {
+          "$ref": "#/$defs/base"
         }
       ]
     },
@@ -192,17 +209,22 @@
       "description": "UCP metadata with status 'error'. Use for response branches that carry error information.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
-        },
-        {
           "properties": {
+            "version": {
+              "$ref": "#/$defs/version"
+            },
             "status": {
-              "const": "error"
+              "type": "string",
+              "const": "error",
+              "description": "Application-level status of the UCP operation."
             }
           },
           "required": [
             "status"
           ]
+        },
+        {
+          "$ref": "#/$defs/base"
         }
       ]
     },
@@ -298,7 +320,7 @@
       "description": "UCP metadata for checkout responses.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
+          "$ref": "#/$defs/response_base"
         },
         {
           "required": [
@@ -335,7 +357,7 @@
       "description": "UCP metadata for booking responses.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
+          "$ref": "#/$defs/response_base"
         },
         {
           "required": [
@@ -372,7 +394,7 @@
       "description": "UCP metadata for order responses. No payment handlers needed post-purchase.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
+          "$ref": "#/$defs/response_base"
         },
         {
           "properties": {
@@ -392,7 +414,7 @@
       "description": "UCP metadata for cart responses. No payment handlers needed pre-checkout.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
+          "$ref": "#/$defs/response_base"
         },
         {
           "properties": {
@@ -412,7 +434,7 @@
       "description": "UCP metadata for catalog responses.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
+          "$ref": "#/$defs/response_base"
         },
         {
           "properties": {
@@ -432,7 +454,7 @@
       "description": "UCP metadata for location responses.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
+          "$ref": "#/$defs/response_base"
         },
         {
           "properties": {
@@ -452,7 +474,7 @@
       "description": "UCP metadata for feed list and manifest documents.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
+          "$ref": "#/$defs/response_base"
         },
         {
           "properties": {
@@ -472,7 +494,7 @@
       "description": "UCP metadata for ask responses.",
       "allOf": [
         {
-          "$ref": "#/$defs/base"
+          "$ref": "#/$defs/response_base"
         },
         {
           "properties": {

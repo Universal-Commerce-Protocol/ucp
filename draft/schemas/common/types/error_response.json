@@ -8,7 +8,6 @@
     "ucp",
     "messages"
   ],
-  "additionalProperties": false,
   "properties": {
     "ucp": {
       "$ref": "https://ucp.dev/draft/schemas/ucp.json#/$defs/error",

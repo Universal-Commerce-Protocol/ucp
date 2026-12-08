@@ -948,6 +948,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#response-discrimination" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Response Discrimination
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#error-codes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6160,6 +6171,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#response-discrimination" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Response Discrimination
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#error-codes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8672,6 +8694,33 @@ the result in the UCP response:</p>
 <ul>
 <li><strong>Discovery or version failure</strong> → transport error with optional <code>continue_url</code></li>
 <li><strong>Capability negotiation failure</strong> → UCP response with optional <code>continue_url</code></li>
+</ul>
+<h5 id="response-discrimination">Response Discrimination<a class="headerlink" href="#response-discrimination" title="Permanent link">&para;</a></h5>
+<p>Application-level UCP responses use <code>ucp.status</code> as the shape discriminator:</p>
+<ul>
+<li><code>"success"</code> (default when omitted) indicates that the response carries the
+  expected resource payload.</li>
+<li><code>"error"</code> indicates that the response carries an <code>ErrorResponse</code> (<code>ucp</code>,
+  <code>messages</code>, and optional <code>continue_url</code>) instead of a resource.</li>
+</ul>
+<p><strong>Business requirements:</strong></p>
+<ul>
+<li>When returning a resource payload, a Business <strong>MAY</strong> omit <code>ucp.status</code>
+  (equivalent to <code>"success"</code>); when including it, the Business <strong>MUST</strong> set it
+  to <code>"success"</code>.</li>
+<li>When returning an <code>ErrorResponse</code>, a Business <strong>MUST</strong> set <code>ucp.status</code> to
+  <code>"error"</code> and <strong>MUST NOT</strong> include resource payload fields (neither a full
+  nor a partial resource representation).</li>
+</ul>
+<p><strong>Platform requirements:</strong></p>
+<ul>
+<li>A Platform <strong>MUST</strong> determine whether a response is a resource or an
+  <code>ErrorResponse</code> from <code>ucp.status</code> before interpreting domain fields, treating
+  an omitted <code>ucp.status</code> as <code>"success"</code>.</li>
+<li>When <code>ucp.status</code> is <code>"error"</code>, a Platform <strong>MUST</strong> interpret the response as
+  an <code>ErrorResponse</code>, <strong>MUST</strong> tolerate and ignore unrecognized top-level
+  fields (for forward compatibility, as with all open UCP objects), and
+  <strong>MUST NOT</strong> treat unrecognized fields as resource state.</li>
 </ul>
 <h5 id="error-codes">Error Codes<a class="headerlink" href="#error-codes" title="Permanent link">&para;</a></h5>
 <p><strong>Negotiation Errors:</strong></p>

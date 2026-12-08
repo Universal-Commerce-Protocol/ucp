@@ -5250,16 +5250,16 @@ consistent data structures when converting a cart to a checkout session.</p>
 <td style="text-align: left;">Version identifier in YYYY-MM-DD format.</td>
 </tr>
 <tr>
+<td style="text-align: left;">status</td>
+<td style="text-align: left;">string</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;"><strong>Constant = success</strong>. Application-level status of the UCP operation. Defaults to 'success' when omitted.</td>
+</tr>
+<tr>
 <td style="text-align: left;">map_order</td>
 <td style="text-align: left;">Map[string, Array[string]]</td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Preferred key-traversal order for sibling registry fields inside the root <code>ucp</code> envelope (<code>services</code>, <code>capabilities</code>, and <code>payment_handlers</code>).</td>
-</tr>
-<tr>
-<td style="text-align: left;">status</td>
-<td style="text-align: left;">string</td>
-<td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Application-level status of the UCP operation.<br><strong>Enum:</strong> <code>success</code>, <code>error</code></td>
 </tr>
 <tr>
 <td style="text-align: left;">services</td>

@@ -750,6 +750,23 @@ Discovery failures are transport errors — the required inputs could not be ret
 - **Discovery or version failure** → transport error with optional `continue_url`
 - **Capability negotiation failure** → UCP response with optional `continue_url`
 
+##### Response Discrimination
+
+Application-level UCP responses use `ucp.status` as the shape discriminator:
+
+- `"success"` (default when omitted) indicates that the response carries the expected resource payload.
+- `"error"` indicates that the response carries an `ErrorResponse` (`ucp`, `messages`, and optional `continue_url`) instead of a resource.
+
+**Business requirements:**
+
+- When returning a resource payload, a Business **MAY** omit `ucp.status` (equivalent to `"success"`); when including it, the Business **MUST** set it to `"success"`.
+- When returning an `ErrorResponse`, a Business **MUST** set `ucp.status` to `"error"` and **MUST NOT** include resource payload fields (neither a full nor a partial resource representation).
+
+**Platform requirements:**
+
+- A Platform **MUST** determine whether a response is a resource or an `ErrorResponse` from `ucp.status` before interpreting domain fields, treating an omitted `ucp.status` as `"success"`.
+- When `ucp.status` is `"error"`, a Platform **MUST** interpret the response as an `ErrorResponse`, **MUST** tolerate and ignore unrecognized top-level fields (for forward compatibility, as with all open UCP objects), and **MUST NOT** treat unrecognized fields as resource state.
+
 ##### Error Codes
 
 **Negotiation Errors:**
