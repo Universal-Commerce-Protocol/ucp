@@ -4134,6 +4134,39 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#location-search-search-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Location Search Response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#location-lookup-lookup-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Location Lookup Response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ask-ask-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ask Response
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -7617,6 +7650,39 @@
     <span class="md-ellipsis">
       
         Checkout
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#location-search-search-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Location Search Response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#location-lookup-lookup-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Location Lookup Response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ask-ask-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ask Response
       
     </span>
   </a>
@@ -11589,6 +11655,117 @@ within the UCP.</p>
 </tbody>
 </table>
 <hr />
+<h3 id="location-search-search-response">Location Search Response<a class="headerlink" href="#location-search-search-response" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Name</th>
+<th style="text-align: left;">Type</th>
+<th style="text-align: left;">Requirement</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">ucp</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#ucp-response-location-schema">UCP Location Response Schema</a></td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">UCP metadata for location responses.</td>
+</tr>
+<tr>
+<td style="text-align: left;">locations</td>
+<td style="text-align: left;">Array[<a href="/draft/specification/reference/#location">Location</a>]</td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">Locations matching the search criteria.</td>
+</tr>
+<tr>
+<td style="text-align: left;">pagination</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#pagination-response">Pagination Response</a></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Pagination information in responses.</td>
+</tr>
+<tr>
+<td style="text-align: left;">messages</td>
+<td style="text-align: left;">Array[<a href="/draft/specification/reference/#message">Message</a>]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Errors, warnings, or informational messages about the search results.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="location-lookup-lookup-response">Location Lookup Response<a class="headerlink" href="#location-lookup-lookup-response" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Name</th>
+<th style="text-align: left;">Type</th>
+<th style="text-align: left;">Requirement</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">ucp</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#ucp-response-location-schema">UCP Location Response Schema</a></td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">UCP metadata for location responses.</td>
+</tr>
+<tr>
+<td style="text-align: left;">locations</td>
+<td style="text-align: left;">Array[<a href="/draft/specification/reference/#location">Location</a>]</td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">Locations matching the requested identifiers and refinements. May contain fewer Locations if some identifiers do not resolve or their resolved Locations are filtered out, or more if one identifier resolves to multiple Locations. When multiple identifiers resolve to the same Location, one returned Location carries all corresponding <code>inputs</code> entries.</td>
+</tr>
+<tr>
+<td style="text-align: left;">messages</td>
+<td style="text-align: left;">Array[<a href="/draft/specification/reference/#message">Message</a>]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Errors, warnings, or informational messages about the requested Locations, including <code>batch_limit_applied</code> when the Business processes only its configured maximum number of identifiers.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ask-ask-response">Ask Response<a class="headerlink" href="#ask-ask-response" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Name</th>
+<th style="text-align: left;">Type</th>
+<th style="text-align: left;">Requirement</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">ucp</td>
+<td style="text-align: left;">UCP Ask Response Schema</td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">UCP metadata for ask responses.</td>
+</tr>
+<tr>
+<td style="text-align: left;">answer</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#description">Description</a></td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">Answer provided by the Business. Plain text is required; Markdown and HTML are optional alternative encodings.</td>
+</tr>
+<tr>
+<td style="text-align: left;">conversation</td>
+<td style="text-align: left;">object</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Business-issued conversation for multi-turn continuation. When returned, the business SHOULD retain its history until <code>expires_at</code> (or per its own policy) so a follow-up with the same <code>id</code> builds on it. An unresolved <code>id</code> starts a new conversation and is noted in <code>messages</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;">links</td>
+<td style="text-align: left;">Array[<a href="/draft/specification/reference/#link">Link</a>]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Optional links and references related to the answer. When a link refers to an addressable UCP resource, the Business SHOULD include its GID in the link's <code>id</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;">messages</td>
+<td style="text-align: left;">Array[<a href="/draft/specification/reference/#message">Message</a>]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Errors, warnings, or informational messages about the answer or its grounding.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="type-schemas">Type Schemas<a class="headerlink" href="#type-schemas" title="Permanent link">&para;</a></h2>
 <h3 id="actions">Actions<a class="headerlink" href="#actions" title="Permanent link">&para;</a></h3>
 <p>Outstanding extension-defined Action instances, keyed by reverse-domain Action type, not extension name.</p>

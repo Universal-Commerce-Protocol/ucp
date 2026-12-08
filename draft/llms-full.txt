@@ -6052,12 +6052,7 @@ Maps to the [Location Search](https://ucp.dev/draft/specification/common/locatio
 
 **Output**
 
-| Name       | Type                                                                                         | Requirement  | Description                                                           |
-| ---------- | -------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------- |
-| ucp        | [UCP Location Response Schema](/draft/specification/reference/#ucp-response-location-schema) | **Required** | UCP metadata for location responses.                                  |
-| locations  | Array\[[Location](/draft/specification/reference/#location)\]                                | **Required** | Locations matching the search criteria.                               |
-| pagination | [Pagination Response](/draft/specification/reference/#pagination-response)                   | Optional     | Cursor-based pagination for list operations.                          |
-| messages   | Array\[[Message](/draft/specification/reference/#message)\]                                  | Optional     | Errors, warnings, or informational messages about the search results. |
+This object MUST be one of the following types: [Location Search Search Response](/draft/specification/reference/#location-search-search-response), [Error Response](/draft/specification/reference/#error-response).
 
 #### Binding envelope example
 
@@ -6113,11 +6108,7 @@ Maps to the [Location Lookup](https://ucp.dev/draft/specification/common/locatio
 
 **Output**
 
-| Name      | Type                                                                                         | Requirement  | Description                                                                                                                                                                                                                                                                                                                                                    |
-| --------- | -------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ucp       | [UCP Location Response Schema](/draft/specification/reference/#ucp-response-location-schema) | **Required** | UCP metadata for location responses.                                                                                                                                                                                                                                                                                                                           |
-| locations | Array\[[Lookup Location](/draft/specification/common/location/rest/#lookup-location)\]       | **Required** | Locations matching the requested identifiers and refinements. May contain fewer Locations if some identifiers do not resolve or their resolved Locations are filtered out, or more if one identifier resolves to multiple Locations. When multiple identifiers resolve to the same Location, one returned Location carries all corresponding `inputs` entries. |
-| messages  | Array\[[Message](/draft/specification/reference/#message)\]                                  | Optional     | Errors, warnings, or informational messages about the requested Locations, including `batch_limit_applied` when the Business processes only its configured maximum number of identifiers.                                                                                                                                                                      |
+This object MUST be one of the following types: [Location Lookup Lookup Response](/draft/specification/reference/#location-lookup-lookup-response), [Error Response](/draft/specification/reference/#error-response).
 
 #### Binding envelope example
 
@@ -6977,13 +6968,7 @@ Maps to the [Ask](https://ucp.dev/draft/specification/common/ask/index.md) capab
 
 **Output**
 
-| Name         | Type                                                               | Requirement  | Description                                                                                                                                                                                                                                                                         |
-| ------------ | ------------------------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ucp          | UCP Ask Response Schema                                            | **Required** | UCP metadata for ask responses.                                                                                                                                                                                                                                                     |
-| answer       | [Description](/draft/specification/reference/#description)         | **Required** | Answer provided by the Business. Plain text is required; Markdown and HTML are optional alternative encodings.                                                                                                                                                                      |
-| conversation | [Conversation](/draft/specification/common/ask/rest/#conversation) | Optional     | Business-issued conversation for multi-turn continuation. When returned, the business SHOULD retain its history until `expires_at` (or per its own policy) so a follow-up with the same `id` builds on it. An unresolved `id` starts a new conversation and is noted in `messages`. |
-| links        | Array\[[Link](/draft/specification/reference/#link)\]              | Optional     | Optional links and references related to the answer. When a link refers to an addressable UCP resource, the Business SHOULD include its GID in the link's `id`.                                                                                                                     |
-| messages     | Array\[[Message](/draft/specification/reference/#message)\]        | Optional     | Errors, warnings, or informational messages about the answer or its grounding.                                                                                                                                                                                                      |
+This object MUST be one of the following types: [Ask Ask Response](/draft/specification/reference/#ask-ask-response), [Error Response](/draft/specification/reference/#error-response).
 
 #### Example
 
@@ -7175,7 +7160,9 @@ Use HTTP status codes for protocol-level issues that prevent request processing:
 
 ### Business Outcomes
 
-All application-level outcomes return HTTP 200 with the UCP envelope and a populated `answer`. Per-answer warnings or info notes ride in the optional `messages` array. See [Ask Overview](https://ucp.dev/draft/specification/common/ask/#messages-and-error-handling) for message semantics.
+Ask business outcomes return HTTP 200 with the UCP envelope and a populated `answer`. Per-answer warnings or info notes ride in the optional `messages` array. See [Ask Overview](https://ucp.dev/draft/specification/common/ask/#messages-and-error-handling) for message semantics.
+
+Capability-negotiation failures instead return the core UCP error result without `answer`, still using HTTP 200; see [Error Handling](https://ucp.dev/draft/specification/overview/#error-handling).
 
 #### Example: Answer with a Disclosure Warning
 
@@ -7251,7 +7238,7 @@ A conforming REST transport implementation **MUST**:
 1. When `dev.ucp.common.ask` is advertised in the Business's UCP profile, expose `POST /ask` under the `dev.ucp.common` service's REST `endpoint`.
 1. Validate request bodies against the [Ask schema](https://ucp.dev/draft/specification/common/ask/index.md).
 1. Return HTTP 200 for every well-formed, authorized, in-limits request; convey business outcomes through the `answer` and `messages` array, and use HTTP error status codes only for transport-level issues (authentication, rate limiting, unavailability, malformed input).
-1. Return a populated `answer` on every successful response. A "can't answer" outcome is a populated `answer` that states the limitation plainly, **not** an omitted field, error code, or non-2xx status.
+1. Return a populated `answer` for every Ask business outcome. A "can't answer" outcome is a populated `answer` that states the limitation plainly, **not** an omitted field, error code, or non-2xx status. Capability-negotiation failures instead return the core UCP error result without `answer`.
 
 # Ask - MCP Binding
 
@@ -7547,7 +7534,9 @@ Transport-level failures (authentication, rate limiting, unavailability) that pr
 
 ### Business Outcomes
 
-All application-level outcomes return a successful JSON-RPC result with the UCP envelope and a populated `answer`. Per-answer warnings or info notes ride in the optional `messages` array. See [Ask Overview](https://ucp.dev/draft/specification/common/ask/#messages-and-error-handling) for message semantics.
+Ask business outcomes return a successful JSON-RPC result with the UCP envelope and a populated `answer`. Per-answer warnings or info notes ride in the optional `messages` array. See [Ask Overview](https://ucp.dev/draft/specification/common/ask/#messages-and-error-handling) for message semantics.
+
+Capability-negotiation failures instead return the core UCP error result without `answer`; see [Error Handling](https://ucp.dev/draft/specification/overview/#error-handling).
 
 #### Example: Answer with a Disclosure Warning
 
@@ -7623,7 +7612,7 @@ A conforming MCP transport implementation **MUST**:
 1. When `dev.ucp.common.ask` is advertised in the Business's UCP profile, expose the `ask_business` tool at the `dev.ucp.common` service's MCP `endpoint`.
 1. Validate tool inputs against the [Ask schema](https://ucp.dev/draft/specification/common/ask/index.md).
 1. Return a successful JSON-RPC result for every well-formed, authorized, in-limits request; convey business outcomes through the `answer` and `messages` array, and use JSON-RPC errors only for transport-level issues (authentication, rate limiting, unavailability, malformed input).
-1. Return a populated `answer` on every successful response. A "can't answer" outcome is a populated `answer` that states the limitation plainly, **not** an omitted field, error code, or JSON-RPC error.
+1. Return a populated `answer` for every Ask business outcome. A "can't answer" outcome is a populated `answer` that states the limitation plainly, **not** an omitted field, error code, or JSON-RPC error. Capability-negotiation failures instead return the core UCP error result without `answer`.
 # Message Signatures
 
 # Message Signatures
@@ -18221,14 +18210,7 @@ Maps to the [Catalog Search](https://ucp.dev/draft/specification/shopping/catalo
 
 **Output**
 
-| Name       | Type                                                                                       | Requirement  | Description                                                                                                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ucp        | [UCP Catalog Response Schema](/draft/specification/reference/#ucp-response-catalog-schema) | **Required** | UCP metadata for catalog responses.                                                                                                                                                                    |
-| products   | Array\[[Product](/draft/specification/shopping/catalog/#product)\]                         | **Required** | Products matching the search criteria.                                                                                                                                                                 |
-| pagination | [Pagination Response](/draft/specification/reference/#pagination-response)                 | Optional     | Cursor-based pagination for list operations.                                                                                                                                                           |
-| actions    | [Actions](/draft/specification/reference/#actions)                                         | Optional     | Outstanding extension-defined Actions for this catalog search response.                                                                                                                                |
-| messages   | Array\[[Message](/draft/specification/reference/#message)\]                                | Optional     | Errors, warnings, or informational messages about the search results.                                                                                                                                  |
-| policies   | Array\[[Policy](/draft/specification/reference/#policy)\]                                  | Optional     | Policies (e.g., return/refund terms) that apply to the products in these search results. `applies_to` targets are relative to the response root; when absent or empty, refer to the URLs in `links[]`. |
+This object MUST be one of the following types: [Catalog Search Search Response](/draft/specification/shopping/catalog/rest/#catalog-search-search-response), [Error Response](/draft/specification/reference/#error-response).
 
 #### Example
 
@@ -18362,13 +18344,7 @@ The request body contains an array of identifiers and optional context that appl
 
 **Output**
 
-| Name     | Type                                                                                       | Requirement  | Description                                                                                                                                                                                     |
-| -------- | ------------------------------------------------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ucp      | [UCP Catalog Response Schema](/draft/specification/reference/#ucp-response-catalog-schema) | **Required** | UCP metadata for catalog responses.                                                                                                                                                             |
-| products | Array\[[Product](/draft/specification/shopping/catalog/#product)\]                         | **Required** | Products matching the requested identifiers. May contain fewer items if some identifiers not found, or more if identifiers match multiple products.                                             |
-| actions  | [Actions](/draft/specification/reference/#actions)                                         | Optional     | Outstanding extension-defined Actions for this catalog lookup response.                                                                                                                         |
-| messages | Array\[[Message](/draft/specification/reference/#message)\]                                | Optional     | Errors, warnings, or informational messages about the requested items.                                                                                                                          |
-| policies | Array\[[Policy](/draft/specification/reference/#policy)\]                                  | Optional     | Policies (e.g., return/refund terms) that apply to the products in this response. `applies_to` targets are relative to the response root; when absent or empty, refer to the URLs in `links[]`. |
+This object MUST be one of the following types: [Catalog Lookup Lookup Response](/draft/specification/shopping/catalog/rest/#catalog-lookup-lookup-response), [Error Response](/draft/specification/reference/#error-response).
 
 #### Example: Batch Lookup with Context
 
@@ -18866,6 +18842,27 @@ A product in a get_product response, extended with effective selections and avai
 | tags             | Array[string]                                                                      | Optional     | Product tags for categorization and search.                                                                                                                                                          |
 | metadata         | object                                                                             | Optional     | Business-defined custom data extending the standard product model.                                                                                                                                   |
 | selected         | Array\[[Selected Option](/draft/specification/shopping/catalog/#selected-option)\] | Optional     | Effective option selections that anchor the featured variant and availability signals. Required when the product has configurable options; may be empty or omitted for products with no option axes. |
+
+### Catalog Search Response
+
+| Name       | Type                                                                                       | Requirement  | Description                                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ucp        | [UCP Catalog Response Schema](/draft/specification/reference/#ucp-response-catalog-schema) | **Required** | UCP metadata for catalog responses.                                                                                                                                                                    |
+| products   | Array\[[Product](/draft/specification/shopping/catalog/#product)\]                         | **Required** | Products matching the search criteria.                                                                                                                                                                 |
+| pagination | [Pagination Response](/draft/specification/reference/#pagination-response)                 | Optional     | Pagination information in responses.                                                                                                                                                                   |
+| actions    | [Actions](/draft/specification/reference/#actions)                                         | Optional     | Outstanding extension-defined Actions for this catalog search response.                                                                                                                                |
+| messages   | Array\[[Message](/draft/specification/reference/#message)\]                                | Optional     | Errors, warnings, or informational messages about the search results.                                                                                                                                  |
+| policies   | Array\[[Policy](/draft/specification/reference/#policy)\]                                  | Optional     | Policies (e.g., return/refund terms) that apply to the products in these search results. `applies_to` targets are relative to the response root; when absent or empty, refer to the URLs in `links[]`. |
+
+### Catalog Lookup Response
+
+| Name     | Type                                                                                       | Requirement  | Description                                                                                                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ucp      | [UCP Catalog Response Schema](/draft/specification/reference/#ucp-response-catalog-schema) | **Required** | UCP metadata for catalog responses.                                                                                                                                                             |
+| products | Array\[[Product](/draft/specification/shopping/catalog/#product)\]                         | **Required** | Products matching the requested identifiers. May contain fewer items if some identifiers not found, or more if identifiers match multiple products.                                             |
+| actions  | [Actions](/draft/specification/reference/#actions)                                         | Optional     | Outstanding extension-defined Actions for this catalog lookup response.                                                                                                                         |
+| messages | Array\[[Message](/draft/specification/reference/#message)\]                                | Optional     | Errors, warnings, or informational messages about the requested items.                                                                                                                          |
+| policies | Array\[[Policy](/draft/specification/reference/#policy)\]                                  | Optional     | Policies (e.g., return/refund terms) that apply to the products in this response. `applies_to` targets are relative to the response root; when absent or empty, refer to the URLs in `links[]`. |
 
 ### Get Product Response
 
@@ -35994,6 +35991,33 @@ ______________________________________________________________________
 | order              | [Order Confirmation](/draft/specification/reference/#food-types-order-confirmation)          | Optional; omitted in requests                         | Details about an order created for this checkout session.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ______________________________________________________________________
+
+### Location Search Response
+
+| Name       | Type                                                                                         | Requirement  | Description                                                           |
+| ---------- | -------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------- |
+| ucp        | [UCP Location Response Schema](/draft/specification/reference/#ucp-response-location-schema) | **Required** | UCP metadata for location responses.                                  |
+| locations  | Array\[[Location](/draft/specification/reference/#location)\]                                | **Required** | Locations matching the search criteria.                               |
+| pagination | [Pagination Response](/draft/specification/reference/#pagination-response)                   | Optional     | Pagination information in responses.                                  |
+| messages   | Array\[[Message](/draft/specification/reference/#message)\]                                  | Optional     | Errors, warnings, or informational messages about the search results. |
+
+### Location Lookup Response
+
+| Name      | Type                                                                                         | Requirement  | Description                                                                                                                                                                                                                                                                                                                                                    |
+| --------- | -------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ucp       | [UCP Location Response Schema](/draft/specification/reference/#ucp-response-location-schema) | **Required** | UCP metadata for location responses.                                                                                                                                                                                                                                                                                                                           |
+| locations | Array\[[Location](/draft/specification/reference/#location)\]                                | **Required** | Locations matching the requested identifiers and refinements. May contain fewer Locations if some identifiers do not resolve or their resolved Locations are filtered out, or more if one identifier resolves to multiple Locations. When multiple identifiers resolve to the same Location, one returned Location carries all corresponding `inputs` entries. |
+| messages  | Array\[[Message](/draft/specification/reference/#message)\]                                  | Optional     | Errors, warnings, or informational messages about the requested Locations, including `batch_limit_applied` when the Business processes only its configured maximum number of identifiers.                                                                                                                                                                      |
+
+### Ask Response
+
+| Name         | Type                                                        | Requirement  | Description                                                                                                                                                                                                                                                                         |
+| ------------ | ----------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ucp          | UCP Ask Response Schema                                     | **Required** | UCP metadata for ask responses.                                                                                                                                                                                                                                                     |
+| answer       | [Description](/draft/specification/reference/#description)  | **Required** | Answer provided by the Business. Plain text is required; Markdown and HTML are optional alternative encodings.                                                                                                                                                                      |
+| conversation | object                                                      | Optional     | Business-issued conversation for multi-turn continuation. When returned, the business SHOULD retain its history until `expires_at` (or per its own policy) so a follow-up with the same `id` builds on it. An unresolved `id` starts a new conversation and is noted in `messages`. |
+| links        | Array\[[Link](/draft/specification/reference/#link)\]       | Optional     | Optional links and references related to the answer. When a link refers to an addressable UCP resource, the Business SHOULD include its GID in the link's `id`.                                                                                                                     |
+| messages     | Array\[[Message](/draft/specification/reference/#message)\] | Optional     | Errors, warnings, or informational messages about the answer or its grounding.                                                                                                                                                                                                      |
 
 ## Type Schemas
 

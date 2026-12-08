@@ -65,12 +65,7 @@ Maps to the [Location Search](https://ucp.dev/draft/specification/common/locatio
 
 **Output**
 
-| Name       | Type                                                                                         | Requirement  | Description                                                           |
-| ---------- | -------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------- |
-| ucp        | [UCP Location Response Schema](/draft/specification/reference/#ucp-response-location-schema) | **Required** | UCP metadata for location responses.                                  |
-| locations  | Array\[[Location](/draft/specification/reference/#location)\]                                | **Required** | Locations matching the search criteria.                               |
-| pagination | [Pagination Response](/draft/specification/reference/#pagination-response)                   | Optional     | Cursor-based pagination for list operations.                          |
-| messages   | Array\[[Message](/draft/specification/reference/#message)\]                                  | Optional     | Errors, warnings, or informational messages about the search results. |
+This object MUST be one of the following types: [Location Search Search Response](/draft/specification/reference/#location-search-search-response), [Error Response](/draft/specification/reference/#error-response).
 
 #### Binding envelope example
 
@@ -126,11 +121,7 @@ Maps to the [Location Lookup](https://ucp.dev/draft/specification/common/locatio
 
 **Output**
 
-| Name      | Type                                                                                         | Requirement  | Description                                                                                                                                                                                                                                                                                                                                                    |
-| --------- | -------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ucp       | [UCP Location Response Schema](/draft/specification/reference/#ucp-response-location-schema) | **Required** | UCP metadata for location responses.                                                                                                                                                                                                                                                                                                                           |
-| locations | Array\[[Lookup Location](/draft/specification/common/location/rest/#lookup-location)\]       | **Required** | Locations matching the requested identifiers and refinements. May contain fewer Locations if some identifiers do not resolve or their resolved Locations are filtered out, or more if one identifier resolves to multiple Locations. When multiple identifiers resolve to the same Location, one returned Location carries all corresponding `inputs` entries. |
-| messages  | Array\[[Message](/draft/specification/reference/#message)\]                                  | Optional     | Errors, warnings, or informational messages about the requested Locations, including `batch_limit_applied` when the Business processes only its configured maximum number of identifiers.                                                                                                                                                                      |
+This object MUST be one of the following types: [Location Lookup Lookup Response](/draft/specification/reference/#location-lookup-lookup-response), [Error Response](/draft/specification/reference/#error-response).
 
 #### Binding envelope example
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "UCP Common Service",
     "description": "Canonical MCP/JSON-RPC interface for UCP Common services, including Ask and Location discovery. Schema references are logical pointers - actual payload shape is determined by negotiated capabilities.\n\n**Endpoint Resolution:** This spec defines methods only. The endpoint URL MUST be obtained from the Business's discovery profile at `/.well-known/ucp` under `services[\"dev.ucp.common\"][transport=mcp].endpoint`. The server entry below is a placeholder for tooling compatibility.",
-    "version": "2026-12-07"
+    "version": "2026-12-08"
   },
   "servers": [
     {
@@ -20,6 +20,36 @@
   ],
   "components": {
     "schemas": {
+      "location_search_result": {
+        "oneOf": [
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/location_search.json#/$defs/search_response"
+          },
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/types/error_response.json"
+          }
+        ]
+      },
+      "location_lookup_result": {
+        "oneOf": [
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/location_lookup.json#/$defs/lookup_response"
+          },
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/types/error_response.json"
+          }
+        ]
+      },
+      "ask_result": {
+        "oneOf": [
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/ask.json#/$defs/ask_response"
+          },
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/types/error_response.json"
+          }
+        ]
+      },
       "meta": {
         "type": "object",
         "description": "Request metadata mapping to UCP standard headers.",
@@ -75,7 +105,7 @@
       "result": {
         "name": "response",
         "schema": {
-          "$ref": "https://ucp.dev/draft/schemas/common/location_search.json#/$defs/search_response"
+          "$ref": "#/components/schemas/location_search_result"
         }
       }
     },
@@ -102,7 +132,7 @@
       "result": {
         "name": "response",
         "schema": {
-          "$ref": "https://ucp.dev/draft/schemas/common/location_lookup.json#/$defs/lookup_response"
+          "$ref": "#/components/schemas/location_lookup_result"
         }
       }
     },
@@ -129,7 +159,7 @@
       "result": {
         "name": "response",
         "schema": {
-          "$ref": "https://ucp.dev/draft/schemas/common/ask.json#/$defs/ask_response"
+          "$ref": "#/components/schemas/ask_result"
         }
       }
     }

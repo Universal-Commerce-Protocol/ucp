@@ -168,6 +168,33 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
+### Location Search Response
+
+| Name       | Type                                                                                         | Requirement  | Description                                                           |
+| ---------- | -------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------- |
+| ucp        | [UCP Location Response Schema](/draft/specification/reference/#ucp-response-location-schema) | **Required** | UCP metadata for location responses.                                  |
+| locations  | Array\[[Location](/draft/specification/reference/#location)\]                                | **Required** | Locations matching the search criteria.                               |
+| pagination | [Pagination Response](/draft/specification/reference/#pagination-response)                   | Optional     | Pagination information in responses.                                  |
+| messages   | Array\[[Message](/draft/specification/reference/#message)\]                                  | Optional     | Errors, warnings, or informational messages about the search results. |
+
+### Location Lookup Response
+
+| Name      | Type                                                                                         | Requirement  | Description                                                                                                                                                                                                                                                                                                                                                    |
+| --------- | -------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ucp       | [UCP Location Response Schema](/draft/specification/reference/#ucp-response-location-schema) | **Required** | UCP metadata for location responses.                                                                                                                                                                                                                                                                                                                           |
+| locations | Array\[[Location](/draft/specification/reference/#location)\]                                | **Required** | Locations matching the requested identifiers and refinements. May contain fewer Locations if some identifiers do not resolve or their resolved Locations are filtered out, or more if one identifier resolves to multiple Locations. When multiple identifiers resolve to the same Location, one returned Location carries all corresponding `inputs` entries. |
+| messages  | Array\[[Message](/draft/specification/reference/#message)\]                                  | Optional     | Errors, warnings, or informational messages about the requested Locations, including `batch_limit_applied` when the Business processes only its configured maximum number of identifiers.                                                                                                                                                                      |
+
+### Ask Response
+
+| Name         | Type                                                        | Requirement  | Description                                                                                                                                                                                                                                                                         |
+| ------------ | ----------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ucp          | UCP Ask Response Schema                                     | **Required** | UCP metadata for ask responses.                                                                                                                                                                                                                                                     |
+| answer       | [Description](/draft/specification/reference/#description)  | **Required** | Answer provided by the Business. Plain text is required; Markdown and HTML are optional alternative encodings.                                                                                                                                                                      |
+| conversation | object                                                      | Optional     | Business-issued conversation for multi-turn continuation. When returned, the business SHOULD retain its history until `expires_at` (or per its own policy) so a follow-up with the same `id` builds on it. An unresolved `id` starts a new conversation and is noted in `messages`. |
+| links        | Array\[[Link](/draft/specification/reference/#link)\]       | Optional     | Optional links and references related to the answer. When a link refers to an addressable UCP resource, the Business SHOULD include its GID in the link's `id`.                                                                                                                     |
+| messages     | Array\[[Message](/draft/specification/reference/#message)\] | Optional     | Errors, warnings, or informational messages about the answer or its grounding.                                                                                                                                                                                                      |
+
 ## Type Schemas
 
 ### Actions

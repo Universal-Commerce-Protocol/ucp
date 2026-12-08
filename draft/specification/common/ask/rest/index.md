@@ -57,13 +57,7 @@ Maps to the [Ask](https://ucp.dev/draft/specification/common/ask/index.md) capab
 
 **Output**
 
-| Name         | Type                                                               | Requirement  | Description                                                                                                                                                                                                                                                                         |
-| ------------ | ------------------------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ucp          | UCP Ask Response Schema                                            | **Required** | UCP metadata for ask responses.                                                                                                                                                                                                                                                     |
-| answer       | [Description](/draft/specification/reference/#description)         | **Required** | Answer provided by the Business. Plain text is required; Markdown and HTML are optional alternative encodings.                                                                                                                                                                      |
-| conversation | [Conversation](/draft/specification/common/ask/rest/#conversation) | Optional     | Business-issued conversation for multi-turn continuation. When returned, the business SHOULD retain its history until `expires_at` (or per its own policy) so a follow-up with the same `id` builds on it. An unresolved `id` starts a new conversation and is noted in `messages`. |
-| links        | Array\[[Link](/draft/specification/reference/#link)\]              | Optional     | Optional links and references related to the answer. When a link refers to an addressable UCP resource, the Business SHOULD include its GID in the link's `id`.                                                                                                                     |
-| messages     | Array\[[Message](/draft/specification/reference/#message)\]        | Optional     | Errors, warnings, or informational messages about the answer or its grounding.                                                                                                                                                                                                      |
+This object MUST be one of the following types: [Ask Ask Response](/draft/specification/reference/#ask-ask-response), [Error Response](/draft/specification/reference/#error-response).
 
 #### Example
 
@@ -255,7 +249,9 @@ Use HTTP status codes for protocol-level issues that prevent request processing:
 
 ### Business Outcomes
 
-All application-level outcomes return HTTP 200 with the UCP envelope and a populated `answer`. Per-answer warnings or info notes ride in the optional `messages` array. See [Ask Overview](https://ucp.dev/draft/specification/common/ask/#messages-and-error-handling) for message semantics.
+Ask business outcomes return HTTP 200 with the UCP envelope and a populated `answer`. Per-answer warnings or info notes ride in the optional `messages` array. See [Ask Overview](https://ucp.dev/draft/specification/common/ask/#messages-and-error-handling) for message semantics.
+
+Capability-negotiation failures instead return the core UCP error result without `answer`, still using HTTP 200; see [Error Handling](https://ucp.dev/draft/specification/overview/#error-handling).
 
 #### Example: Answer with a Disclosure Warning
 
@@ -331,4 +327,4 @@ A conforming REST transport implementation **MUST**:
 1. When `dev.ucp.common.ask` is advertised in the Business's UCP profile, expose `POST /ask` under the `dev.ucp.common` service's REST `endpoint`.
 1. Validate request bodies against the [Ask schema](https://ucp.dev/draft/specification/common/ask/index.md).
 1. Return HTTP 200 for every well-formed, authorized, in-limits request; convey business outcomes through the `answer` and `messages` array, and use HTTP error status codes only for transport-level issues (authentication, rate limiting, unavailability, malformed input).
-1. Return a populated `answer` on every successful response. A "can't answer" outcome is a populated `answer` that states the limitation plainly, **not** an omitted field, error code, or non-2xx status.
+1. Return a populated `answer` for every Ask business outcome. A "can't answer" outcome is a populated `answer` that states the limitation plainly, **not** an omitted field, error code, or non-2xx status. Capability-negotiation failures instead return the core UCP error result without `answer`.

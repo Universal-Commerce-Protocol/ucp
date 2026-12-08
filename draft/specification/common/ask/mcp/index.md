@@ -292,7 +292,9 @@ Transport-level failures (authentication, rate limiting, unavailability) that pr
 
 ### Business Outcomes
 
-All application-level outcomes return a successful JSON-RPC result with the UCP envelope and a populated `answer`. Per-answer warnings or info notes ride in the optional `messages` array. See [Ask Overview](https://ucp.dev/draft/specification/common/ask/#messages-and-error-handling) for message semantics.
+Ask business outcomes return a successful JSON-RPC result with the UCP envelope and a populated `answer`. Per-answer warnings or info notes ride in the optional `messages` array. See [Ask Overview](https://ucp.dev/draft/specification/common/ask/#messages-and-error-handling) for message semantics.
+
+Capability-negotiation failures instead return the core UCP error result without `answer`; see [Error Handling](https://ucp.dev/draft/specification/overview/#error-handling).
 
 #### Example: Answer with a Disclosure Warning
 
@@ -368,4 +370,4 @@ A conforming MCP transport implementation **MUST**:
 1. When `dev.ucp.common.ask` is advertised in the Business's UCP profile, expose the `ask_business` tool at the `dev.ucp.common` service's MCP `endpoint`.
 1. Validate tool inputs against the [Ask schema](https://ucp.dev/draft/specification/common/ask/index.md).
 1. Return a successful JSON-RPC result for every well-formed, authorized, in-limits request; convey business outcomes through the `answer` and `messages` array, and use JSON-RPC errors only for transport-level issues (authentication, rate limiting, unavailability, malformed input).
-1. Return a populated `answer` on every successful response. A "can't answer" outcome is a populated `answer` that states the limitation plainly, **not** an omitted field, error code, or JSON-RPC error.
+1. Return a populated `answer` for every Ask business outcome. A "can't answer" outcome is a populated `answer` that states the limitation plainly, **not** an omitted field, error code, or JSON-RPC error. Capability-negotiation failures instead return the core UCP error result without `answer`.

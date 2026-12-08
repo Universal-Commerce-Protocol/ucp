@@ -4904,10 +4904,13 @@ prevent request processing are returned as JSON-RPC <code>error</code>. See the
 <a href="../../../overview/#error-codes">Core Specification</a> for the complete error code
 registry and JSON-RPC error code mappings.</p>
 <h3 id="business-outcomes">Business Outcomes<a class="headerlink" href="#business-outcomes" title="Permanent link">&para;</a></h3>
-<p>All application-level outcomes return a successful JSON-RPC result with the UCP
-envelope and a populated <code>answer</code>. Per-answer warnings or info notes ride in
-the optional <code>messages</code> array. See
+<p>Ask business outcomes return a successful JSON-RPC result with the UCP envelope
+and a populated <code>answer</code>. Per-answer warnings or info notes ride in the optional
+<code>messages</code> array. See
 <a href="../#messages-and-error-handling">Ask Overview</a> for message semantics.</p>
+<p>Capability-negotiation failures instead return the core UCP error result without
+<code>answer</code>; see
+<a href="../../../overview/#error-handling">Error Handling</a>.</p>
 <h4 id="example-answer-with-a-disclosure-warning">Example: Answer with a Disclosure Warning<a class="headerlink" href="#example-answer-with-a-disclosure-warning" title="Permanent link">&para;</a></h4>
 <p>When an answer touches on a regulated disclosure (allergens, safety, legal),
 the binding disclosure is referenced as a warning with
@@ -5044,9 +5047,10 @@ defers to the binding source.</p>
    in-limits request; convey business outcomes through the <code>answer</code> and
    <code>messages</code> array, and use JSON-RPC errors only for transport-level issues
    (authentication, rate limiting, unavailability, malformed input).</li>
-<li>Return a populated <code>answer</code> on every successful response. A "can't answer"
+<li>Return a populated <code>answer</code> for every Ask business outcome. A "can't answer"
    outcome is a populated <code>answer</code> that states the limitation plainly, <strong>not</strong>
-   an omitted field, error code, or JSON-RPC error.</li>
+   an omitted field, error code, or JSON-RPC error. Capability-negotiation
+   failures instead return the core UCP error result without <code>answer</code>.</li>
 </ol>
 
 

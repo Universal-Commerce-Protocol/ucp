@@ -3,7 +3,7 @@
   "info": {
     "title": "UCP Common Service",
     "description": "Canonical REST interface for UCP Common services, including Ask and Location discovery. Schema references are logical pointers - actual payload shape is determined by negotiated capabilities.\n\n**Endpoint Resolution:** This spec defines operations only. The base URL MUST be obtained from the Business's discovery profile at `/.well-known/ucp` under `services[\"dev.ucp.common\"][transport=rest].endpoint`. The `{endpoint}` server variable below is a placeholder for tooling compatibility.",
-    "version": "2026-12-07"
+    "version": "2026-12-08"
   },
   "servers": [
     {
@@ -406,19 +406,40 @@
         "$ref": "https://ucp.dev/draft/schemas/common/location_search.json#/$defs/search_request"
       },
       "location_search_response": {
-        "$ref": "https://ucp.dev/draft/schemas/common/location_search.json#/$defs/search_response"
+        "oneOf": [
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/location_search.json#/$defs/search_response"
+          },
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/types/error_response.json"
+          }
+        ]
       },
       "location_lookup_request": {
         "$ref": "https://ucp.dev/draft/schemas/common/location_lookup.json#/$defs/lookup_request"
       },
       "location_lookup_response": {
-        "$ref": "https://ucp.dev/draft/schemas/common/location_lookup.json#/$defs/lookup_response"
+        "oneOf": [
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/location_lookup.json#/$defs/lookup_response"
+          },
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/types/error_response.json"
+          }
+        ]
       },
       "ask_request": {
         "$ref": "https://ucp.dev/draft/schemas/common/ask.json#/$defs/ask_request"
       },
       "ask_response": {
-        "$ref": "https://ucp.dev/draft/schemas/common/ask.json#/$defs/ask_response"
+        "oneOf": [
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/ask.json#/$defs/ask_response"
+          },
+          {
+            "$ref": "https://ucp.dev/draft/schemas/common/types/error_response.json"
+          }
+        ]
       }
     }
   }

@@ -4849,42 +4849,7 @@ Location capabilities through their UCP profile at <code>/.well-known/ucp</code>
 </tbody>
 </table>
 <p><strong>Output</strong></p>
-<table>
-<thead>
-<tr>
-<th style="text-align: left;">Name</th>
-<th style="text-align: left;">Type</th>
-<th style="text-align: left;">Requirement</th>
-<th style="text-align: left;">Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;">ucp</td>
-<td style="text-align: left;"><a href="/draft/specification/reference/#ucp-response-location-schema">UCP Location Response Schema</a></td>
-<td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">UCP metadata for location responses.</td>
-</tr>
-<tr>
-<td style="text-align: left;">locations</td>
-<td style="text-align: left;">Array[<a href="/draft/specification/reference/#location">Location</a>]</td>
-<td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Locations matching the search criteria.</td>
-</tr>
-<tr>
-<td style="text-align: left;">pagination</td>
-<td style="text-align: left;"><a href="/draft/specification/reference/#pagination-response">Pagination Response</a></td>
-<td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Cursor-based pagination for list operations.</td>
-</tr>
-<tr>
-<td style="text-align: left;">messages</td>
-<td style="text-align: left;">Array[<a href="/draft/specification/reference/#message">Message</a>]</td>
-<td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Errors, warnings, or informational messages about the search results.</td>
-</tr>
-</tbody>
-</table>
+<p>This object MUST be one of the following types: <a href="/draft/specification/reference/#location-search-search-response">Location Search Search Response</a>, <a href="/draft/specification/reference/#error-response">Error Response</a>.</p>
 <h4 id="binding-envelope-example">Binding envelope example<a class="headerlink" href="#binding-envelope-example" title="Permanent link">&para;</a></h4>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="request" name="__tabbed_1" type="radio" /><input id="response" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="request">Request</label><label for="response">Response</label></div>
 <div class="tabbed-content">
@@ -4980,36 +4945,7 @@ Location capabilities through their UCP profile at <code>/.well-known/ucp</code>
 </tbody>
 </table>
 <p><strong>Output</strong></p>
-<table>
-<thead>
-<tr>
-<th style="text-align: left;">Name</th>
-<th style="text-align: left;">Type</th>
-<th style="text-align: left;">Requirement</th>
-<th style="text-align: left;">Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;">ucp</td>
-<td style="text-align: left;"><a href="/draft/specification/reference/#ucp-response-location-schema">UCP Location Response Schema</a></td>
-<td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">UCP metadata for location responses.</td>
-</tr>
-<tr>
-<td style="text-align: left;">locations</td>
-<td style="text-align: left;">Array[<a href="/draft/specification/common/location/rest/#lookup-location">Lookup Location</a>]</td>
-<td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Locations matching the requested identifiers and refinements. May contain fewer Locations if some identifiers do not resolve or their resolved Locations are filtered out, or more if one identifier resolves to multiple Locations. When multiple identifiers resolve to the same Location, one returned Location carries all corresponding <code>inputs</code> entries.</td>
-</tr>
-<tr>
-<td style="text-align: left;">messages</td>
-<td style="text-align: left;">Array[<a href="/draft/specification/reference/#message">Message</a>]</td>
-<td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Errors, warnings, or informational messages about the requested Locations, including <code>batch_limit_applied</code> when the Business processes only its configured maximum number of identifiers.</td>
-</tr>
-</tbody>
-</table>
+<p>This object MUST be one of the following types: <a href="/draft/specification/reference/#location-lookup-lookup-response">Location Lookup Lookup Response</a>, <a href="/draft/specification/reference/#error-response">Error Response</a>.</p>
 <h4 id="binding-envelope-example_1">Binding envelope example<a class="headerlink" href="#binding-envelope-example_1" title="Permanent link">&para;</a></h4>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="request_1" name="__tabbed_2" type="radio" /><input id="response_1" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="request_1">Request</label><label for="response_1">Response</label></div>
 <div class="tabbed-content">
