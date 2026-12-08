@@ -772,10 +772,8 @@ def check_coverage(example, schema: dict, path: str = "$") -> list[str]:
 # -----------------------------------------------------------
 
 _schema_cache: dict[tuple, dict] = {}
-# Blocks are validated on worker threads, so two misses for the same key
-# would otherwise spawn the same resolve twice. Holding the lock across the
-# subprocess call keeps it to exactly one resolve per key.
 _schema_cache_lock = threading.Lock()
+_schema_key_locks: dict[tuple, threading.Lock] = {}
 
 UCP_SCHEMA_MISSING = (
   "ucp-schema not found on PATH. Install it with"
@@ -813,6 +811,14 @@ def resolve_schema(
   with _schema_cache_lock:
     if key in _schema_cache:
       return _schema_cache[key]
+    key_lock = _schema_key_locks.setdefault(key, threading.Lock())
+
+  # Only equal keys share an in-flight resolver; unrelated schemas may
+  # resolve concurrently and cached reads never wait for their subprocesses.
+  with key_lock:
+    with _schema_cache_lock:
+      if key in _schema_cache:
+        return _schema_cache[key]
 
     full_path = schema_base / f"{schema_path}.json"
     result = run_ucp_schema(
@@ -836,7 +842,8 @@ def resolve_schema(
         f" {result.stderr.strip()}"
       )
     schema = json.loads(result.stdout)
-    _schema_cache[key] = schema
+    with _schema_cache_lock:
+      _schema_cache[key] = schema
     return schema
 
 
