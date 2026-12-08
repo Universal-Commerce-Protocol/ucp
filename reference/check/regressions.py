@@ -345,7 +345,7 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
       "create_checkout",
       {"cart_id": cart["id"], "discounts": inline["discounts"]},
     )
-    expect("discounts" not in checkout, "core: unnegotiated discounts leaked")
+    expect("discounts" not in checkout, "core: discounts without the extension")
     expect(
       checkout["line_items"] == cart["line_items"],
       "core: cart items changed",
