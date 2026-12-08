@@ -214,11 +214,11 @@ Completing a checkout under these obligations is the buyer's agreement to the re
 
 ### Payment eligibility
 
-Recurring orders are paid with instruments the Business can charge after completion. Checkout already requires a Business to filter the payment handlers it offers to the context of the cart, and names subscriptions as the example. The single instrument pays this order and is **retained** for the recurring orders, and that filter is the whole rule. A complete request for a checkout that carries a subscription policy **MUST** include an instrument the Business can charge after completion, even where the checkout `total` is `0`; the Business rejects one without it with `payment_failed` at `$.payment.instruments`.
+Recurring orders are paid with instruments the Business can charge after completion. Checkout already requires a Business to filter the payment handlers it offers to the context of the cart, and names subscriptions as the example. Without [Split Payments](https://ucp.dev/draft/specification/payment/extensions/split-payments/index.md), the single instrument pays this order and is **retained** for the recurring orders, and that filter is the whole rule. A complete request for a checkout that carries a subscription policy **MUST** include an instrument the Business can charge after completion, even where the checkout `total` is `0`; the Business rejects one without it with `payment_failed` at `$.payment.instruments`.
 
-A checkout that carries a subscription policy **MUST** be funded by a single instrument; the Business rejects a submission of more than one the same way. [Split Payments](https://ucp.dev/draft/specification/payment/extensions/split-payments/index.md) composes with a checkout that carries no subscription policy, and not otherwise.
+With Split Payments, recurring orders are [later charges](https://ucp.dev/draft/specification/payment/extensions/split-payments/#later-charges): the instruments submitted without an `amount` that the Business can charge after completion are retained, in allocation priority order, and each recurring order is paid from them as Split Payments allocates a later charge. An instrument submitted with an `amount`, or one the Business can charge at completion only, pays toward this order only and is never used for a recurring order. A submission with no instrument that can be retained is rejected, as Split Payments defines. Where the profile's combinations admit one that cannot fund the recurring orders, the Business narrows them for the checkout, as [per-checkout combinations](https://ucp.dev/draft/specification/payment/extensions/split-payments/#per-checkout-combinations) define. The Business **MUST** process each retained instrument even where it contributes nothing to this order; its contribution is `0`, as Split Payments reports any open-amount instrument that contributes nothing.
 
-A Platform **MUST** treat the handlers in each response as authoritative, and re-read them after any change that adds or removes a subscription policy. How a handler stores an instrument, and how a payment for a recurring order is executed or recovers from a decline, are payment-handler and order-lifecycle behavior, outside this extension.
+A Platform **MUST** treat the handlers and `allowed_combinations` in each response as authoritative, and re-read them after any change that adds or removes a subscription policy. How a handler stores an instrument, and how a payment for a recurring order is executed or recovers from a decline, are payment-handler and order-lifecycle behavior, outside this extension.
 
 ## Selecting an option
 
@@ -261,6 +261,8 @@ Payment terms answer when the current purchase is paid; a purchase option answer
 A free trial has a `price` of `0`, and its first schedule's `starts_at` is the end of the trial: nothing is owed for today's order, and no payment term is involved. The buyer cancels through the Business, as for any subscription; payment terms defines no cancellation through UCP, and this extension adds none.
 
 An option whose current purchase depends on a payment term **MUST NOT** be offered unless `dev.ucp.common.payment.terms` is active for the checkout.
+
+A payment term's later schedules and the recurring orders are both later charges, paid from the instruments submitted without an `amount` in array order, as [Split Payments](https://ucp.dev/draft/specification/payment/extensions/split-payments/#later-charges) defines.
 
 ### Nested line items
 
@@ -308,7 +310,7 @@ Businesses **MUST**:
 - Honor a selection only on the line it is sent for; never add, remove, or change other lines as a consequence of a selection.
 - Shape responses to Platforms that have not negotiated this extension so that no variant appears ordinarily purchasable when it is not.
 - Carry the selected option onto the Order line as `purchase_option`, with its `schedules` as agreed, and the line's subscription policy and disclosure onto the Order.
-- Require a single instrument it can charge after completion on every checkout that carries a subscription policy, even where the `total` is `0`.
+- Require an instrument it can charge after completion on every checkout that carries a subscription policy, even where the `total` is `0`. Where Split Payments is active, retain the instruments submitted without an `amount` that it can charge after completion, in the submitted order, and pay for recurring orders only from them.
 
 Platforms **MUST**:
 
@@ -317,6 +319,7 @@ Platforms **MUST**:
 - Re-render from the Business response after a selection.
 - Treat the selected option's `schedules` and the line's subscription policy as the terms the buyer is agreeing to, and unselected options' `schedules` as indicative.
 - Meet the [Platform obligations](#platform-obligations) for every subscription disclosure.
+- Submit the instruments meant to pay for the recurring orders without an `amount`, in the order the buyer prefers them, matching the `allowed_combinations` resolved for the checkout.
 
 Platforms **SHOULD**:
 
@@ -907,6 +910,89 @@ A filter pack every two weeks for one year. One schedule, whose `ends_at` marks 
   "links": [ ... ]
 }
 ```
+
+### Checkout: which instruments are kept
+
+A one-time mug and a coffee subscription, $30.00 today. Because the checkout includes a subscription, the Business narrows the combinations it resolves for the checkout: gift cards alone would cover today's order but cannot be charged after completion, so it lists them in an `immediate` group and every combination it returns requires a card.
+
+```json
+{
+  "ucp": {
+    "version": "draft",
+    "status": "success",
+    "capabilities": {
+      "dev.ucp.shopping.checkout": [{ "version": "draft" }],
+      "dev.ucp.shopping.purchase_options": [{ "version": "draft" }],
+      "dev.ucp.common.payment.split_payments": [
+        {
+          "version": "draft",
+          "config": {
+            "allowed_combinations": [
+              [
+                { "types": ["gift_card"], "max": 2, "schedule_type": "immediate" },
+                { "types": ["card"], "min": 1, "max": 1 }
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "payment_handlers": { ... }
+  }
+}
+```
+
+The instruments kept for the recurring orders are the ones submitted without an `amount` that the Business can charge after completion. The buyer pays with a gift card and a card. The gift card can be charged at completion only, so it is never kept; here the Platform states an `amount` on it, within today's total. The card is submitted without one and is retained.
+
+```json
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_gc_1",
+        "handler_id": "example_handler_1",
+        "type": "gift_card",
+        "credential": { "type": "gift_card", "token": "gc_abc123" },
+        "amount": 3000
+      },
+      {
+        "id": "pi_card_1",
+        "handler_id": "example_handler_1",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_visa_xxxx" }
+      }
+    ]
+  }
+}
+```
+
+The gift card covers this order and is never charged again. The card contributes nothing today; the Business verifies and retains it for the recurring orders, and its contribution is `0`, as for a gift card with no balance.
+
+The same lever works between two cards. The buyer has two cards, either of which the Business could charge later, and wants the first used for this purchase only. The Platform states the whole total as its `amount` and leaves the second card without one:
+
+```json
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_card_1",
+        "handler_id": "example_handler_1",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_visa_xxxx" },
+        "amount": 3000
+      },
+      {
+        "id": "pi_card_2",
+        "handler_id": "example_handler_1",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_mc_yyyy" }
+      }
+    ]
+  }
+}
+```
+
+The first card pays this order and is never used for a recurring order, because its `amount` bounds it to this order. The second contributes nothing today, is verified and retained, and pays every recurring order. Had the Platform submitted both without an `amount`, the first would have paid this order and both would have been retained, in that order.
 
 ### Switching back to one-time
 

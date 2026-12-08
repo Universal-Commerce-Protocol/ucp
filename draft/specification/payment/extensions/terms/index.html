@@ -4774,15 +4774,18 @@ treat the set in each response as authoritative for that response alone. A
 handler that must be initialized with the amount and timing it will charge
 cannot be prepared before the term is agreed, and <strong>MAY</strong> cease to be offered
 once it is.</p>
-<p>The instrument funding a term is charged once for each of that term's
-schedules, and <strong>MUST</strong> be capable of every one of them. A Business <strong>MUST NOT</strong>
-advertise an instrument that cannot fund every schedule of the selected term,
-and <strong>MUST</strong> reject one that is submitted. An instrument that can only be
-charged immediately therefore cannot be offered on a term that defers any part
-of the payment.</p>
-<p>A term with more than one schedule <strong>MUST</strong> be funded by a single instrument.
-<a href="../split-payments/">Split Payments</a> composes with a term that has exactly one
-schedule, and not otherwise.</p>
+<p>An instrument is charged its part of a schedule when that schedule is due.
+Without <a href="../split-payments/">Split Payments</a>, the single instrument funds every
+schedule and <strong>MUST</strong> be capable of every one of them; a Business <strong>MUST NOT</strong>
+advertise, and <strong>MUST</strong> reject, one that is not. An instrument that can only
+be charged at completion therefore cannot be offered on a term that defers any
+part of the payment.</p>
+<p>With Split Payments, a stated <code>amount</code> applies to the first charge only, and
+the term's remaining schedules are later charges, paid by the instruments
+submitted without an <code>amount</code> in array order, as <a href="../split-payments/#later-charges">Later
+charges</a> defines. How a Business collects a
+schedule whose charge fails after completion is not defined by this
+extension.</p>
 <h2 id="disclosures">Disclosures<a class="headerlink" href="#disclosures" title="Permanent link">&para;</a></h2>
 <p>Some terms carry display obligations. An installment plan with a finance charge
 and a deposit that is forfeited on cancellation are both subject to

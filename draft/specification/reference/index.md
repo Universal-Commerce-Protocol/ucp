@@ -401,11 +401,12 @@ ______________________________________________________________________
 
 ### Instrument Group
 
-| Name  | Type          | Requirement  | Description                                                                                                   |
-| ----- | ------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
-| types | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                |
-| min   | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                             |
-| max   | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`. |
+| Name          | Type          | Requirement  | Description                                                                                                                                                                                                                                                                                                                                          |
+| ------------- | ------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| types         | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                                                                                                                                                                                                                                                       |
+| min           | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                                                                                                                                                                                                                                                                    |
+| max           | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`.                                                                                                                                                                                                                                        |
+| schedule_type | string        | Optional     | Timing class of the payment schedules this group's instruments may fund, in the vocabulary of a payment schedule's `type`. `immediate` is the only value with defined meaning: the group funds what is due at completion, and an instrument assigned to it is never charged after completion, for any purpose. Absent, the group funds any schedule. |
 
 ______________________________________________________________________
 
@@ -2067,11 +2068,12 @@ ______________________________________________________________________
 
 A constraint within an allowed combination that defines which instrument types can fill this group and how many are permitted.
 
-| Name  | Type          | Requirement  | Description                                                                                                   |
-| ----- | ------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
-| types | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                |
-| min   | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                             |
-| max   | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`. |
+| Name          | Type          | Requirement  | Description                                                                                                                                                                                                                                                                                                                                          |
+| ------------- | ------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| types         | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                                                                                                                                                                                                                                                       |
+| min           | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                                                                                                                                                                                                                                                                    |
+| max           | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`.                                                                                                                                                                                                                                        |
+| schedule_type | string        | Optional     | Timing class of the payment schedules this group's instruments may fund, in the vocabulary of a payment schedule's `type`. `immediate` is the only value with defined meaning: the group funds what is due at completion, and an instrument assigned to it is never charged after completion, for any purpose. Absent, the group funds any schedule. |
 
 #### Payment Instrument (Split Payments)
 

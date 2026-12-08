@@ -23551,11 +23551,11 @@ Completing a checkout under these obligations is the buyer's agreement to the re
 
 ### Payment eligibility
 
-Recurring orders are paid with instruments the Business can charge after completion. Checkout already requires a Business to filter the payment handlers it offers to the context of the cart, and names subscriptions as the example. The single instrument pays this order and is **retained** for the recurring orders, and that filter is the whole rule. A complete request for a checkout that carries a subscription policy **MUST** include an instrument the Business can charge after completion, even where the checkout `total` is `0`; the Business rejects one without it with `payment_failed` at `$.payment.instruments`.
+Recurring orders are paid with instruments the Business can charge after completion. Checkout already requires a Business to filter the payment handlers it offers to the context of the cart, and names subscriptions as the example. Without [Split Payments](https://ucp.dev/draft/specification/payment/extensions/split-payments/index.md), the single instrument pays this order and is **retained** for the recurring orders, and that filter is the whole rule. A complete request for a checkout that carries a subscription policy **MUST** include an instrument the Business can charge after completion, even where the checkout `total` is `0`; the Business rejects one without it with `payment_failed` at `$.payment.instruments`.
 
-A checkout that carries a subscription policy **MUST** be funded by a single instrument; the Business rejects a submission of more than one the same way. [Split Payments](https://ucp.dev/draft/specification/payment/extensions/split-payments/index.md) composes with a checkout that carries no subscription policy, and not otherwise.
+With Split Payments, recurring orders are [later charges](https://ucp.dev/draft/specification/payment/extensions/split-payments/#later-charges): the instruments submitted without an `amount` that the Business can charge after completion are retained, in allocation priority order, and each recurring order is paid from them as Split Payments allocates a later charge. An instrument submitted with an `amount`, or one the Business can charge at completion only, pays toward this order only and is never used for a recurring order. A submission with no instrument that can be retained is rejected, as Split Payments defines. Where the profile's combinations admit one that cannot fund the recurring orders, the Business narrows them for the checkout, as [per-checkout combinations](https://ucp.dev/draft/specification/payment/extensions/split-payments/#per-checkout-combinations) define. The Business **MUST** process each retained instrument even where it contributes nothing to this order; its contribution is `0`, as Split Payments reports any open-amount instrument that contributes nothing.
 
-A Platform **MUST** treat the handlers in each response as authoritative, and re-read them after any change that adds or removes a subscription policy. How a handler stores an instrument, and how a payment for a recurring order is executed or recovers from a decline, are payment-handler and order-lifecycle behavior, outside this extension.
+A Platform **MUST** treat the handlers and `allowed_combinations` in each response as authoritative, and re-read them after any change that adds or removes a subscription policy. How a handler stores an instrument, and how a payment for a recurring order is executed or recovers from a decline, are payment-handler and order-lifecycle behavior, outside this extension.
 
 ## Selecting an option
 
@@ -23598,6 +23598,8 @@ Payment terms answer when the current purchase is paid; a purchase option answer
 A free trial has a `price` of `0`, and its first schedule's `starts_at` is the end of the trial: nothing is owed for today's order, and no payment term is involved. The buyer cancels through the Business, as for any subscription; payment terms defines no cancellation through UCP, and this extension adds none.
 
 An option whose current purchase depends on a payment term **MUST NOT** be offered unless `dev.ucp.common.payment.terms` is active for the checkout.
+
+A payment term's later schedules and the recurring orders are both later charges, paid from the instruments submitted without an `amount` in array order, as [Split Payments](https://ucp.dev/draft/specification/payment/extensions/split-payments/#later-charges) defines.
 
 ### Nested line items
 
@@ -23645,7 +23647,7 @@ Businesses **MUST**:
 - Honor a selection only on the line it is sent for; never add, remove, or change other lines as a consequence of a selection.
 - Shape responses to Platforms that have not negotiated this extension so that no variant appears ordinarily purchasable when it is not.
 - Carry the selected option onto the Order line as `purchase_option`, with its `schedules` as agreed, and the line's subscription policy and disclosure onto the Order.
-- Require a single instrument it can charge after completion on every checkout that carries a subscription policy, even where the `total` is `0`.
+- Require an instrument it can charge after completion on every checkout that carries a subscription policy, even where the `total` is `0`. Where Split Payments is active, retain the instruments submitted without an `amount` that it can charge after completion, in the submitted order, and pay for recurring orders only from them.
 
 Platforms **MUST**:
 
@@ -23654,6 +23656,7 @@ Platforms **MUST**:
 - Re-render from the Business response after a selection.
 - Treat the selected option's `schedules` and the line's subscription policy as the terms the buyer is agreeing to, and unselected options' `schedules` as indicative.
 - Meet the [Platform obligations](#platform-obligations) for every subscription disclosure.
+- Submit the instruments meant to pay for the recurring orders without an `amount`, in the order the buyer prefers them, matching the `allowed_combinations` resolved for the checkout.
 
 Platforms **SHOULD**:
 
@@ -24244,6 +24247,89 @@ A filter pack every two weeks for one year. One schedule, whose `ends_at` marks 
   "links": [ ... ]
 }
 ```
+
+### Checkout: which instruments are kept
+
+A one-time mug and a coffee subscription, $30.00 today. Because the checkout includes a subscription, the Business narrows the combinations it resolves for the checkout: gift cards alone would cover today's order but cannot be charged after completion, so it lists them in an `immediate` group and every combination it returns requires a card.
+
+```json
+{
+  "ucp": {
+    "version": "draft",
+    "status": "success",
+    "capabilities": {
+      "dev.ucp.shopping.checkout": [{ "version": "draft" }],
+      "dev.ucp.shopping.purchase_options": [{ "version": "draft" }],
+      "dev.ucp.common.payment.split_payments": [
+        {
+          "version": "draft",
+          "config": {
+            "allowed_combinations": [
+              [
+                { "types": ["gift_card"], "max": 2, "schedule_type": "immediate" },
+                { "types": ["card"], "min": 1, "max": 1 }
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "payment_handlers": { ... }
+  }
+}
+```
+
+The instruments kept for the recurring orders are the ones submitted without an `amount` that the Business can charge after completion. The buyer pays with a gift card and a card. The gift card can be charged at completion only, so it is never kept; here the Platform states an `amount` on it, within today's total. The card is submitted without one and is retained.
+
+```json
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_gc_1",
+        "handler_id": "example_handler_1",
+        "type": "gift_card",
+        "credential": { "type": "gift_card", "token": "gc_abc123" },
+        "amount": 3000
+      },
+      {
+        "id": "pi_card_1",
+        "handler_id": "example_handler_1",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_visa_xxxx" }
+      }
+    ]
+  }
+}
+```
+
+The gift card covers this order and is never charged again. The card contributes nothing today; the Business verifies and retains it for the recurring orders, and its contribution is `0`, as for a gift card with no balance.
+
+The same lever works between two cards. The buyer has two cards, either of which the Business could charge later, and wants the first used for this purchase only. The Platform states the whole total as its `amount` and leaves the second card without one:
+
+```json
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_card_1",
+        "handler_id": "example_handler_1",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_visa_xxxx" },
+        "amount": 3000
+      },
+      {
+        "id": "pi_card_2",
+        "handler_id": "example_handler_1",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_mc_yyyy" }
+      }
+    ]
+  }
+}
+```
+
+The first card pays this order and is never used for a recurring order, because its `amount` bounds it to this order. The second contributes nothing today, is verified and retained, and pays every recurring order. Had the Platform submitted both without an `amount`, the first would have paid this order and both would have been retained, in that order.
 
 ### Switching back to one-time
 
@@ -32439,7 +32525,7 @@ On the response, the business reports the actual amount authorized or charged fo
 
 All `amount` values are expressed in `checkout.currency` minor units (ISO 4217). Handlers using foreign-currency-denominated instruments (e.g., a CAD gift card in a USD checkout) or non-currency instruments like loyalty points MUST convert each instrument's contribution to the checkout currency.
 
-Instruments are submitted in **allocation priority order** — the first instrument gets first claim on the checkout total, the second gets next claim, and so on. The business MAY process payment authorizations in any order for operational reasons (e.g., gift cards before open-loop cards to minimize reversal costs); array order governs amount allocation, not processing sequence.
+Instruments are submitted in **allocation priority order** — the first instrument gets first claim on the [first charge](#later-charges), the second gets next claim, and so on. The business MAY process payment authorizations in any order for operational reasons (e.g., gift cards before open-loop cards to minimize reversal costs); array order governs amount allocation, not processing sequence.
 
 ## Schema
 
@@ -32479,11 +32565,12 @@ A set of instruments is valid if it matches **any** combination in the array.
 
 Each group within a combination defines a "slot" that accepts certain instrument types:
 
-| Name  | Type          | Requirement  | Description                                                                                                   |
-| ----- | ------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
-| types | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                |
-| min   | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                             |
-| max   | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`. |
+| Name          | Type          | Requirement  | Description                                                                                                                                                                                                                                                                                                                                          |
+| ------------- | ------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| types         | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                                                                                                                                                                                                                                                       |
+| min           | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                                                                                                                                                                                                                                                                    |
+| max           | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`.                                                                                                                                                                                                                                        |
+| schedule_type | string        | Optional     | Timing class of the payment schedules this group's instruments may fund, in the vocabulary of a payment schedule's `type`. `immediate` is the only value with defined meaning: the group funds what is due at completion, and an instrument assigned to it is never charged after completion, for any purpose. Absent, the group funds any schedule. |
 
 **Matching algorithm:** a submission matches a combination if there exists an assignment of each submitted instrument to exactly one group such that
 
@@ -32491,6 +32578,14 @@ Each group within a combination defines a "slot" that accepts certain instrument
 - every group's instrument count falls within its `min` and `max` (inclusive).
 
 The business MAY use any algorithm to find such an assignment; if any valid assignment exists, the combination matches.
+
+#### Schedule type
+
+A group MAY carry `schedule_type`, in the vocabulary of a [payment schedule](https://ucp.dev/draft/specification/payment/extensions/terms/#timing-class)'s `type`. An instrument assigned to such a group MUST NOT be charged against a schedule of any other type, and a business MUST reject a submission whose allocation would do so. `immediate` is the only value with defined meaning: an instrument assigned to an `immediate` group can be charged at completion only. A group without `schedule_type` carries no such restriction.
+
+This is how a business offers an instrument it can charge only at completion — a gift card without a balance hold, a voucher — on a checkout where part of the payment is due later. The platform MAY state an `amount` on it, within what is due at completion. Submitted without one, it contributes up to what remains due at completion, and is never charged after completion; the rest of the payment falls to the other instruments.
+
+A type MAY be listed both in an `immediate` group and in a group without `schedule_type`, in one combination or across several. Where the combinations a submission could match list a type both ways, an instrument of that type submitted without an `amount` MUST be assigned to a group without `schedule_type`.
 
 #### Example Configuration
 
@@ -32533,14 +32628,54 @@ Reading each combination:
 1. **Gift cards only**: 1 to 5 gift cards with no other instrument types.
 1. **Two cards**: Exactly 2 credit/debit cards.
 
+#### Per-checkout combinations
+
+The combinations a business accepts can depend on the checkout: a selected [payment term](https://ucp.dev/draft/specification/payment/extensions/terms/index.md) that defers part of the payment changes which instruments the business accepts, and an extension may require an instrument the business can charge after completion. As a payment handler's response configuration is resolved for the checkout, a business MAY return the split payments capability in a checkout response's `ucp.capabilities` with a `config` whose `allowed_combinations` are resolved for that checkout. When present, they are authoritative for that checkout in place of the profile's, and admit only combinations the profile's also admits: the profile remains the upper bound, and a checkout can only narrow it. The platform MUST re-read them on every response.
+
+A deposit-and-balance stay, for example, resolves to "up to two gift cards toward today's deposit, and exactly one card":
+
+```json
+{
+  "ucp": {
+    "version": "draft",
+    "status": "success",
+    "capabilities": {
+      "dev.ucp.shopping.checkout": [{ "version": "draft" }],
+      "dev.ucp.common.payment.split_payments": [
+        {
+          "version": "draft",
+          "config": {
+            "allowed_combinations": [
+              [
+                { "types": ["gift_card"], "max": 2, "schedule_type": "immediate" },
+                { "types": ["card"], "min": 1, "max": 1 }
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "payment_handlers": { ... }
+  }
+}
+```
+
 ## Using Split Payments
 
 ### Instrument Processing Model
 
 1. The platform submits instruments in the `payment.instruments` array in allocation priority order.
 1. The business MUST derive a contribution for each instrument, in array order:
-1. **Specified-amount**: the business MUST authorize for the stated `amount`.
-1. **Open-amount**: the business determines the contribution — typically the instrument's full available balance, up to the remaining checkout total after all prior contributions. A zero available balance is a valid $0 contribution, not a failure.
+1. **Specified-amount**: the business MUST authorize for the stated `amount`, toward the first charge (see [Later charges](#later-charges)).
+1. **Open-amount**: the business determines the contribution — typically the instrument's full available balance, up to the remaining first charge after all prior contributions. A zero available balance is a valid $0 contribution, not a failure.
+1. Where an extension defines charges after the first, the business funds them as [Later charges](#later-charges) defines.
+
+### Later charges
+
+The **first charge** is what the checkout collects first: the checkout total, or, where a [payment term](https://ucp.dev/draft/specification/payment/extensions/terms/index.md) is selected, everything due at completion — the term's `immediate` schedules together. Where a term has no `immediate` schedule, the first charge is its first schedule. An extension can define charges that come after it — a payment term's remaining schedules, or recurring orders that follow a purchase. The rules below apply only where such a later charge exists; otherwise nothing here applies.
+
+- A stated `amount` applies to the **first charge only**, and the sum of stated amounts MUST NOT exceed it. A stated amount never reaches a later charge. On a checkout whose total is 0 — a free trial period before a subscription's first recurring order — the first charge is 0, so no stated amount above 0 is valid: the recurring orders are later charges and are paid as the next rule states.
+- Later charges are paid by the instruments submitted **without** an `amount` and not assigned to an [`immediate` group](#schedule-type), in array order, allocated as the first charge is: each takes up to what remains of the charge. A submission with no such instrument, where a later charge exists, MUST be rejected with `payment_failed` and `path` set to `$.payment.instruments`.
 
 ### Error Handling
 
@@ -32576,13 +32711,14 @@ Severity is `recoverable` because the platform's API supports collecting a repla
 Error conditions:
 
 - If any instrument cannot be processed (invalid credentials, fraud flag, hard decline, expired, insufficient funds), the business MUST return an error. For open-amount instruments, a zero available balance is not a failure.
-- If the checkout total cannot be reached after applying all submitted instruments, the business MUST return an error.
-- If the sum of all specified `amount` values exceeds the checkout total, the business MUST return an error.
-- If the submitted instruments did not match any valid `allowed_combinations`, the business MUST return an error.
+- If the first charge cannot be reached after applying all submitted instruments, the business MUST return an error.
+- If the sum of all specified `amount` values exceeds the [first charge](#later-charges), the business MUST return an error.
+- If a later charge exists and no submitted instrument can pay it (see [Later charges](#later-charges)), the business MUST return an error.
+- If the submitted instruments did not match any valid `allowed_combinations` — those resolved for the checkout where the business returns them, the profile's otherwise — the business MUST return an error.
 
 ### Response: Actual Charges
 
-On the checkout response, the business MUST set `amount` on every instrument that was authorized or charged, reflecting the actual contribution. For open-amount instruments (submitted without `amount`), the business MUST derive and report the actual contribution. The business MUST omit `amount` on all other instruments (e.g., a provisional authorization that was voided when a later instrument failed, or an instrument the business never attempted).
+On the checkout response, the business MUST set `amount` on every instrument that was authorized or charged, reflecting the actual contribution to the [first charge](#later-charges). For open-amount instruments (submitted without `amount`), the business MUST derive and report the actual contribution. The business MUST omit `amount` on all other instruments (e.g., a provisional authorization that was voided when a later instrument failed, or an instrument the business never attempted).
 
 Response `amount` is informational. It conveys what the business processed for buyer-facing UX and audit (e.g., "$10.00 charged to your gift card"). The platform MUST NOT treat prior response `amount` values as preserved state on subsequent requests, and the business MUST NOT rely on the platform echoing them. Each request is fresh intent — the platform sets `amount` to specify a contribution or omits it for open-amount, independent of any prior response.
 
@@ -32763,6 +32899,140 @@ The business charged the loyalty points for $5 as requested, and the credit card
 
 The first gift card had a $25 balance (charged in full). The second gift card had a $0 balance — this is not an error, it simply contributes nothing. The credit card covers the remaining $75.
 
+### Deposit Now, Balance Later: Gift Card Today, Card at Check-in
+
+> "Put my gift card toward tonight's deposit; the card pays the rest at check-in."
+
+A $100 stay under a [payment term](https://ucp.dev/draft/specification/payment/extensions/terms/index.md) of $25 due at completion and $75 due at check-in. The business resolved the combinations for this checkout as shown under [Per-checkout combinations](#per-checkout-combinations): gift cards in an `immediate` group, exactly one card.
+
+**Inbound:**
+
+```json
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_gc_1",
+        "handler_id": "handler_gc",
+        "type": "gift_card",
+        "credential": { "type": "gift_card", "token": "gc_abc123" },
+        "amount": 2500
+      },
+      {
+        "id": "pi_card_1",
+        "handler_id": "handler_card",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_visa_xxxx" }
+      }
+    ]
+  }
+}
+```
+
+**Outbound (completed checkout):**
+
+```json
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_gc_1",
+        "handler_id": "handler_gc",
+        "type": "gift_card",
+        "credential": { "type": "gift_card", "token": "gc_abc123" },
+        "amount": 2500
+      },
+      {
+        "id": "pi_card_1",
+        "handler_id": "handler_card",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_visa_xxxx" },
+        "amount": 0
+      }
+    ]
+  }
+}
+```
+
+The gift card pays the $25 due at completion and is never charged again. The card contributes nothing today and is charged the $75 balance at check-in. Had the platform stated `"amount": 5000` on the gift card, the business would have rejected the submission (see [Schedule type](#schedule-type)). Submitted without an `amount`, the gift card would have contributed up to its balance toward the $25, and still never been charged at check-in.
+
+### Deposit Now, Balance Later: Two Cards
+
+> "Put the deposit on this card; the other card covers the balance."
+
+A $75 order under a [payment term](https://ucp.dev/draft/specification/payment/extensions/terms/index.md) of $25 due at completion and $50 due on October 16. Both instruments are cards the business can charge on either date, so neither is in an `immediate` group; the combination admits two cards.
+
+**Inbound:**
+
+```json
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_card_1",
+        "handler_id": "handler_card",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_visa_xxxx" },
+        "amount": 2500
+      },
+      {
+        "id": "pi_card_2",
+        "handler_id": "handler_card",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_mc_yyyy" }
+      }
+    ]
+  }
+}
+```
+
+**Outbound (completed checkout):**
+
+```json
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_card_1",
+        "handler_id": "handler_card",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_visa_xxxx" },
+        "amount": 2500
+      },
+      {
+        "id": "pi_card_2",
+        "handler_id": "handler_card",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_mc_yyyy" },
+        "amount": 0
+      }
+    ]
+  }
+}
+```
+
+The first card's stated amount pays the $25 due at completion. The balance is a later charge, paid by the instruments submitted without an amount: the second card, charged $50 on October 16. Had the platform stated `"amount": 3000` on the first card, the business would have rejected the submission: a stated amount applies to the first charge only, and $30 exceeds the $25 due at completion.
+
+### Deposit Now, Balance Later: One Card Kept
+
+> "Put $20 of the deposit on this card; the other card covers the rest."
+
+The same $75 order and payment term as above, from a business that keeps exactly one card for what is due later and accepts one more card toward what is due at completion. It lists `card` in both an [`immediate` group](#schedule-type) and a group without `schedule_type`:
+
+```json
+{
+  "allowed_combinations": [
+    [
+      { "types": ["card"], "max": 1, "schedule_type": "immediate" },
+      { "types": ["card"], "min": 1, "max": 1 }
+    ]
+  ]
+}
+```
+
+- **Two cards, neither with an `amount`**: rejected. Both must be assigned to the group without `schedule_type`, which admits one, so the submission matches no combination.
+- **The first card with `"amount": 2000`, the second without one**: accepted. The first card is assigned to the `immediate` group and pays $20 at completion. The second pays the remaining $5 at completion and the $50 on October 16.
+
 ### Partial Failure with Recovery
 
 > "Pay with my gift card first, credit card for the rest." — but the credit card declines. The business voids the gift card authorization and signals the platform that the checkout can be retried with a replacement card.
@@ -32919,9 +33189,9 @@ Checkout-specific handler and instrument eligibility is a **runtime result**. Pr
 
 A Platform therefore cannot pre-compute the effect of a choice, and **MUST** treat the set in each response as authoritative for that response alone. A handler that must be initialized with the amount and timing it will charge cannot be prepared before the term is agreed, and **MAY** cease to be offered once it is.
 
-The instrument funding a term is charged once for each of that term's schedules, and **MUST** be capable of every one of them. A Business **MUST NOT** advertise an instrument that cannot fund every schedule of the selected term, and **MUST** reject one that is submitted. An instrument that can only be charged immediately therefore cannot be offered on a term that defers any part of the payment.
+An instrument is charged its part of a schedule when that schedule is due. Without [Split Payments](https://ucp.dev/draft/specification/payment/extensions/split-payments/index.md), the single instrument funds every schedule and **MUST** be capable of every one of them; a Business **MUST NOT** advertise, and **MUST** reject, one that is not. An instrument that can only be charged at completion therefore cannot be offered on a term that defers any part of the payment.
 
-A term with more than one schedule **MUST** be funded by a single instrument. [Split Payments](https://ucp.dev/draft/specification/payment/extensions/split-payments/index.md) composes with a term that has exactly one schedule, and not otherwise.
+With Split Payments, a stated `amount` applies to the first charge only, and the term's remaining schedules are later charges, paid by the instruments submitted without an `amount` in array order, as [Later charges](https://ucp.dev/draft/specification/payment/extensions/split-payments/#later-charges) defines. How a Business collects a schedule whose charge fails after completion is not defined by this extension.
 
 ## Disclosures
 
@@ -36225,11 +36495,12 @@ ______________________________________________________________________
 
 ### Instrument Group
 
-| Name  | Type          | Requirement  | Description                                                                                                   |
-| ----- | ------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
-| types | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                |
-| min   | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                             |
-| max   | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`. |
+| Name          | Type          | Requirement  | Description                                                                                                                                                                                                                                                                                                                                          |
+| ------------- | ------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| types         | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                                                                                                                                                                                                                                                       |
+| min           | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                                                                                                                                                                                                                                                                    |
+| max           | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`.                                                                                                                                                                                                                                        |
+| schedule_type | string        | Optional     | Timing class of the payment schedules this group's instruments may fund, in the vocabulary of a payment schedule's `type`. `immediate` is the only value with defined meaning: the group funds what is due at completion, and an instrument assigned to it is never charged after completion, for any purpose. Absent, the group funds any schedule. |
 
 ______________________________________________________________________
 
@@ -37891,11 +38162,12 @@ ______________________________________________________________________
 
 A constraint within an allowed combination that defines which instrument types can fill this group and how many are permitted.
 
-| Name  | Type          | Requirement  | Description                                                                                                   |
-| ----- | ------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
-| types | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                |
-| min   | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                             |
-| max   | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`. |
+| Name          | Type          | Requirement  | Description                                                                                                                                                                                                                                                                                                                                          |
+| ------------- | ------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| types         | Array[string] | **Required** | Instrument types accepted by this group (OR logic). Any listed type qualifies.                                                                                                                                                                                                                                                                       |
+| min           | integer       | Optional     | Minimum number of instruments required from this group. Defaults to 0 (optional).                                                                                                                                                                                                                                                                    |
+| max           | integer       | Optional     | Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`.                                                                                                                                                                                                                                        |
+| schedule_type | string        | Optional     | Timing class of the payment schedules this group's instruments may fund, in the vocabulary of a payment schedule's `type`. `immediate` is the only value with defined meaning: the group funds what is due at completion, and an instrument assigned to it is never charged after completion, for any purpose. Absent, the group funds any schedule. |
 
 #### Payment Instrument (Split Payments)
 
