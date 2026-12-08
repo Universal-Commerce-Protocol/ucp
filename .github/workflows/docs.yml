@@ -79,6 +79,9 @@ jobs:
       - name: Test shared HTTPS URL constraints
         run: uv run python scripts/test_https_urls.py
 
+      - name: Check service error responses
+        run: uv run --frozen python scripts/test_service_responses.py
+
       - name: Validate IR compilation (all verticals)
         if: >-
           steps.source_files_changed.outputs.any_changed == 'true' ||

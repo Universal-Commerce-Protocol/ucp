@@ -98,6 +98,16 @@ Define negotiated capabilities that appear in `ucp.capabilities{}` registries.
 
 - **Top-level fields**: `$schema`, `$id`, `title`, `description`, `name`, `version`
 - **Variants**: `platform_schema`, `business_schema`, `response_schema`
+- **Business-authored entities**: `ucp_request` / `ucp_response` describe
+  which party authors a field (Platform→Business is the request direction,
+  Business→Platform the response direction), not which HTTP message carries
+  it. An entity with no Platform-authored operation in any service binding
+  (and any extension targeting it) carries no `ucp_request` annotations; its
+  `required` array is its response contract. Deliveries the Business pushes
+  to the Platform (webhooks) resolve in the response direction. Annotating
+  only some fields `omit` on such an entity reads as if the rest were
+  Platform-writable. Example: `order.json`, returned by `get_order` and pushed
+  via the order event webhook.
 
 Examples: `checkout.json`, `fulfillment.json`, `discount.json`, `order.json`
 
@@ -188,7 +198,7 @@ by `name` rather than arrays of objects with `name` fields.
     ]
   },
   "payment_handlers": {
-    "com.google.pay": [{"id": "gpay_1234", "version": "{{ ucp_version }}", "available_instruments": [{"type": "google_pay_card"}]}]
+    "com.google.pay": [{"id": "gpay_1234", "version": "{{ gpay_handler_version }}", "available_instruments": [{"type": "google_pay_card"}]}]
   }
 }
 ```
@@ -558,6 +568,65 @@ object fields:
 - **`minProperties`** — Empty objects (`{}`) are well-formed and harmless.
   Implementers should accept and process them as a no-op.
 
+### Root Arrays (`"type": "array"`)
+
+Like a closed `enum`, `oneOf`, or `additionalProperties: false`, defining a
+schema with `"type": "array"` at its root is a one-way door for protocol
+evolution:
+
+- **No non-breaking sibling fields** — An array cannot accept collection-level
+  metadata, summary fields, or pagination cursors in future revisions without
+  changing the wire shape from `[...]` to `{"items": [...], ...}`, which is a
+  breaking change for every consumer.
+- **No `allOf` property composition** — Extensions compose onto target schemas
+  by adding `properties` via `allOf`, which only applies to `"type": "object"`
+  schemas.
+- **No ambient `ucp` member** — Only structured object scopes (objects with
+  schema-defined properties, not arrays or dictionaries) can host the
+  [reserved `ucp` member](#the-reserved-ucp-member) (such as
+  `request_constraints`).
+
+Consequently:
+
+- **Capability, extension, and operation payload schemas MUST NOT use
+  `"type": "array"` at the root.** Top-level request and response payloads must
+  be `"type": "object"`.
+- **Reusable type schemas (`types/*.json`) SHOULD define `"type": "object"`
+  containers or singular items, not standalone arrays.** Wrap a collection in a
+  `"type": "object"` container (e.g., `shopping/types/fulfillment.json`,
+  `common/types/payment.json`) whenever the collection itself may need sibling
+  fields, `allOf` extension points, or ambient `ucp`. For simple homogeneous
+  lists where the parent object owns any metadata or extensions, define the
+  singular item as `"type": "object"` (e.g., `line_item.json`, `policy.json`,
+  `link.json`, `message.json`) and declare `"type": "array"` on the parent
+  property so the item type remains reusable. Reserve a standalone array type
+  schema (such as `common/types/totals.json`) strictly for cases where multiple
+  parent objects share identical array-level `contains` constraints over a
+  singular item schema.
+
+<!-- ucp:example skip reason="schema authoring example" -->
+```json
+// PREFER: singular item schema referenced by an array property, or an object
+// container when collection-level fields may be added later
+"fulfillment": {
+  "type": "object",
+  "properties": {
+    "methods": {
+      "type": "array",
+      "items": { "$ref": "types/fulfillment_method.json" }
+    }
+  }
+}
+
+// AVOID: standalone `"type": "array"` schema for a composite domain concept —
+// cannot accept sibling properties or extension fields without a breaking wire change
+{
+  "title": "Fulfillment",
+  "type": "array",
+  "items": { "$ref": "types/fulfillment_method.json" }
+}
+```
+
 ## The `request_constraints` Protocol Member
 
 Normative processing, scope, lifecycle, and invalid-member behavior are defined
@@ -780,11 +849,15 @@ aid clarity; default to strict JSON otherwise.
 Block comments (`/* */`) are **not** supported. Use multiple `//` lines if you
 need a multi-line note.
 
-#### Template variable
+#### Template variables
 
-Exactly one variable is substituted: `{{ ucp_version }}` becomes a valid date
-stamp. No other template variables are recognized — any other `{{ name }}`
-will survive into JSON parse and fail.
+The validator recognizes three version variables: `{{ ucp_version }}` becomes
+a valid date stamp for schema validation, while `{{ gpay_handler_version }}`
+and `{{ shop_pay_handler_version }}` use the provider's published date from
+`mkdocs.yml`'s `extra` block. Provider versions are independent of UCP and must
+remain quoted date strings in that block. These variables can be reused in a
+handler's `version` field and the versioned portions of its `spec` and `schema`
+URLs. Other template variables are not substituted.
 
 #### HTTP envelope
 
@@ -872,7 +945,8 @@ string* or *an object with one key.* Prefer the bare form in new examples.
 - **Block comments** `/* */`.
 - **JSON5 features**: single-quoted strings, unquoted keys, hex literals,
   `NaN` / `Infinity`, multi-line strings.
-- **Multiple template variables** beyond `{{ ucp_version }}`.
+- **Template variables** other than `{{ ucp_version }}`,
+  `{{ gpay_handler_version }}`, and `{{ shop_pay_handler_version }}`.
 - **Interior bare ellipsis** `[a, ..., b]`.
 
 ### Skip reasons
