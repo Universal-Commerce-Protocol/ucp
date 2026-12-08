@@ -256,11 +256,13 @@ by name, and later checks do not run.
 | `payment_terms` | the selected term's upfront schedules together exceed `rfq.payment.max_upfront_percent` of the term's total |
 | `max_value` | the comparable amount exceeds the Buyer's ceiling, a Platform-private input |
 
-A schedule is upfront when its `type` is `immediate`, `on_acknowledgment` or
-`before_shipment`. The check counts these three values whether or not Payment
-Terms defines them as well-known, and counts no other `type`. In particular,
-`on_shipment` is not upfront: it falls due against shipping documents, after
-the goods are handed over.
+A schedule is upfront when its `type` is `immediate`, `on_acknowledgment`,
+`before_shipment` or `on_inspection`. The check counts these four values
+whether or not Payment Terms defines them as well-known, and counts no other
+`type`. `on_inspection` is upfront even though the Buyer's inspector signs off
+first: it still pays before the goods are handed to the carrier. `on_shipment`
+is not upfront: it falls due against shipping documents, after the goods are
+handed over.
 
 ### Ranking
 
