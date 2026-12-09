@@ -215,6 +215,13 @@ Reading does not consume a reply or trigger work.
 Without readable history, the Business **MUST** decline a handoff that may
 need a later reply. It can still include a Buyer invitation in its response.
 
+When setting `expires_at`, the Business **SHOULD** account for its operators’
+availability (for example, weekend or holiday support hours) so the Platform
+can retrieve the reply. If a follow-up `query` references a conversation `id`
+the Business can no longer resolve, it **MUST** start a new conversation for
+that query and **SHOULD** include a `not_found` message, as in
+[Ask](../ask/index.md#conversation).
+
 If the operator’s answer is not ready yet, the Platform **MAY** check
 periodically. It **MUST** back off between reads, limit its attempts or total
 waiting time, and stop at `expires_at` if that comes first. On rate-limit or
