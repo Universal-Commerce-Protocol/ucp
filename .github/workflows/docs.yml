@@ -76,6 +76,9 @@ jobs:
         if: steps.source_files_changed.outputs.any_changed == 'true' || github.event_name == 'workflow_dispatch'
         run: ucp-schema lint source/
 
+      - name: Check service error responses
+        run: uv run --frozen python scripts/test_service_responses.py
+
       - name: Validate IR compilation (all verticals)
         if: >-
           steps.source_files_changed.outputs.any_changed == 'true' ||

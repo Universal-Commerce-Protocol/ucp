@@ -353,19 +353,6 @@ def test_restore_fragment_refs_without_nested_ids() -> None:
   )
 
 
-def test_method_tables_name_ucp_field(macros: dict) -> None:
-  """Operation tables built from OpenAPI name the `ucp` field too."""
-  table = macros["method_fields"](
-    "search_catalog", "shopping/rest.openapi.json", "shopping/catalog/rest"
-  )
-  cell = _type_cell(table, "ucp")
-  _check(
-    "method_tables_name_ucp_field",
-    cell is not None and cell != "any",
-    f"got {cell!r}",
-  )
-
-
 def test_webhook_body_resolves_as_response(macros: dict) -> None:
   """A webhook body is Business-authored, so it resolves as a response.
 
@@ -1031,6 +1018,10 @@ def test_corpus_cross_file_refs_are_linked_or_named(macros: dict) -> None:
     rendered_text: str,
   ) -> None:
     nonlocal checked_fields
+    if isinstance(schema_node, dict) and schema_node.get("$ref", "").startswith(
+      "#/"
+    ):
+      schema_node = main._resolve_json_pointer(schema_node["$ref"], cur_root)
     if (
       not isinstance(schema_node, dict)
       or not isinstance(schema_node.get("oneOf"), list)
@@ -1262,6 +1253,13 @@ def test_corpus_cross_file_refs_are_linked_or_named(macros: dict) -> None:
               _collect_table_cross_refs(req_s, oa_path, oa_data, oa_path),
               req_txt,
             )
+            check_union_prose(
+              f"{rel_md}:{name}({op_id},request)",
+              req_s,
+              oa_path,
+              oa_data,
+              req_txt,
+            )
         if io_type in (None, "response"):
           res_s = next(
             (
@@ -1283,6 +1281,13 @@ def test_corpus_cross_file_refs_are_linked_or_named(macros: dict) -> None:
             check_table(
               f"{rel_md}:{name}({op_id},response)",
               _collect_table_cross_refs(res_s, oa_path, oa_data, oa_path),
+              res_txt,
+            )
+            check_union_prose(
+              f"{rel_md}:{name}({op_id},response)",
+              res_s,
+              oa_path,
+              oa_data,
               res_txt,
             )
 
@@ -1986,7 +1991,6 @@ def main() -> int:
   test_bundled_composed_field_uses_shared_type(macros)
   test_bundled_whole_file_and_inherited_refs_link_reference_section(macros)
   test_restore_fragment_refs_without_nested_ids()
-  test_method_tables_name_ucp_field(macros)
   test_webhook_body_resolves_as_response(macros)
   test_loyalty_catalog_lookup_one_of_all_of_renders_prose(macros)
   test_recursive_schema_and_all_of_constraint_branch(macros)

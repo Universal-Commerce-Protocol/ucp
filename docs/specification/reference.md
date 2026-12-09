@@ -29,6 +29,18 @@ within the UCP.
 
 {{ auto_generate_schema_reference('.', 'reference', include_extensions=False, base_dir='source/schemas/food') }}
 
+### Location Search Response {: #location-search-search-response }
+
+{{ extension_schema_fields('common/location_search.json#/$defs/search_response', 'reference') }}
+
+### Location Lookup Response {: #location-lookup-lookup-response }
+
+{{ extension_schema_fields('common/location_lookup.json#/$defs/lookup_response', 'reference') }}
+
+### Ask Response {: #ask-ask-response }
+
+{{ extension_schema_fields('common/ask.json#/$defs/ask_response', 'reference') }}
+
 ## Type Schemas
 
 {{ auto_generate_schema_reference('types', 'reference', include_extensions=False, base_dir='source/schemas/common') }}

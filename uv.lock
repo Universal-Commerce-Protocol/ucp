@@ -1751,6 +1751,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "datamodel-code-generator", extra = ["http"] },
+    { name = "jsonschema" },
     { name = "mike" },
     { name = "mkdocs-llmstxt" },
     { name = "mkdocs-macros-plugin" },
@@ -1758,6 +1759,7 @@ dev = [
     { name = "mkdocs-redirects" },
     { name = "mkdocs-site-urls" },
     { name = "pyyaml" },
+    { name = "referencing" },
     { name = "yamllint" },
 ]
 reference = [
@@ -1775,6 +1777,7 @@ reference = [
 [package.metadata.requires-dev]
 dev = [
     { name = "datamodel-code-generator", extras = ["http"], specifier = ">=0.50.0" },
+    { name = "jsonschema", specifier = ">=4.18" },
     { name = "mike", specifier = "==2.1.3" },
     { name = "mkdocs-llmstxt", specifier = "==0.5.0" },
     { name = "mkdocs-macros-plugin", specifier = "==1.4.0" },
@@ -1782,6 +1785,7 @@ dev = [
     { name = "mkdocs-redirects", specifier = "==1.2.2" },
     { name = "mkdocs-site-urls", specifier = "==0.3.1" },
     { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "referencing", specifier = ">=0.30" },
     { name = "yamllint", specifier = "==1.35.1" },
 ]
 reference = [

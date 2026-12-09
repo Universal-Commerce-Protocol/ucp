@@ -301,19 +301,28 @@
         "$ref": "../../schemas/common/location_search.json#/$defs/search_request"
       },
       "location_search_response": {
-        "$ref": "../../schemas/common/location_search.json#/$defs/search_response"
+        "oneOf": [
+          { "$ref": "../../schemas/common/location_search.json#/$defs/search_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
       },
       "location_lookup_request": {
         "$ref": "../../schemas/common/location_lookup.json#/$defs/lookup_request"
       },
       "location_lookup_response": {
-        "$ref": "../../schemas/common/location_lookup.json#/$defs/lookup_response"
+        "oneOf": [
+          { "$ref": "../../schemas/common/location_lookup.json#/$defs/lookup_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
       },
       "ask_request": {
         "$ref": "../../schemas/common/ask.json#/$defs/ask_request"
       },
       "ask_response": {
-        "$ref": "../../schemas/common/ask.json#/$defs/ask_response"
+        "oneOf": [
+          { "$ref": "../../schemas/common/ask.json#/$defs/ask_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
       }
     }
   }
