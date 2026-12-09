@@ -123,7 +123,8 @@ The invariants on this page hold on the reported integer amounts. A Business
 that rounds each allocation on its own **MUST** distribute any remainder so the
 sums still match. For example, $10.00 off across three $20.00 items splits 1000
 into 333.33 per item; rounding each to 333 leaves 1 unallocated, so one item
-takes 334:
+takes 334. Which allocation takes the remainder is also the Business's choice
+(any allocation may take it):
 
 ```text
 applied_discount.amount: 1000
