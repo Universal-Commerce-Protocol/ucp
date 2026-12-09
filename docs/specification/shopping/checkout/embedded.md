@@ -831,7 +831,7 @@ informational notices about the checkout state.
                 {
                     "type": "error",
                     "code": "invalid_address",
-                    "path": "$.fulfillment.methods[0].destinations[0]",
+                    "path": "$.fulfillment.methods[0].selected_destination_id",
                     "content": "We cannot ship to this address",
                     "severity": "recoverable"
                 },
