@@ -583,8 +583,13 @@
       ],
       "get": {
         "operationId": "get_order",
+        "security": [
+          { "oauth2_bearer": [] },
+          { "api_key": [] },
+          { "mutual_tls": [] }
+        ],
         "summary": "Get Order",
-        "description": "Get the current state of an order. Returns the full order entity as a current-state snapshot. The business MUST authenticate requests using any supported UCP mechanism (API key, OAuth 2.0, mutual TLS, or RFC 9421 HTTP Message Signatures); the empty `{}` alternative in inherited root security permits RFC 9421-signed requests rather than anonymous access.",
+        "description": "Get the current state of an order. Returns the full order entity as a current-state snapshot. The business MUST authenticate requests using any supported UCP mechanism (API key, OAuth 2.0, mutual TLS, or RFC 9421 HTTP Message Signatures via `Signature` and `Signature-Input` below).",
         "parameters": [
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
@@ -841,7 +846,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "RFC 9421 Signature-Input header. Required on all webhook deliveries. Format: `sig1=(\"@method\" \"@path\" ...);created=<timestamp>;keyid=\"<key-id>\"`."
+        "description": "RFC 9421 Signature-Input header. Required on all webhook deliveries. Format: `sig1=(\"@method\" \"@authority\" \"@path\" ...);keyid=\"<key-id>\"` (`created` is optional)."
       },
       "webhook_content_digest": {
         "name": "Content-Digest",
