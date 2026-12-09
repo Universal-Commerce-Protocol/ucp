@@ -858,6 +858,7 @@ def validate_payload(
   direction: str,
   op: str,
   schema_base: Path,
+  schema_def: str | None = None,
 ) -> tuple[bool, list[dict]]:
   """Validate a payload via ucp-schema validate."""
   full_schema = schema_base / f"{schema_path}.json"
@@ -866,17 +867,20 @@ def validate_payload(
     tmp_path = f.name
 
   try:
+    args = [
+      "validate",
+      tmp_path,
+      "--schema",
+      str(full_schema),
+      f"--{direction}",
+      "--op",
+      op,
+    ]
+    if schema_def:
+      args.extend(["--def", schema_def])
+    args.append("--json")
     result = run_ucp_schema(
-      [
-        "validate",
-        tmp_path,
-        "--schema",
-        str(full_schema),
-        f"--{direction}",
-        "--op",
-        op,
-        "--json",
-      ],
+      args,
       capture_output=True,
       text=True,
       cwd=str(schema_base.parent),
@@ -898,58 +902,6 @@ def validate_payload(
     return True, []
   finally:
     Path(tmp_path).unlink()
-
-
-def validate_payload_with_schema(
-  payload: dict,
-  schema_dict: dict,
-  direction: str,
-  op: str,
-  schema_base: Path,
-) -> tuple[bool, list[dict]]:
-  """Validate against an extracted schema dict."""
-  tmp_schema = None
-  tmp_payload = None
-  try:
-    with tempfile.NamedTemporaryFile(
-      mode="w", suffix=".json", delete=False
-    ) as f:
-      json.dump(schema_dict, f)
-      tmp_schema = f.name
-    with tempfile.NamedTemporaryFile(
-      mode="w", suffix=".json", delete=False
-    ) as f:
-      json.dump(payload, f)
-      tmp_payload = f.name
-    result = run_ucp_schema(
-      [
-        "validate",
-        tmp_payload,
-        "--schema",
-        tmp_schema,
-        f"--{direction}",
-        "--op",
-        op,
-        "--json",
-      ],
-      capture_output=True,
-      text=True,
-      cwd=str(schema_base.parent),
-    )
-    if result.stdout.strip():
-      output = json.loads(result.stdout)
-      return (
-        output.get("valid", False),
-        output.get("errors", []),
-      )
-    if result.returncode != 0:
-      return False, [{"path": "", "message": result.stderr.strip()}]
-    return True, []
-  finally:
-    if tmp_schema:
-      Path(tmp_schema).unlink()
-    if tmp_payload:
-      Path(tmp_payload).unlink()
 
 
 # -----------------------------------------------------------
@@ -1040,13 +992,13 @@ def validate_extensions(
       continue
     if not (added - declared) & payload.keys():
       continue
-    composed = resolve_schema(ext_path, direction, op, schema_base)
-    valid, errors = validate_payload_with_schema(
+    valid, errors = validate_payload(
       payload,
-      composed["$defs"][capability],
+      ext_path,
       direction,
       op,
       schema_base,
+      schema_def=capability,
     )
     if not valid:
       failures.append((ext_path, errors))
@@ -1326,20 +1278,16 @@ def process_block(
           stripped[key] = None
     merged = deep_merge(scaffold, stripped)
 
-  # 9. Validate — use extracted $def schema if specified
+  # 9. Validate — pass --def so ucp-schema keeps enclosing $defs in scope
   try:
-    if schema_def:
-      valid, val_errors = validate_payload_with_schema(
-        merged, validation_schema, direction, op, schema_base
-      )
-    else:
-      valid, val_errors = validate_payload(
-        merged,
-        schema_path,
-        direction,
-        op,
-        schema_base,
-      )
+    valid, val_errors = validate_payload(
+      merged,
+      schema_path,
+      direction,
+      op,
+      schema_base,
+      schema_def=schema_def,
+    )
   except RuntimeError as e:
     return Result(file, line, "error", str(e), annotation)
 
