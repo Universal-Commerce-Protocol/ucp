@@ -134,6 +134,15 @@ indicate ECP availability and allowed delegations for a specific session.
 {
     "id": "checkout_abc123",
     "status": "incomplete",
+    "messages": [
+        {
+            "type": "error",
+            "code": "missing",
+            "path": "$.buyer.email",
+            "content": "Buyer email is required.",
+            "severity": "recoverable"
+        }
+    ],
     "continue_url": "https://merchant.example.com/checkout/abc123",
     "ucp": {
         "version": "{{ ucp_version }}",

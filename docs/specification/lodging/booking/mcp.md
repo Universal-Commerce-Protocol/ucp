@@ -312,7 +312,16 @@ Maps to the [Create Booking](index.md#create-booking) operation.
             }
           ],
           "continue_url": "https://business.example.com/booking-sessions/booking_123",
-          "expires_at": "2026-06-01T18:30:00Z"
+          "expires_at": "2026-06-01T18:30:00Z",
+          "messages": [
+            {
+              "type": "error",
+              "code": "missing",
+              "path": "$.guests",
+              "content": "Primary guest details are required.",
+              "severity": "recoverable"
+            }
+          ]
         },
         "content": [
           {

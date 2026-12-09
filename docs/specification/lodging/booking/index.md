@@ -296,8 +296,21 @@ platform receives messages indicating what's needed to progress.
 #### Status Values
 
 * **`incomplete`**: Booking session is missing required information or has
-    issues that need resolution. Platform should inspect `messages` array for
-    context and should attempt to resolve via Update Booking.
+    issues that need resolution. When returning `status: "incomplete"`, the
+    Business **MUST** specify all known reasons preventing
+    `ready_for_complete` — via `messages[]` entries (`type: "error"`,
+    `severity: "recoverable"`, non-empty `content`, with specific `path` values
+    where applicable), outstanding Actions in `actions{}`, or non-empty
+    [`ucp.request_constraints`](../../overview/index.md#request-constraints) —
+    providing as much detail as available rather than omitting reasons or
+    surfacing one missing field per round trip. Schema validation enforces
+    root-level `ucp.request_constraints` (containing `required`, `properties`,
+    or `anyOf`); runtime blockers that `request_constraints` cannot express
+    (such as inventory unavailability) belong in `messages[]`. If a blocker
+    cannot be resolved by the Platform via API or extension Actions, the
+    Business **MUST** use `requires_escalation` instead. Platform should
+    inspect `messages`, `actions`, and `ucp.request_constraints` for context
+    and resolve via Update Booking or Action processing.
 * **`requires_escalation`**: Booking session requires information that
     cannot be provided via API, or user input is required. Platform should
     inspect `messages` to understand what's needed. If any `recoverable` errors
@@ -480,6 +493,12 @@ Businesses **MUST** provide `continue_url` when returning `status` =
   valid email address is available in `booker` or primary guest details.
 * **SHOULD** provide accurate error and warning messages.
 * Logic handling the booking sessions **MUST** be deterministic.
+* **MUST** specify all known reasons preventing `ready_for_complete` when
+  returning `status` = `incomplete` — via `messages[]` entries with
+  `type: "error"`, `severity: "recoverable"`, and non-empty `content` (with
+  specific `path` values where applicable), outstanding Actions in `actions{}`,
+  or non-empty `ucp.request_constraints` — rather than omitting reasons or
+  surfacing one missing field per round trip.
 * **MUST** provide `continue_url` when returning `status` = `requires_escalation`.
 * **MUST** include at least one message with `severity` of `requires_buyer_input`
   or `requires_buyer_review` when returning `status` = `requires_escalation`.
@@ -653,6 +672,13 @@ property-collected charges and flexible payment terms integration.
       ],
       "messages": [
         {
+          "type": "error",
+          "code": "missing",
+          "path": "$.booker",
+          "content": "Lead guest or booker details are required.",
+          "severity": "recoverable"
+        },
+        {
           "type": "warning",
           "code": "local_tax",
           "path": "$.payment.terms[0].schedules[1]",
@@ -819,6 +845,15 @@ property-collected charges and flexible payment terms integration.
           "type": "total",
           "display_text": "Total Stay Cost",
           "amount": 135000
+        }
+      ],
+      "messages": [
+        {
+          "type": "error",
+          "code": "missing",
+          "path": "$.booker",
+          "content": "Lead guest or booker details are required.",
+          "severity": "recoverable"
         }
       ],
       "links": [

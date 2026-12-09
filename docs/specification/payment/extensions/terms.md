@@ -432,6 +432,15 @@ own entry in `checkout.totals`:
   "id": "checkout_123",
   "status": "incomplete",
   "currency": "USD",
+  "messages": [
+    {
+      "type": "error",
+      "code": "missing",
+      "severity": "recoverable",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required"
+    }
+  ],
   "line_items": [],
   "links": [
     { "type": "terms_of_service", "url": "https://example.com/tos" }
