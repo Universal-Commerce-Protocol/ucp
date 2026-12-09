@@ -58,6 +58,13 @@ repos:
         pass_filenames: false
         files: ^scripts/(check_links|test_check_links)\.py$
         stages: [pre-commit, pre-push]
+      - id: spec-redirects-tests
+        name: Spec redirect unit tests
+        entry: uv run --frozen python scripts/test_spec_redirects.py
+        language: system
+        pass_filenames: false
+        files: ^scripts/(spec_redirects|test_spec_redirects)\.py$
+        stages: [pre-commit, pre-push]
       - id: service-responses-tests
         name: Service response error contract tests
         entry: uv run --frozen python scripts/test_service_responses.py
