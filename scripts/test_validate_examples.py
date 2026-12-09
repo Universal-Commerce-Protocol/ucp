@@ -1208,14 +1208,13 @@ def test_checkout_item_source() -> None:
     return
 
   items = [{"item": {"id": "item_123"}, "quantity": 1}]
-  for schema_path in ("shopping/checkout", "shopping/cart"):
+  for schema_path, schema_def in (
+    ("shopping/checkout", None),
+    ("shopping/cart", "checkout"),
+  ):
     resolved = v.resolve_schema(schema_path, "request", "create", _SCHEMA_BASE)
-    schema = (
-      resolved
-      if schema_path == "shopping/checkout"
-      else resolved["$defs"]["checkout"]
-    )
-    body = schema if schema_path == "shopping/checkout" else schema["allOf"][0]
+    schema = resolved if schema_def is None else resolved["$defs"][schema_def]
+    body = schema if schema_def is None else schema["allOf"][0]
     _check(
       f"checkout_create_source_disjunction[{schema_path}]",
       [branch.get("required", []) for branch in body.get("anyOf", [])]
@@ -1255,8 +1254,13 @@ def test_checkout_item_source() -> None:
       ("null_cart_id", {"cart_id": None, "line_items": items}, False),
       ("non_string_cart_id", {"cart_id": 123, "line_items": items}, False),
     ):
-      valid, errors = v.validate_payload_with_schema(
-        payload, schema, "request", "create", _SCHEMA_BASE
+      valid, errors = v.validate_payload(
+        payload,
+        schema_path,
+        "request",
+        "create",
+        _SCHEMA_BASE,
+        schema_def=schema_def,
       )
       _check(
         f"checkout_create[{schema_path}/{name}]",
@@ -1271,9 +1275,9 @@ def test_checkout_item_source() -> None:
   for op in ("create", "update", "complete", "read"):
     base = v.resolve_schema("shopping/checkout", "request", op, _SCHEMA_BASE)
     cart = v.resolve_schema("shopping/cart", "request", op, _SCHEMA_BASE)
-    for name, schema in (
-      ("base", base),
-      ("cart_composed", cart["$defs"]["checkout"]),
+    for name, schema_path, schema_def, schema in (
+      ("base", "shopping/checkout", None, base),
+      ("cart_composed", "shopping/cart", "checkout", cart["$defs"]["checkout"]),
     ):
       bodies = [schema] if name == "base" else schema["allOf"]
       body = bodies[0]
@@ -1307,8 +1311,13 @@ def test_checkout_item_source() -> None:
           ("items", {"line_items": op_items}, op != "complete"),
           ("cart_only", {"cart_id": "cart_abc123"}, False),
         ):
-          valid, errors = v.validate_payload_with_schema(
-            payload, schema, "request", op, _SCHEMA_BASE
+          valid, errors = v.validate_payload(
+            payload,
+            schema_path,
+            "request",
+            op,
+            _SCHEMA_BASE,
+            schema_def=schema_def,
           )
           _check(
             f"checkout_{op}[{name}/{label}]",
@@ -1322,8 +1331,8 @@ def test_checkout_item_source() -> None:
       f"cart_{op}_line_items_required",
       "line_items" in cart.get("required", []),
     )
-    valid, errors = v.validate_payload_with_schema(
-      {}, cart, "request", op, _SCHEMA_BASE
+    valid, errors = v.validate_payload(
+      {}, "shopping/cart", "request", op, _SCHEMA_BASE
     )
     _check(f"cart_{op}_missing_items_rejected", not valid, str(errors))
 
@@ -1334,9 +1343,9 @@ def test_checkout_item_source() -> None:
   for op in ("create", "read", "update", "complete", "cancel"):
     base = v.resolve_schema("shopping/checkout", "response", op, _SCHEMA_BASE)
     cart = v.resolve_schema("shopping/cart", "response", op, _SCHEMA_BASE)
-    for name, schema in (
-      ("base", base),
-      ("cart_composed", cart["$defs"]["checkout"]),
+    for name, schema_path, schema_def, schema in (
+      ("base", "shopping/checkout", None, base),
+      ("cart_composed", "shopping/cart", "checkout", cart["$defs"]["checkout"]),
     ):
       body = schema if name == "base" else schema["allOf"][0]
       bodies = [schema] if name == "base" else schema["allOf"]
@@ -1346,12 +1355,13 @@ def test_checkout_item_source() -> None:
       )
       # Omitted contract fields remain tolerated as unknown extra properties.
       for cart_id in ("cart_abc123", None, 123):
-        valid, errors = v.validate_payload_with_schema(
+        valid, errors = v.validate_payload(
           {**response, "cart_id": cart_id},
-          schema,
+          schema_path,
           "response",
           op,
           _SCHEMA_BASE,
+          schema_def=schema_def,
         )
         _check(
           f"checkout_{op}_response_unknown_cart_id[{name}/{cart_id!r}]",
@@ -1362,15 +1372,25 @@ def test_checkout_item_source() -> None:
         f"checkout_{op}_response_items_required[{name}]",
         "line_items" in body.get("required", []),
       )
-      valid, errors = v.validate_payload_with_schema(
-        response, schema, "response", op, _SCHEMA_BASE
+      valid, errors = v.validate_payload(
+        response,
+        schema_path,
+        "response",
+        op,
+        _SCHEMA_BASE,
+        schema_def=schema_def,
       )
       _check(f"checkout_{op}_response_seed_valid[{name}]", valid, str(errors))
       missing_items = {
         k: value for k, value in response.items() if k != "line_items"
       }
-      valid, errors = v.validate_payload_with_schema(
-        missing_items, schema, "response", op, _SCHEMA_BASE
+      valid, errors = v.validate_payload(
+        missing_items,
+        schema_path,
+        "response",
+        op,
+        _SCHEMA_BASE,
+        schema_def=schema_def,
       )
       _check(
         f"checkout_{op}_response_missing_items_rejected[{name}]",
@@ -1408,6 +1428,84 @@ def test_resolve_schema_cache_key() -> None:
     _check("schema_cache_separates_bases", first != second, f"got {second!r}")
   finally:
     v.subprocess.run = original_run
+    v._schema_cache.clear()
+
+
+def test_validate_payload_passes_def_flag() -> None:
+  """def= and extension validation pass --def against the source schema file.
+
+  Slicing a single entry out of a bundled schema's $defs strips sibling
+  embedded resources (such as hoisted cyclic schemas in Draft 2020-12
+  compound documents). Passing --def to `ucp-schema validate --schema`
+  keeps the enclosing $defs in scope.
+  """
+  original_run = v.run_ucp_schema
+  calls: list[list[str]] = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args)
+    if args[0] == "resolve":
+      payload = {
+        "name": "dev.ucp.shopping.checkout",
+        "type": "object",
+        "properties": {"id": {"type": "string"}},
+        "$defs": {"checkout": {"type": "object"}},
+      }
+      return v.subprocess.CompletedProcess(
+        args, 0, stdout=json.dumps(payload), stderr=""
+      )
+    return v.subprocess.CompletedProcess(
+      args, 0, stdout=json.dumps({"valid": True, "errors": []}), stderr=""
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    valid, errors = v.validate_payload(
+      {"id": "c1"},
+      "shopping/cart",
+      "request",
+      "create",
+      _SCHEMA_BASE,
+      schema_def="checkout",
+    )
+    _check("validate_payload_def_ok", valid and not errors, str(errors))
+    _check(
+      "validate_payload_def_uses_source_schema_and_flag",
+      len(calls) == 1
+      and calls[0][0] == "validate"
+      and "--schema" in calls[0]
+      and calls[0][calls[0].index("--schema") + 1]
+      == str(_SCHEMA_BASE / "shopping/cart.json")
+      and "--def" in calls[0]
+      and calls[0][calls[0].index("--def") + 1] == "checkout",
+      f"got {calls!r}",
+    )
+
+    calls.clear()
+    ext_failures = v.validate_extensions(
+      {"fulfillment": {}},
+      "shopping/checkout",
+      None,
+      {"name": "dev.ucp.shopping.checkout"},
+      "response",
+      "read",
+      _SCHEMA_BASE,
+    )
+    validate_calls = [c for c in calls if c[0] == "validate"]
+    _check("validate_extensions_def_ok", not ext_failures, str(ext_failures))
+    _check(
+      "validate_extensions_passes_capability_def_flag",
+      len(validate_calls) == 1
+      and validate_calls[0][validate_calls[0].index("--schema") + 1]
+      == str(_SCHEMA_BASE / "shopping/fulfillment.json")
+      and "--def" in validate_calls[0]
+      and validate_calls[0][validate_calls[0].index("--def") + 1]
+      == "dev.ucp.shopping.checkout",
+      f"got {calls!r}",
+    )
+  finally:
+    v.run_ucp_schema = original_run
     v._schema_cache.clear()
 
 
@@ -1477,6 +1575,136 @@ def test_parallel_validation_keeps_order_and_single_resolve() -> None:
       and all(r.status == "ok" for r in results),
       f"got {[r.status for r in results]}",
     )
+  finally:
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+def test_schema_cache_independent_keys() -> None:
+  """Different cold keys enter the resolver before either one completes."""
+  import concurrent.futures
+  import threading
+
+  original_run = v.run_ucp_schema
+  first_started = threading.Event()
+  second_started = threading.Event()
+  release_first = threading.Event()
+  calls: list[str] = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args[1])
+    if args[1].endswith("first.json"):
+      first_started.set()
+      release_first.wait()
+    else:
+      second_started.set()
+    return v.subprocess.CompletedProcess(
+      args, 0, stdout='{"type": "object"}', stderr=""
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      first = pool.submit(
+        v.resolve_schema, "first", "response", "read", Path("source/schemas")
+      )
+      try:
+        _check("schema_cache_first_started", first_started.wait(timeout=10))
+        second = pool.submit(
+          v.resolve_schema, "second", "response", "read", Path("source/schemas")
+        )
+        _check(
+          "schema_cache_independent_keys_overlap",
+          second_started.wait(timeout=10),
+        )
+      finally:
+        release_first.set()
+      _check(
+        "schema_cache_independent_results", first.result() == second.result()
+      )
+    _check("schema_cache_independent_calls", len(calls) == 2)
+  finally:
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+def test_schema_cache_hit_during_other_resolve() -> None:
+  """Cached reads complete while a different key is still resolving."""
+  import concurrent.futures
+  import threading
+
+  original_run = v.run_ucp_schema
+  cold_started = threading.Event()
+  release_cold = threading.Event()
+  calls = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args[1])
+    if args[1].endswith("cold.json"):
+      cold_started.set()
+      release_cold.wait()
+    return v.subprocess.CompletedProcess(
+      args, 0, stdout='{"type": "object"}', stderr=""
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    base = Path("source/schemas")
+    cached = v.resolve_schema("warm", "response", "read", base)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      cold = pool.submit(v.resolve_schema, "cold", "response", "read", base)
+      try:
+        _check("schema_cache_cold_started", cold_started.wait(timeout=10))
+        hit = pool.submit(v.resolve_schema, "warm", "response", "read", base)
+        try:
+          _check(
+            "schema_cache_hit_not_blocked", hit.result(timeout=10) is cached
+          )
+        except concurrent.futures.TimeoutError:
+          _check("schema_cache_hit_not_blocked", False)
+      finally:
+        release_cold.set()
+      _check("schema_cache_cold_completed", cold.result() == cached)
+    _check("schema_cache_hit_no_extra_resolve", len(calls) == 2)
+  finally:
+    release_cold.set()
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+def test_schema_cache_failure_can_retry() -> None:
+  """Failed resolves neither cache an error nor leave the key blocked."""
+  original_run = v.run_ucp_schema
+  calls = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args)
+    return v.subprocess.CompletedProcess(
+      args,
+      1 if len(calls) == 1 else 0,
+      stdout='{"type": "object"}',
+      stderr="failed",
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    try:
+      v.resolve_schema("retry", "response", "read", Path("source/schemas"))
+      _check("schema_cache_error_propagates", False)
+    except RuntimeError as error:
+      _check("schema_cache_error_propagates", "failed" in str(error))
+    result = v.resolve_schema(
+      "retry", "response", "read", Path("source/schemas")
+    )
+    _check(
+      "schema_cache_failure_retry",
+      result == {"type": "object"} and len(calls) == 2,
+    )
+    v.resolve_schema("retry", "response", "read", Path("source/schemas"))
+    _check("schema_cache_retry_cached", len(calls) == 2)
   finally:
     v.run_ucp_schema = original_run
     v._schema_cache.clear()
@@ -1647,7 +1875,11 @@ def main() -> int:
   test_jsonpath_quoted_keys()
   test_pointer_escaping()
   test_resolve_schema_cache_key()
+  test_validate_payload_passes_def_flag()
   test_parallel_validation_keeps_order_and_single_resolve()
+  test_schema_cache_independent_keys()
+  test_schema_cache_hit_during_other_resolve()
+  test_schema_cache_failure_can_retry()
   test_process_block_integration()
   test_extension_validation()
   test_ap2_checkout_mandate_format()
