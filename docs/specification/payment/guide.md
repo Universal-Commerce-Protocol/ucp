@@ -912,6 +912,11 @@ Before publishing a payment handler specification, verify:
 - [ ] The gated effect, emission conditions, and sequencing are documented
 - [ ] Instrument and handler association is unambiguous
 - [ ] The allowed origins of any handler-operated Action surfaces are documented
+- [ ] If Business-operated surfaces are permitted, the handler documents how a
+  Platform approves Business origins without treating the Business's
+  declaration alone as authorization; if it uses profile configuration, it
+  also documents which `config` member selects or narrows those origins and
+  how it maps to the runtime handler
 - [ ] Unsupported, abandoned, expired, and failed fallbacks are documented
 - [ ] Safe-retry conditions are defined, or retrying the same occurrence is forbidden
 - [ ] Server-side outcome observation and pending-attempt cleanup are defined
