@@ -85,6 +85,16 @@ number is printed with `EL`, its type is `gr.vat`, and `number` carries no
 prefix. Core applies no format or check-digit validation to `number`: the
 business or the payment handler validates it.
 
+A type names a kind of document, not a party, and one party can hold several
+documents of the same type. An Indian business holds one GSTIN (`in.gstin`) for
+each state it is registered in, and the first two digits of each are the state
+code, so the sender picks the one that applies, usually the one for the
+billing state. `last_digits` does not show the state code, so the billing
+address is what confirms the choice. Some tax authorities also define a generic
+number for a buyer who gives none, such as Mexico's `XAXX010101000` for sales to
+the general public. It identifies no party, so a receiver treats it as no
+identification, not as the payer's own document.
+
 A platform:
 
 * **SHOULD** send `payer.identification` only when the selected handler or the

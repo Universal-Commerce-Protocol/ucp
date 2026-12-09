@@ -226,3 +226,9 @@ NIT
 RUT
 partita
 iva
+codice
+fiscale
+GSTIN
+gstin
+uscc
+XAXX
