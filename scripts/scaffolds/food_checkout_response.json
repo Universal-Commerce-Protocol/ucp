@@ -10,7 +10,7 @@
     "payment_handlers": {}
   },
   "id": "chk_food_scaffold",
-  "status": "incomplete",
+  "status": "ready_for_complete",
   "currency": "USD",
   "food_establishment": {
     "id": "rest_scaffold",

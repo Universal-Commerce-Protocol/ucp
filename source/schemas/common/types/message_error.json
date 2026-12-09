@@ -33,6 +33,7 @@
     },
     "content": {
       "type": "string",
+      "minLength": 1,
       "description": "Human-readable message."
     },
     "severity": {

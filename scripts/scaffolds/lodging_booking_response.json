@@ -10,7 +10,12 @@
     "payment_handlers": {}
   },
   "id": "booking_scaffold",
-  "status": "incomplete",
+  "status": "ready_for_complete",
+  "booker": {
+    "first_name": "Scaffold",
+    "last_name": "Booker",
+    "email": "scaffold@example.com"
+  },
   "property": {
     "id": "pp_scaffold",
     "name": "Scaffold Hotel",
