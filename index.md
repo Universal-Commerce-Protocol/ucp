@@ -319,7 +319,7 @@ Support complex cart logic, dynamic pricing, tax calculations, and more across m
         "price": 26550
       },
       "quantity": 1,
-      ...
+      "totals": [ ... ]
     }
   ],
   "totals": [ ... ],
@@ -391,7 +391,7 @@ Support complex cart logic, dynamic pricing, tax calculations, and more across m
         "price": 26550
       },
       "quantity": 1,
-      ...
+      "totals": [ ... ]
     }
   ],
   "totals": [ ... ],
@@ -452,7 +452,7 @@ Sample of /.well-known/oauth-authorization-server
   "token_endpoint": "https://example.com/oauth2/token",
   "revocation_endpoint": "https://example.com/oauth2/revoke",
   "scopes_supported": [
-    "dev.ucp.shopping.checkout"
+    "dev.ucp.shopping.checkout:manage"
   ],
   "response_types_supported": [
     "code"
@@ -479,7 +479,8 @@ From purchase confirmation to delivery. Real-time webhooks power status updates,
   "ucp": { ... },
   "id": "order_123456789",
   "checkout_id": "chk_123456789",
-  "permalink_url": ...,
+  "permalink_url": "https://business.example.com/orders/order_123456789",
+  "currency": "USD",
   "line_items": [ ... ],
   "fulfillment": {
     "expectations": [
@@ -499,7 +500,6 @@ From purchase confirmation to delivery. Real-time webhooks power status updates,
         "description": "Arrives in 2-3 business days",
         "fulfillable_on": "now"
       }
-      ...
     ],
     "events": [
       {
