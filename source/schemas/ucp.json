@@ -88,7 +88,7 @@
         "schema": {
           "type": "string",
           "format": "uri",
-          "description": "URL to JSON Schema defining this entity's structure and payloads."
+          "description": "URL to the machine-readable definition for this entity."
         },
         "id": {
           "type": "string",
@@ -112,12 +112,6 @@
           "$ref": "#/$defs/map_order",
           "description": "Preferred key-traversal order for sibling registry fields inside the root `ucp` envelope (`services`, `capabilities`, and `payment_handlers`).",
           "ucp_request": "omit"
-        },
-        "status": {
-          "type": "string",
-          "enum": ["success", "error"],
-          "default": "success",
-          "description": "Application-level status of the UCP operation."
         },
         "services": {
           "type": "object",
@@ -149,25 +143,57 @@
       }
     },
 
+    "response_base": {
+      "description": "Base UCP metadata for successful resource responses.",
+      "allOf": [
+        {
+          "properties": {
+            "version": { "$ref": "#/$defs/version" },
+            "status": {
+              "type": "string",
+              "const": "success",
+              "default": "success",
+              "description": "Application-level status of the UCP operation. Defaults to 'success' when omitted."
+            }
+          }
+        },
+        { "$ref": "#/$defs/base" }
+      ]
+    },
+
     "success": {
       "description": "UCP metadata with status 'success'. Use for response branches that carry the expected payload.",
       "allOf": [
-        { "$ref": "#/$defs/base" },
         {
-          "properties": { "status": { "const": "success" } },
+          "properties": {
+            "version": { "$ref": "#/$defs/version" },
+            "status": {
+              "type": "string",
+              "const": "success",
+              "description": "Application-level status of the UCP operation."
+            }
+          },
           "required": ["status"]
-        }
+        },
+        { "$ref": "#/$defs/base" }
       ]
     },
 
     "error": {
       "description": "UCP metadata with status 'error'. Use for response branches that carry error information.",
       "allOf": [
-        { "$ref": "#/$defs/base" },
         {
-          "properties": { "status": { "const": "error" } },
+          "properties": {
+            "version": { "$ref": "#/$defs/version" },
+            "status": {
+              "type": "string",
+              "const": "error",
+              "description": "Application-level status of the UCP operation."
+            }
+          },
           "required": ["status"]
-        }
+        },
+        { "$ref": "#/$defs/base" }
       ]
     },
 
@@ -244,7 +270,7 @@
       "title": "UCP Checkout Response Schema",
       "description": "UCP metadata for checkout responses.",
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        { "$ref": "#/$defs/response_base" },
         {
           "required": ["payment_handlers"],
           "properties": {
@@ -274,7 +300,7 @@
       "title": "UCP Booking Response Schema",
       "description": "UCP metadata for booking responses.",
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        { "$ref": "#/$defs/response_base" },
         {
           "required": ["payment_handlers"],
           "properties": {
@@ -304,7 +330,7 @@
       "title": "UCP Order Response Schema",
       "description": "UCP metadata for order responses. No payment handlers needed post-purchase.",
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        { "$ref": "#/$defs/response_base" },
         {
           "properties": {
             "capabilities": {
@@ -321,7 +347,7 @@
       "title": "UCP Cart Response Schema",
       "description": "UCP metadata for cart responses. No payment handlers needed pre-checkout.",
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        { "$ref": "#/$defs/response_base" },
         {
           "properties": {
             "capabilities": {
@@ -338,7 +364,7 @@
       "title": "UCP Catalog Response Schema",
       "description": "UCP metadata for catalog responses.",
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        { "$ref": "#/$defs/response_base" },
         {
           "properties": {
             "capabilities": {
@@ -355,7 +381,23 @@
       "title": "UCP Location Response Schema",
       "description": "UCP metadata for location responses.",
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        { "$ref": "#/$defs/response_base" },
+        {
+          "properties": {
+            "capabilities": {
+              "additionalProperties": {
+                "items": { "$ref": "capability.json#/$defs/response_schema" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "response_feed_schema": {
+      "title": "UCP Feed Document Schema",
+      "description": "UCP metadata for feed list and manifest documents.",
+      "allOf": [
+        { "$ref": "#/$defs/response_base" },
         {
           "properties": {
             "capabilities": {
@@ -372,7 +414,7 @@
       "title": "UCP Ask Response Schema",
       "description": "UCP metadata for ask responses.",
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        { "$ref": "#/$defs/response_base" },
         {
           "properties": {
             "capabilities": {

@@ -46,7 +46,8 @@ THE THREE LAYERS
 Layer 1 — Surface syntax. What authors write. Strict JSON plus:
 
   (a) Line comments        // to end of line
-  (b) Template variable    {{ ucp_version }} (exactly this name)
+  (b) Template variables   {{ ucp_version }}, {{ gpay_handler_version }},
+                           {{ shop_pay_handler_version }}
   (c) HTTP envelope        request/status line + headers + blank
                            line + body — body is extracted
   (d) Elision markers      bare `...` inside [] or {}
@@ -56,8 +57,8 @@ Layer 1 — Surface syntax. What authors write. Strict JSON plus:
 
 Not supported: trailing commas, block comments /* */, JSON5
 features (single quotes, unquoted keys, NaN, hex), interior list
-ellipsis [a, ..., b], template variables other than
-{{ ucp_version }}, HTTP methods other than GET/POST/PUT/PATCH/DELETE.
+ellipsis [a, ..., b], template variables other than the three version
+variables above, HTTP methods other than GET/POST/PUT/PATCH/DELETE.
 
 Layer 2 — Canonical form. RFC 8259 JSON, produced by reducing
 Layer 1 via these stages, in order:
@@ -75,6 +76,12 @@ Layer 3 — Semantic interpretation. Operates on the parsed tree:
 
   - If extract= is present, the indicated subtree is selected from
     the parsed displayed example before semantic validation.
+
+  JSONPath subset used by extract= and target=: dot-separated bare
+  names with an optional array index (`$.a.b[0]`), plus bracket-quoted
+  names for keys that are not bare-legal (`$.a['dev.ucp.common.x'][0]`).
+  The quoted form is required for UCP's reverse-domain keys and scope
+  tokens, whose dots and colons are otherwise read as separators.
   - Ellipsis sentinels are recorded as elided JSON Pointer paths,
     then removed from the tree.
   - The example is deep-merged into a scaffold (a known-valid
@@ -100,10 +107,6 @@ Layer 3 — Semantic interpretation. Operates on the parsed tree:
 KNOWN LIMITATIONS
 ================================================================
 
-  - Line-comment stripper tracks string boundaries per-line and is
-    approximate. An example with a string literal containing an
-    escaped backslash followed by `//` will be misparsed. No corpus
-    example currently triggers this.
   - The literal three-character string "..." cannot appear in an
     example as actual data — it is reserved as the elision sentinel.
 
@@ -134,6 +137,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from datetime import date
 from pathlib import Path
 
 # -----------------------------------------------------------
@@ -141,7 +145,7 @@ from pathlib import Path
 # -----------------------------------------------------------
 
 # any valid YYYY-MM-DD satisfies the pattern
-UCP_VERSION_PLACEHOLDER = "2026-04-08"
+UCP_VERSION_PLACEHOLDER = "2026-08-25"
 
 ANNOTATION_RE = re.compile(r"^(\s*)<!--\s*ucp:example\s+(.*?)\s*-->")
 FENCE_OPEN_RE = re.compile(r"^(\s*)```json\s*$")
@@ -330,41 +334,64 @@ def unwrap_http_envelope(content: str) -> str:
   return content
 
 
-def expand_templates(content: str) -> str:
-  """Stage 2. Substitute {{ ucp_version }} with a valid date.
+_HANDLER_VERSION_NAMES = ("gpay_handler_version", "shop_pay_handler_version")
 
-  Strict allowlist of one variable. Other {{ name }} survive into
-  json.loads and produce a parse error — intentional.
+
+def _handler_version(name: str, config_path: Path) -> str:
+  """Read one quoted date scalar directly under mkdocs.yml's extra block.
+
+  This deliberately supports only the provider-version declarations, not
+  arbitrary YAML or template evaluation, keeping the validator stdlib-only.
   """
-  return content.replace("{{ ucp_version }}", UCP_VERSION_PLACEHOLDER)
+  in_extra = False
+  values = []
+  for line in config_path.read_text(encoding="utf-8").splitlines():
+    if line == "extra:":
+      in_extra = True
+      continue
+    if in_extra and line and not line.startswith((" ", "#")):
+      in_extra = False
+    if in_extra and line.startswith(f"  {name}:"):
+      values.append(line.split(":", 1)[1].strip())
+  if len(values) != 1:
+    raise ValueError(f"{config_path}: extra.{name} must be defined once")
+  match = re.fullmatch(r"([\"'])(\d{4}-\d{2}-\d{2})\1\s*(?:#.*)?", values[0])
+  if match is None:
+    raise ValueError(f"{config_path}: extra.{name} must be a quoted date")
+  version = match[2]
+  date.fromisoformat(version)
+  return version
+
+
+def expand_templates(content: str, config_path: Path | None = None) -> str:
+  """Stage 2. Substitute the three allowlisted version variables.
+
+  UCP uses a valid date placeholder. Provider versions come from mkdocs.yml,
+  matching the rendered site without coupling them to the UCP version.
+  Other template variables remain unchanged.
+  """
+  content = content.replace("{{ ucp_version }}", UCP_VERSION_PLACEHOLDER)
+  config_path = (
+    config_path or Path(__file__).resolve().parent.parent / "mkdocs.yml"
+  )
+  for name in _HANDLER_VERSION_NAMES:
+    token = "{{ " + name + " }}"
+    if token in content:
+      content = content.replace(token, _handler_version(name, config_path))
+  return content
+
+
+# Match quoted strings first so authoring syntax never rewrites their contents.
+_JSON_STRING_PATTERN = r'"(?:[^"\\\n]|\\[^\n])*"'
+_LINE_COMMENT_RE = re.compile(rf"{_JSON_STRING_PATTERN}|//[^\n]*")
 
 
 def strip_line_comments(content: str) -> str:
-  """Stage 3. Strip // line comments outside string literals.
-
-  Per-line string-boundary tracking. Approximate — see module
-  docstring for the documented edge case.
-  """
-  lines = content.split("\n")
-  cleaned = []
-  for line in lines:
-    result = []
-    in_string = False
-    i = 0
-    while i < len(line):
-      ch = line[i]
-      if ch == '"' and (i == 0 or line[i - 1] != "\\"):
-        in_string = not in_string
-        result.append(ch)
-      elif (
-        ch == "/" and not in_string and i + 1 < len(line) and line[i + 1] == "/"
-      ):
-        break  # rest of line is comment
-      else:
-        result.append(ch)
-      i += 1
-    cleaned.append("".join(result).rstrip())
-  return "\n".join(cleaned)
+  """Stage 3. Strip // line comments outside string literals."""
+  content = _LINE_COMMENT_RE.sub(
+    lambda match: "" if match[0].startswith("//") else match[0], content
+  )
+  return "\n".join(line.rstrip() for line in content.split("\n"))
 
 
 # Bare ... inside an otherwise-empty [] or {} container. Authors
@@ -377,21 +404,30 @@ def strip_line_comments(content: str) -> str:
 # dots (e.g. `[1, ..., 3]`) are not supported — only whole-container
 # bare-dot ellipsis. For partial elision use the string form
 # (`[1, "...", 3]`).
-_BARE_ELLIPSIS_ARRAY = re.compile(r"(\[\s*)\.\.\.(\s*\])")
-_BARE_ELLIPSIS_OBJECT = re.compile(r"(\{\s*)\.\.\.(\s*\})")
+_BARE_ELLIPSIS_RE = re.compile(
+  rf"{_JSON_STRING_PATTERN}|(?P<array>\[\s*\.\.\.\s*\])"
+  r"|(?P<object>\{\s*\.\.\.\s*\})"
+)
 
 
 def lower_ellipsis_to_sentinels(content: str) -> str:
-  """Stage 4. Lower bare `...` to string-sentinel form."""
-  content = _BARE_ELLIPSIS_ARRAY.sub(r'\1"..."\2', content)
-  content = _BARE_ELLIPSIS_OBJECT.sub(r'\1"...": "..."\2', content)
-  return content
+  """Stage 4. Lower bare `...` outside strings to string-sentinel form."""
+
+  def replace(match: re.Match) -> str:
+    if match.group("array") is not None:
+      return match[0].replace("...", '"..."', 1)
+    if match.group("object") is not None:
+      return match[0].replace("...", '"...": "..."', 1)
+    return match[0]
+
+  return _BARE_ELLIPSIS_RE.sub(replace, content)
 
 
 def reduce_to_canonical_json(raw: str) -> str:
-  """Layer 1 → Layer 2. Pure text transformation, no JSON parse.
+  """Layer 1 → Layer 2. Reduce authoring syntax to strict JSON.
 
-  Applies the four authoring conveniences in order. Output is
+  Applies the four authoring conveniences in order; provider version
+  templates read their published dates from mkdocs.yml. Output is
   parsable by json.loads. String-sentinel "..." survives into
   Layer 3 and is interpreted there as an elision marker.
   """
@@ -411,6 +447,15 @@ def _is_ellipsis(value) -> bool:
   )
 
 
+def escape_pointer_token(token: str) -> str:
+  """Escape one JSON Pointer reference token (RFC 6901, section 3).
+
+  `~` becomes `~0` and `/` becomes `~1`, in that order. ucp-schema reports
+  validation error paths in this form, so elision paths must match it.
+  """
+  return token.replace("~", "~0").replace("/", "~1")
+
+
 def strip_ellipsis(obj, _path="", _paths=None):
   """Replace ellipsis markers with empty defaults.
 
@@ -424,7 +469,7 @@ def strip_ellipsis(obj, _path="", _paths=None):
   if isinstance(obj, dict):
     result = {}
     for k, v in obj.items():
-      child_path = f"{_path}/{k}"
+      child_path = f"{_path}/{escape_pointer_token(k)}"
       if v == "...":
         _paths.add(child_path)
         continue
@@ -455,20 +500,60 @@ def strip_ellipsis(obj, _path="", _paths=None):
 # JSONPath navigation (minimal subset)
 # -----------------------------------------------------------
 
-_SEGMENT_RE = re.compile(r"^(\w+)(?:\[(\d+)\])?$")
+_BARE_SEGMENT_RE = re.compile(r"\w+")
+_QUOTED_SEGMENT_RE = re.compile(r"\[(['\"])(.*?)\1\]")
+_INDEX_RE = re.compile(r"\[(\d+)\]")
+
+
+def split_path(path: str) -> list[tuple[str, str | None]]:
+  """Tokenize the supported JSONPath subset into (name, index) pairs.
+
+  Bare names are dot-separated (`$.a.b`) and may carry a single array
+  index (`$.a[0]`). Names that are not bare-legal are written in
+  bracket-quoted form (`$.a['x.y'][0]`), required for the
+  reverse-domain identifiers and scope tokens UCP uses as object keys,
+  such as `dev.ucp.common.identity_linking` and
+  `dev.ucp.shopping.order:read`, whose dots and colons would otherwise
+  be read as path separators or fail to match.
+
+  Raises KeyError on an unparsable segment.
+  """
+  segments: list[tuple[str, str | None]] = []
+  pos = 1 if path.startswith("$") else 0
+  while pos < len(path):
+    if path[pos] == ".":
+      pos += 1
+      continue
+    quoted = _QUOTED_SEGMENT_RE.match(path, pos)
+    if quoted:
+      name = quoted.group(2)
+      pos = quoted.end()
+    else:
+      bare = _BARE_SEGMENT_RE.match(path, pos)
+      if not bare:
+        raise KeyError(path[pos:])
+      name = bare.group(0)
+      pos = bare.end()
+    index = None
+    indexed = _INDEX_RE.match(path, pos)
+    if indexed:
+      index = indexed.group(1)
+      pos = indexed.end()
+    segments.append((name, index))
+  return segments
 
 
 def jsonpath_to_pointer(path: str) -> str:
   """Convert the supported JSONPath subset to a JSON Pointer prefix."""
   if path == "$":
     return ""
+  try:
+    segments = split_path(path)
+  except KeyError:
+    return ""
   pointer_parts: list[str] = []
-  for seg in path.lstrip("$").lstrip(".").split("."):
-    m = _SEGMENT_RE.match(seg)
-    if not m:
-      return ""
-    name, idx = m.group(1), m.group(2)
-    pointer_parts.append(name)
+  for name, idx in segments:
+    pointer_parts.append(escape_pointer_token(name))
     if idx is not None:
       pointer_parts.append(idx)
   return "".join(f"/{part}" for part in pointer_parts)
@@ -479,11 +564,7 @@ def jsonpath_get(obj, path: str):
   if path == "$":
     return obj
   current = obj
-  for seg in path.lstrip("$").lstrip(".").split("."):
-    m = _SEGMENT_RE.match(seg)
-    if not m:
-      raise KeyError(seg)
-    name, idx = m.group(1), m.group(2)
+  for name, idx in split_path(path):
     current = current[name]
     if idx is not None:
       current = current[int(idx)]
@@ -492,16 +573,13 @@ def jsonpath_get(obj, path: str):
 
 def jsonpath_set(obj: dict, path: str, value):
   """Set a value at a JSONPath. Mutates obj."""
-  segments = path.lstrip("$").lstrip(".").split(".")
+  segments = split_path(path)
   current = obj
-  for seg in segments[:-1]:
-    m = _SEGMENT_RE.match(seg)
-    name, idx = m.group(1), m.group(2)
+  for name, idx in segments[:-1]:
     current = current[name]
     if idx is not None:
       current = current[int(idx)]
-  last = _SEGMENT_RE.match(segments[-1])
-  name, idx = last.group(1), last.group(2)
+  name, idx = segments[-1]
   if idx is not None:
     current[name][int(idx)] = value
   else:
@@ -510,11 +588,8 @@ def jsonpath_set(obj: dict, path: str, value):
 
 def jsonpath_get_schema(schema: dict, path: str) -> dict:
   """Navigate a JSON Schema to the sub-schema at path."""
-  segments = path.lstrip("$").lstrip(".").split(".")
   current = schema
-  for seg in segments:
-    m = _SEGMENT_RE.match(seg)
-    name, idx = m.group(1), m.group(2)
+  for name, idx in split_path(path):
     # Resolve through allOf to find properties
     current = _get_property_schema(current, name)
     if current is None:
@@ -555,34 +630,37 @@ def deep_merge(scaffold: dict, example: dict) -> dict:
 
 
 def _collect_required(schema: dict) -> set[str]:
-  """Collect required fields, merging allOf branches."""
+  """Collect required fields recursively through allOf branches."""
   required = set(schema.get("required", []))
   for branch in schema.get("allOf", []):
-    required |= set(branch.get("required", []))
+    if isinstance(branch, dict):
+      required |= _collect_required(branch)
   return required
 
 
 def _collect_required_alternatives(schema: dict) -> list[list[set[str]]]:
-  """Collect required-key anyOf alternatives from an object and its allOf."""
+  """Collect required-key anyOf alternatives through nested allOf."""
   alternatives = []
-  for layer in (schema, *schema.get("allOf", [])):
-    if not isinstance(layer, dict) or "anyOf" not in layer:
-      continue
+  if "anyOf" in schema:
     alternatives.append(
       [
         _collect_required(branch) if isinstance(branch, dict) else set()
-        for branch in layer["anyOf"]
+        for branch in schema["anyOf"]
         if branch is not False
       ]
     )
+  for branch in schema.get("allOf", []):
+    if isinstance(branch, dict):
+      alternatives.extend(_collect_required_alternatives(branch))
   return alternatives
 
 
 def _collect_properties(schema: dict) -> dict:
-  """Collect properties, merging allOf branches."""
+  """Collect properties recursively through allOf branches."""
   props = dict(schema.get("properties", {}))
   for branch in schema.get("allOf", []):
-    props.update(branch.get("properties", {}))
+    if isinstance(branch, dict):
+      props.update(_collect_properties(branch))
   return props
 
 
@@ -625,7 +703,8 @@ def check_coverage(example, schema: dict, path: str = "$") -> list[str]:
     has_object_shape = (
       obj_type == "object"
       or "properties" in schema
-      or any("properties" in b for b in schema.get("allOf", []))
+      or bool(_collect_properties(schema))
+      or bool(_collect_required(schema))
       or bool(_collect_required_alternatives(schema))
     )
     if has_object_shape:
@@ -693,10 +772,8 @@ def check_coverage(example, schema: dict, path: str = "$") -> list[str]:
 # -----------------------------------------------------------
 
 _schema_cache: dict[tuple, dict] = {}
-# Blocks are validated on worker threads, so two misses for the same key
-# would otherwise spawn the same resolve twice. Holding the lock across the
-# subprocess call keeps it to exactly one resolve per key.
 _schema_cache_lock = threading.Lock()
+_schema_key_locks: dict[tuple, threading.Lock] = {}
 
 UCP_SCHEMA_MISSING = (
   "ucp-schema not found on PATH. Install it with"
@@ -734,6 +811,14 @@ def resolve_schema(
   with _schema_cache_lock:
     if key in _schema_cache:
       return _schema_cache[key]
+    key_lock = _schema_key_locks.setdefault(key, threading.Lock())
+
+  # Only equal keys share an in-flight resolver; unrelated schemas may
+  # resolve concurrently and cached reads never wait for their subprocesses.
+  with key_lock:
+    with _schema_cache_lock:
+      if key in _schema_cache:
+        return _schema_cache[key]
 
     full_path = schema_base / f"{schema_path}.json"
     result = run_ucp_schema(
@@ -757,7 +842,8 @@ def resolve_schema(
         f" {result.stderr.strip()}"
       )
     schema = json.loads(result.stdout)
-    _schema_cache[key] = schema
+    with _schema_cache_lock:
+      _schema_cache[key] = schema
     return schema
 
 
@@ -772,6 +858,7 @@ def validate_payload(
   direction: str,
   op: str,
   schema_base: Path,
+  schema_def: str | None = None,
 ) -> tuple[bool, list[dict]]:
   """Validate a payload via ucp-schema validate."""
   full_schema = schema_base / f"{schema_path}.json"
@@ -780,17 +867,20 @@ def validate_payload(
     tmp_path = f.name
 
   try:
+    args = [
+      "validate",
+      tmp_path,
+      "--schema",
+      str(full_schema),
+      f"--{direction}",
+      "--op",
+      op,
+    ]
+    if schema_def:
+      args.extend(["--def", schema_def])
+    args.append("--json")
     result = run_ucp_schema(
-      [
-        "validate",
-        tmp_path,
-        "--schema",
-        str(full_schema),
-        f"--{direction}",
-        "--op",
-        op,
-        "--json",
-      ],
+      args,
       capture_output=True,
       text=True,
       cwd=str(schema_base.parent),
@@ -812,58 +902,6 @@ def validate_payload(
     return True, []
   finally:
     Path(tmp_path).unlink()
-
-
-def validate_payload_with_schema(
-  payload: dict,
-  schema_dict: dict,
-  direction: str,
-  op: str,
-  schema_base: Path,
-) -> tuple[bool, list[dict]]:
-  """Validate against an extracted schema dict."""
-  tmp_schema = None
-  tmp_payload = None
-  try:
-    with tempfile.NamedTemporaryFile(
-      mode="w", suffix=".json", delete=False
-    ) as f:
-      json.dump(schema_dict, f)
-      tmp_schema = f.name
-    with tempfile.NamedTemporaryFile(
-      mode="w", suffix=".json", delete=False
-    ) as f:
-      json.dump(payload, f)
-      tmp_payload = f.name
-    result = run_ucp_schema(
-      [
-        "validate",
-        tmp_payload,
-        "--schema",
-        tmp_schema,
-        f"--{direction}",
-        "--op",
-        op,
-        "--json",
-      ],
-      capture_output=True,
-      text=True,
-      cwd=str(schema_base.parent),
-    )
-    if result.stdout.strip():
-      output = json.loads(result.stdout)
-      return (
-        output.get("valid", False),
-        output.get("errors", []),
-      )
-    if result.returncode != 0:
-      return False, [{"path": "", "message": result.stderr.strip()}]
-    return True, []
-  finally:
-    if tmp_schema:
-      Path(tmp_schema).unlink()
-    if tmp_payload:
-      Path(tmp_payload).unlink()
 
 
 # -----------------------------------------------------------
@@ -954,13 +992,13 @@ def validate_extensions(
       continue
     if not (added - declared) & payload.keys():
       continue
-    composed = resolve_schema(ext_path, direction, op, schema_base)
-    valid, errors = validate_payload_with_schema(
+    valid, errors = validate_payload(
       payload,
-      composed["$defs"][capability],
+      ext_path,
       direction,
       op,
       schema_base,
+      schema_def=capability,
     )
     if not valid:
       failures.append((ext_path, errors))
@@ -1058,7 +1096,9 @@ def parse_example(raw: str):
   coverage first (sentinels signal acknowledged-but-elided fields),
   then strip (sentinels are removed for scaffold merge + validate).
 
-  May raise json.JSONDecodeError if the reduced text isn't valid JSON.
+  May raise json.JSONDecodeError if the reduced text isn't valid JSON,
+  or OSError/ValueError if a provider-version declaration is unavailable
+  or invalid.
   """
   canonical = reduce_to_canonical_json(raw)
   return json.loads(canonical)
@@ -1119,6 +1159,10 @@ def process_block(
     parsed_example = parse_example(block["content"])
   except json.JSONDecodeError as e:
     return Result(file, line, "fail", f"invalid JSON: {e}", annotation)
+  except (OSError, ValueError) as e:
+    return Result(
+      file, line, "error", f"invalid version template: {e}", annotation
+    )
 
   try:
     example = jsonpath_get(parsed_example, extract_path)
@@ -1227,20 +1271,16 @@ def process_block(
   else:
     merged = deep_merge(scaffold, stripped)
 
-  # 9. Validate — use extracted $def schema if specified
+  # 9. Validate — pass --def so ucp-schema keeps enclosing $defs in scope
   try:
-    if schema_def:
-      valid, val_errors = validate_payload_with_schema(
-        merged, validation_schema, direction, op, schema_base
-      )
-    else:
-      valid, val_errors = validate_payload(
-        merged,
-        schema_path,
-        direction,
-        op,
-        schema_base,
-      )
+    valid, val_errors = validate_payload(
+      merged,
+      schema_path,
+      direction,
+      op,
+      schema_base,
+      schema_def=schema_def,
+    )
   except RuntimeError as e:
     return Result(file, line, "error", str(e), annotation)
 
