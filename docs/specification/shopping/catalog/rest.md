@@ -672,6 +672,14 @@ Business outcomes use the standard HTTP 200 status with messages in the response
 
 {{ extension_schema_fields('catalog_lookup.json#/$defs/detail_product', 'shopping/catalog/rest') }}
 
+### Catalog Search Response {: #catalog-search-search-response }
+
+{{ extension_schema_fields('catalog_search.json#/$defs/search_response', 'shopping/catalog/rest') }}
+
+### Catalog Lookup Response {: #catalog-lookup-lookup-response }
+
+{{ extension_schema_fields('catalog_lookup.json#/$defs/lookup_response', 'shopping/catalog/rest') }}
+
 ### Get Product Response {: #catalog-lookup-get-product-response }
 
 {{ extension_schema_fields('catalog_lookup.json#/$defs/get_product_response', 'shopping/catalog/rest') }}

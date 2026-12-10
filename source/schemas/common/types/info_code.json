@@ -8,6 +8,10 @@
     "identity_optional",
     "signal",
     "free_shipping",
-    "not_found"
+    "not_found",
+    "unsupported_reference",
+    "ambiguous_reference",
+    "unsupported_combination",
+    "batch_limit_applied"
   ]
 }
