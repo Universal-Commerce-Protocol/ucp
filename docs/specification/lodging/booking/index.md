@@ -1047,4 +1047,5 @@ lodging offer. Businesses MAY use this request-only hint for price matching and
 offer reconciliation (Create/Update only); it is omitted on Complete and in
 responses. The authoritative booking price is always returned in `totals`.
 
+
 {{ schema_fields('types/expected_pricing', 'lodging/booking') }}
