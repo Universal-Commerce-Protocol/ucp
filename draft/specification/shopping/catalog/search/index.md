@@ -34,7 +34,7 @@ Performs a search against the business's product catalog. Supports free-text que
 
 ## Search Inputs
 
-A valid search request MUST include at least one of: a `query` string, one or more `filters`, or an extension-defined input. When `query` is omitted, the request represents a browse operation — the business returns products matching the provided filters without text-relevance ranking. Extensions MAY define additional inputs (e.g., visual similarity, product references).
+A valid search request MUST include at least one of: a `query` string, one or more `filters`, or an extension-defined input. When `query` is omitted, the request represents a browse operation — the business returns products matching the provided filters without text-relevance ranking. Extensions MAY define additional inputs (e.g., visual similarity, or the product references defined by the [Catalog Recommendations](https://ucp.dev/draft/specification/shopping/extensions/recommendations/index.md) extension).
 
 Implementations MUST validate that incoming requests contain at least one recognized input and SHOULD reject empty or invalid requests with an appropriate error. Implementations define and enforce their own rules for input presence and content — for example, requiring `query`, rejecting empty `query` strings, or accepting filter-only requests for category browsing.
 

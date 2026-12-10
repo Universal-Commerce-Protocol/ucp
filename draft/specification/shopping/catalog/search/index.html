@@ -2679,6 +2679,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../extensions/recommendations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recommendations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -4492,8 +4520,9 @@ queries, filtering by category and price, and pagination.</p>
 one or more <code>filters</code>, or an extension-defined input. When <code>query</code> is
 omitted, the request represents a browse operation — the business returns
 products matching the provided filters without text-relevance ranking.
-Extensions MAY define additional inputs (e.g., visual similarity,
-product references).</p>
+Extensions MAY define additional inputs (e.g., visual similarity, or the
+product references defined by the
+<a href="../../extensions/recommendations/">Catalog Recommendations</a> extension).</p>
 <p>Implementations MUST validate that incoming requests contain at least one
 recognized input and SHOULD reject empty or invalid requests with an
 appropriate error. Implementations define and enforce their own rules for
