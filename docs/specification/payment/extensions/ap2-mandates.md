@@ -289,6 +289,12 @@ payment selection. It does not by itself cancel the session or relax the AP2
 security lock. The Platform **MAY** use Update Checkout to select a compatible
 term before a new completion request with the required mandates.
 
+Selection-time compatibility enforcement and completion-time recovery serve
+distinct purposes. The former prevents an incompatible Payment Term from
+being selected; the latter handles a completion attempt that nevertheless
+reaches the Business with such a term. A recoverable rejection does not
+make the incompatible term eligible for AP2-protected completion.
+
 **Instrument-free scope.** Under the current paired-mandate model,
 a reservation or order with no payment instrument determined at checkout
 cannot complete within an AP2-locked session. This proposed recovery rule
