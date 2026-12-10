@@ -1022,7 +1022,23 @@ A payment instrument with selection state.
 | postal_code      | string | Optional    | The postal code. For example, 94043.                                                                                                                                                                                                      |
 | first_name       | string | Optional    | Optional. First name of the contact associated with the address.                                                                                                                                                                          |
 | last_name        | string | Optional    | Optional. Last name of the contact associated with the address.                                                                                                                                                                           |
+| company          | string | Optional    | Optional. Name of the company or organization associated with the address.                                                                                                                                                                |
 | phone_number     | string | Optional    | Optional. Phone number of the contact associated with the address.                                                                                                                                                                        |
+
+The optional `company` field names the company or organization associated with the address, such as a recipient's workplace or a company on a billing address. It is independent of the contact's `first_name` and `last_name` and does not identify a purchasing account or establish membership in that organization. The same field is available wherever Postal Address is used, including shipping destinations and payment-instrument billing addresses.
+
+```json
+{
+  "first_name": "Jane",
+  "last_name": "Doe",
+  "company": "Example Company",
+  "street_address": "123 Main St",
+  "address_locality": "Springfield",
+  "address_region": "IL",
+  "postal_code": "62701",
+  "address_country": "US"
+}
+```
 
 ### Response
 

@@ -102,6 +102,7 @@ Fulfillment applies only to items requiring physical delivery. Items not requiri
 | postal_code      | string | Optional     | The postal code. For example, 94043.                                                                                                                                                                                                      |
 | first_name       | string | Optional     | Optional. First name of the contact associated with the address.                                                                                                                                                                          |
 | last_name        | string | Optional     | Optional. Last name of the contact associated with the address.                                                                                                                                                                           |
+| company          | string | Optional     | Optional. Name of the company or organization associated with the address.                                                                                                                                                                |
 | phone_number     | string | Optional     | Optional. Phone number of the contact associated with the address.                                                                                                                                                                        |
 | id               | string | **Required** | ID specific to this shipping destination.                                                                                                                                                                                                 |
 | type             | string | **Required** | **Constant = shipping_address**. Destination type discriminator.                                                                                                                                                                          |
@@ -175,6 +176,7 @@ Fulfillment applies only to items requiring physical delivery. Items not requiri
 | postal_code      | string | Optional    | The postal code. For example, 94043.                                                                                                                                                                                                      |
 | first_name       | string | Optional    | Optional. First name of the contact associated with the address.                                                                                                                                                                          |
 | last_name        | string | Optional    | Optional. Last name of the contact associated with the address.                                                                                                                                                                           |
+| company          | string | Optional    | Optional. Name of the company or organization associated with the address.                                                                                                                                                                |
 | phone_number     | string | Optional    | Optional. Phone number of the contact associated with the address.                                                                                                                                                                        |
 
 ### Example
@@ -278,6 +280,7 @@ A Shipping Destination can contain the address itself or an `id` that references
 
 ```json
 {
+  "company": "Example Company",
   "street_address": "123 Main St",
   "address_locality": "Springfield",
   "address_region": "IL",
@@ -292,6 +295,7 @@ A Shipping Destination can contain the address itself or an `id` that references
 {
   "type": "shipping_address",
   "id": "dest_1",
+  "company": "Example Company",
   "street_address": "123 Main St",
   "address_locality": "Springfield",
   "address_region": "IL",

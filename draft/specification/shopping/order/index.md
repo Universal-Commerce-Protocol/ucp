@@ -818,6 +818,7 @@ See [Message Signatures - Key Rotation](https://ucp.dev/draft/specification/sign
 | postal_code      | string | Optional    | The postal code. For example, 94043.                                                                                                                                                                                                      |
 | first_name       | string | Optional    | Optional. First name of the contact associated with the address.                                                                                                                                                                          |
 | last_name        | string | Optional    | Optional. Last name of the contact associated with the address.                                                                                                                                                                           |
+| company          | string | Optional    | Optional. Name of the company or organization associated with the address.                                                                                                                                                                |
 | phone_number     | string | Optional    | Optional. Phone number of the contact associated with the address.                                                                                                                                                                        |
 
 ### Response
