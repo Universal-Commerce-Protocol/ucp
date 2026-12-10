@@ -632,8 +632,15 @@ error whose `path` selects the failed payment instrument. The Platform
 **MUST** ignore the hint if any of those conditions is absent or if the
 value is unknown. When the hint is absent or ignored, existing error
 handling applies. The hint carries no issuer, network, or processor reason
-codes. Checkout state, buyer authorization, and handler rules still govern
-whether a new attempt is permitted.
+codes. A value names the recovery, not the reason, so a Business can return
+one without saying which check refused the attempt. Checkout state, buyer
+authorization, and handler rules still govern whether a new attempt is
+permitted.
+
+When the Business cannot yet determine whether an earlier attempt for this
+checkout succeeded, it **SHOULD NOT** return `payment_failed`. It keeps the
+checkout in `complete_in_progress`, and
+[Accepted completion](#accepted-completion) applies.
 
 * `retry_same_instrument`: The Business **MAY** emit this value only if the
   previous attempt is known to have failed, the handler permits a new
@@ -644,9 +651,14 @@ whether a new attempt is permitted.
 * `do_not_retry`: The Platform **MUST NOT** initiate a new attempt for the
   affected payment as recovery for this error, using any instrument. The
   Platform **SHOULD** use [Get Checkout](#get-checkout) to read the current
-  state. If a previous attempt may already exist, the Business **MUST**
-  reconcile its outcome with the handler before reporting a state that
-  permits a new attempt for that payment.
+  state. A payment known to exist, or a suspected duplicate that the
+  Business refuses, are examples of this value. If an earlier payment
+  exists, the Business **MUST** reconcile it with the handler before
+  reporting a state that permits a new attempt for that payment.
+
+The hint constrains automated recovery. A payment the buyer newly and
+explicitly requests is not recovery for this error and is outside the hint;
+the Business **MAY** still refuse it.
 
 In a split payment, `path` identifies the instrument that reported the
 failure. The stop applies to any new attempt for that same payment. The
@@ -673,8 +685,8 @@ with the same instrument and no buyer action is needed:
 }
 ```
 
-A suspected duplicate where the Platform reads the current checkout state
-instead of initiating another payment:
+A payment known to exist outside this checkout, where the Platform does
+not initiate another payment:
 
 <!-- ucp:example schema=shopping/checkout extract=$.messages target=$.messages -->
 ```json
@@ -686,7 +698,7 @@ instead of initiating another payment:
       "path": "$.payment.instruments[0]",
       "severity": "recoverable",
       "retry_hint": "do_not_retry",
-      "content": "An earlier payment may already exist. Check the checkout status."
+      "content": "A payment for the same amount already exists. Confirm with the buyer before paying again."
     }
   ]
 }

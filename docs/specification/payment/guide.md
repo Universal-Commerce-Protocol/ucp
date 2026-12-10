@@ -855,8 +855,13 @@ error messages to the buyer regardless of the underlying processor.
 
 For handlers that supply [payment recovery hints](../shopping/checkout/index.md#payment-recovery-hints),
 document when a new attempt with the same or a different instrument is
-permitted, when buyer action is needed, and how to reconcile a payment
-that may already exist. A suspected duplicate can map to `do_not_retry`.
+permitted, when buyer action is needed, and how to reconcile an earlier
+payment. `retry_same_instrument` is only for a failure known not to have
+gone through. A processing or network failure whose outcome is not yet
+confirmed keeps the checkout in `complete_in_progress` rather than
+returning `payment_failed`. A payment known to exist, such as Mercado
+Pago's `cc_rejected_duplicated_payment`, or a suspected duplicate that
+the Business refuses, can map to `do_not_retry`.
 For attempt limits, base the mapping on the scope of the limit and whether
 the handler permits a new attempt using another instrument.
 
