@@ -79,9 +79,32 @@
         }
       }
     },
+    "inapplicable_discount": {
+      "type": "object",
+      "description": "A submitted discount code that could not be applied, with a structured rejection reason.",
+      "required": [
+        "code",
+        "reason",
+        "content"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "The submitted discount code that was rejected, spelled as its first occurrence in discounts.codes."
+        },
+        "reason": {
+          "$ref": "../common/types/error_code.json",
+          "description": "Machine-readable rejection reason. SHOULD be one of the standard discount rejection codes: discount_code_expired, discount_code_invalid, discount_code_combination_disallowed, discount_code_user_not_logged_in, discount_code_user_ineligible. Freeform codes are permitted for business-specific reasons. Duplicate codes are not rejections and are not listed here."
+        },
+        "content": {
+          "type": "string",
+          "description": "Human-readable explanation suitable for display to the buyer (e.g., \"Code 'EXPIRED50' expired on December 1st\")."
+        }
+      }
+    },
     "discounts_object": {
       "type": "object",
-      "description": "Discount codes input and applied discounts output.",
+      "description": "Discount codes input, applied discounts output, and rejected codes output.",
       "properties": {
         "codes": {
           "type": "array",
@@ -96,6 +119,14 @@
             "$ref": "#/$defs/applied_discount"
           },
           "description": "Discounts successfully applied (code-based and automatic).",
+          "ucp_request": "omit"
+        },
+        "inapplicable": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inapplicable_discount"
+          },
+          "description": "Submitted discount codes that could not be applied, each with a structured rejection reason. Complements messages[] by binding rejections directly to codes. Never includes automatic discounts or duplicate codes.",
           "ucp_request": "omit"
         }
       }
