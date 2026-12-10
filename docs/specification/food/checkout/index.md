@@ -362,22 +362,27 @@ confirmation before submitting payment.
 
 ### Cart-to-Checkout Conversion
 
-The Platform can create a checkout when the Platform and Business share an
-out-of-band communicated cart identifier that both parties acknowledge (for
-example, a pre-built basket built on the food establishment's web/app surface).
+The Platform can create a checkout using an out-of-band cart identifier
+recognized by both the Platform and Business (for example, a basket built on
+the food establishment's web or app surface). This does not require negotiating
+the Cart capability.
 
-Conversion follows
-[Cart — Cart-to-Checkout Conversion](../../shopping/cart/index.md#cart-to-checkout-conversion):
-the Business initializes the session from the cart's `food_establishment`,
-`line_items[]` (dishes, modifications, and notes), `buyer`, and `context`, and
-**MUST** ignore overlapping fields in the request. The Platform **MAY** omit
-`food_establishment` and `line_items` (or send `"line_items": []`) when
-providing `cart_id`. Checkout-only and extension fields — such as
-`fulfillment`, `tip`, and `payment` — **MAY** be sent alongside `cart_id`. The
-Business **MUST** reject requests containing `cart_id` if an out-of-band cart
-source is not recognized, and **MUST NOT** silently fall back to inline
-`line_items`. `cart_id` is an initialization input only and is omitted from
-checkout responses.
+When the Platform provides `cart_id`, the Business **MUST** initialize the
+checkout from the cart's `food_establishment` and `line_items[]` (dishes,
+modifications, and notes). The Business **MUST** use the cart's `buyer` and
+`context` in preference to overlapping checkout fields. The Platform **MUST NOT**
+include `food_establishment` or `line_items` alongside `cart_id`; see
+[Create Checkout](#create-checkout) for source selection and rejection rules.
+The Platform **MAY** include checkout-only and extension fields — such as
+`fulfillment`, `tip`, and `payment` — alongside `cart_id`. The Business **MUST**
+reject the request without creating a checkout if out-of-band cart resolution
+is unsupported or the cart reference cannot be resolved. `cart_id` is an
+initialization input only and is omitted from checkout responses.
+
+Conversion follows the idempotency and cart lifecycle rules referenced in
+[Shopping Checkout — Create Checkout](../../shopping/checkout/index.md#create-checkout)
+and defined in
+[Shopping Cart — Cart-to-Checkout Conversion](../../shopping/cart/index.md#cart-to-checkout-conversion).
 
 <!-- ucp:example schema=food/checkout op=create direction=request -->
 ```json
@@ -688,17 +693,14 @@ The Checkout capability defines the following logical operations:
 
 Invoked when the buyer expresses intent to order from a food establishment.
 
-The create request initializes the checkout from one of two sources:
-`food_establishment` and `line_items` provided inline, or the contents of a cart
-identified by `cart_id` — e.g., an out-of-band communicated cart that both the Platform
-and Business acknowledge (see
-[Cart-to-Checkout Conversion](#cart-to-checkout-conversion) and
-[Shopping Checkout — Create Checkout](../../shopping/checkout/index.md#create-checkout)).
-The Business **MUST** reject a create request that provides `cart_id` when
-out-of-band cart resolution is not supported (or when `cart_id` cannot be resolved),
-and **MUST NOT** ignore `cart_id` and initialize the checkout from inline
-`line_items` instead. The Business **MUST** also reject a create request
-that provides neither inline items nor `cart_id`.
+The Platform **MUST** provide exactly one source in a create request: either
+`cart_id` without `food_establishment` or `line_items`, or both
+`food_establishment` and `line_items` without `cart_id`. The Business **MUST**
+reject the request as invalid without creating a checkout if it contains
+`cart_id` with either inline source field, contains none of these fields, or
+contains only one inline source field without `cart_id`. For cart resolution,
+precedence, and conversion behavior, see
+[Cart-to-Checkout Conversion](#cart-to-checkout-conversion).
 
 {{ method_fields('create_checkout', 'food/rest.openapi.json', 'food/checkout') }}
 
