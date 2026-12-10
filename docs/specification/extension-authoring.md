@@ -63,6 +63,10 @@ This example uses Acme's extension version `2026-09-01` against UCP release
 consistent. Replace the fictional Acme name and domain when publishing your
 own extension.
 
+If you're reading the draft, replace `draft` in the walkthrough's URLs and
+UCP version fields with a published release date (for example, `2026-08-25`)
+before running the commands.
+
 ### 1. Write the Extension Schema
 
 Install the validation tool and create a directory for the example:
@@ -137,7 +141,6 @@ calculated estimate as authoritative, rather than trusting unsolicited input.
 
 Save this minimal Business profile as `business-profile.json`:
 
-<!-- extension-authoring-example: carbon-profile -->
 <!-- ucp:example schema=profile def=business_schema -->
 ```json
 {
