@@ -21,8 +21,7 @@
               "ucp_request": {
                 "create": "optional",
                 "update": "omit",
-                "complete": "omit",
-                "read": "omit"
+                "complete": "omit"
               },
               "ucp_response": "omit"
             }
