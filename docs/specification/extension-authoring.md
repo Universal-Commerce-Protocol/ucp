@@ -423,13 +423,14 @@ request body). Leaving a body-bearing operation out of a map does not mean
 `omit` — it leaves the field included.
 
 Single-object capabilities like Checkout share **one** response shape across
-all operations (`create`, `read`, `update`, `complete`, `cancel`), because
+all operations (`create`, `read`, `update`, `complete`, `cancel`). Since
 `get_checkout` (`read`) returns checkouts in any state, including `completed`,
-and code generators emit one response type resolved for `read`. Fields that
+code generators emit one response type resolved for `read`. Fields that
 appear only in certain lifecycle states (such as Checkout's `order`, or a
-completion-time estimate) should remain optional on the response
-(`ucp_request: "omit"`), with lifecycle availability documented in your `spec`
-page rather than using a per-operation `ucp_response` map.
+completion-time estimate) should remain optional on the response. Leave them
+out of `required` and document when they appear in your `spec` page rather
+than using a per-operation `ucp_response` map. For a response-only field, use
+`ucp_request: "omit"` separately to keep it out of requests.
 
 See [Visibility Rules](https://github.com/Universal-Commerce-Protocol/ucp-schema#visibility-rules)
 in the `ucp-schema` documentation for the full resolution rules.
