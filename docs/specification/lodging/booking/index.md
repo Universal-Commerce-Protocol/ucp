@@ -150,13 +150,14 @@ occupancy taxes, or a remaining stay balance).
   the guest is presented with the complete stay liability before booking confirmation. Hidden
   fees or undisclosed property charges violate price transparency standards.
 
-#### Expected Pricing Hint  (`expected_pricing`)
+#### Expected Pricing Entity (`expected_pricing`)
 
-Platforms **MAY** send `expected_pricing` on Create or Update Booking Session to convey
-the expected booking pricing from the selected upstream offer. This value is an optional
+Platforms **MAY** send `expected_pricing` on Create or Update Booking Session to provide
+the expected booking pricing from the selected upstream offer. This entity is an optional
 price-matching and offer-reconciliation hint.
 
 * `expected_pricing` is request-supplied and non-authoritative.
+* `expected_pricing` is allowed on Create and Update, and omitted on Complete.
 * Businesses **MUST NOT** return `expected_pricing` in booking responses.
 * `totals` remains the only authoritative price returned by the Business.
 * When Business pricing differs from `expected_pricing`, the Business **SHOULD** return updated
@@ -1038,3 +1039,12 @@ Platform-supplied fraud and security context.
 Authoritative itemized price components and aggregate booking total.
 
 {{ schema_fields('types/total_resp', 'lodging/booking') }}
+
+### Expected Pricing
+
+Platform-supplied expected pricing totals derived from the previously selected
+lodging offer. Businesses MAY use this request-only hint for price matching and
+offer reconciliation (Create/Update only); it is omitted on Complete and in
+responses. The authoritative booking price is always returned in `totals`.
+
+{{ schema_fields('types/expected_pricing', 'lodging/booking') }}
