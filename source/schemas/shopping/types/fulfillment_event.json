@@ -49,8 +49,7 @@
       "description": "Carrier tracking number (required if type != processing)."
     },
     "tracking_url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "../../common/types/https_url.json",
       "description": "URL to track this shipment (required if type != processing)."
     },
     "carrier": {

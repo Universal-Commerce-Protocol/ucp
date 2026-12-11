@@ -43,8 +43,7 @@
             "required": ["auth_url"],
             "properties": {
               "auth_url": {
-                "type": "string",
-                "format": "uri",
+                "$ref": "types/https_url.json",
                 "description": "Base URL for authorization server metadata discovery. Platforms resolve metadata via RFC 8414 (/.well-known/oauth-authorization-server) with OIDC fallback (/.well-known/openid-configuration) on 404."
               },
               "required_claims": {

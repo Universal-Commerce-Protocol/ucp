@@ -7,8 +7,7 @@
   "type": "object",
   "$defs": {
     "endpoint": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "types/https_url.json",
       "description": "Absolute HTTPS URL from which a Platform fetches the feed list. The operator of this endpoint acts for the Business and may be the Business, its commerce platform, or a delegated feed publisher; the Business declares it in its profile."
     },
     "config": {
@@ -138,8 +137,7 @@
           "ucp_request": "omit"
         },
         "manifest": {
-          "type": "string",
-          "format": "uri",
+          "$ref": "types/https_url.json",
           "description": "Absolute HTTPS URL of the feed's current manifest. Each snapshot has its own manifest URL, and the document at a manifest URL does not change once published. It may be on any HTTPS origin; it is trusted because the feed list obtained from the Business's declared `config.endpoint` returned it.",
           "ucp_request": "omit"
         },
@@ -262,9 +260,8 @@
       ],
       "properties": {
         "url": {
-          "type": "string",
-          "format": "uri-reference",
-          "description": "Location of the file: an absolute HTTPS URL, or a reference relative to the manifest's URL. May be on any origin. File URLs SHOULD be immutable; mutable URLs require `digest` in every referring manifest.",
+          "$ref": "types/https_url.json",
+          "description": "Absolute HTTPS URL of the file. May be on any HTTPS origin. File URLs SHOULD be immutable; mutable URLs require `digest` in every referring manifest.",
           "ucp_request": "omit"
         },
         "digest": {

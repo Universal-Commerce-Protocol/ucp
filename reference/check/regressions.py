@@ -114,6 +114,52 @@ async def check_idempotency(transport: str, bundle: Bundle):
         expect(False, "idempotency: required MCP key was accepted missing")
 
 
+async def check_mcp_metadata():
+  """Advertise closed tool schemas and enforce the shared metadata types."""
+  async with world("mcp", "core") as platform:
+    for tool in platform.tools.values():
+      for schema in (tool.input_schema, tool.output_schema):
+        pending = [schema]
+        while pending:
+          node = pending.pop()
+          if isinstance(node, dict):
+            if "$ref" in node:
+              ref = node["$ref"]
+              expect(ref.startswith("#/$defs/"), f"external tool ref: {ref}")
+              expect(
+                ref.removeprefix("#/$defs/") in schema.get("$defs", {}),
+                f"unresolved tool ref: {ref}",
+              )
+            pending.extend(node.values())
+          elif isinstance(node, list):
+            pending.extend(node)
+    body = {
+      "line_items": [{"item": {"id": "var_poster_pack_digital"}, "quantity": 1}]
+    }
+    try:
+      await platform.mcp.call_tool(
+        "create_cart",
+        {
+          "meta": {
+            "ucp-agent": {
+              "profile": platform.profile_url.replace("https:", "http:", 1)
+            }
+          },
+          "cart": body,
+        },
+      )
+    except MCPError as error:
+      expect(error.error.code == -32001, "HTTP profile: wrong JSON-RPC code")
+      expect(
+        error.error.data.get("code") == "invalid_profile_url",
+        "HTTP profile: wrong negotiation error",
+      )
+    else:
+      expect(False, "HTTP profile was accepted")
+    cart = await platform.send("create_cart", body)
+    expect(cart["id"] == "cart_1", "invalid metadata created a cart")
+
+
 async def check_payment_readiness(transport: str, bundle: Bundle):
   """Keep checkout incomplete until the Platform supports a handler."""
   async with world(transport, "core", "no_payment") as platform:
