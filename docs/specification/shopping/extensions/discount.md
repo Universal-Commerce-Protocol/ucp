@@ -27,6 +27,7 @@ to be shared between the platform and the business.
 - Submit one or more discount codes
 - Receive applied discounts with human-readable titles and amounts
 - Rejected codes communicated via `messages[]` with detailed error codes
+- Rejected codes bound to a structured reason in `discounts.inapplicable`
 - Automatic discounts surfaced alongside code-based discounts
 
 **Dependencies:**
@@ -73,6 +74,10 @@ When this capability is active, cart and/or checkout are extended with a
 ### Applied Discount
 
 {{ extension_schema_fields('discount.json#/$defs/applied_discount', 'shopping/extensions/discount') }}
+
+### Inapplicable Discount
+
+{{ extension_schema_fields('discount.json#/$defs/inapplicable_discount', 'shopping/extensions/discount') }}
 
 ### Allocation
 
@@ -135,19 +140,24 @@ operations. The same semantics apply to both resources.
 
 - **Replacement semantics**: Submitting `discounts.codes` replaces any previously submitted codes
 - **Clear codes**: Send empty array `"codes": []` to remove all discount codes
-- **Case-insensitive**: Codes are matched case-insensitively by business
+- **Case-insensitive**: Codes are matched case-insensitively by business; a
+  code that matches an earlier entry is evaluated once (see
+  [Duplicate Codes](#duplicate-codes))
 
 **Response behavior:**
 
 - `discounts.applied` contains all active discounts (code-based + automatic)
 - Rejected codes communicated via `messages[]` (see below)
+- Rejected codes additionally listed in `discounts.inapplicable` (see
+  [Inapplicable Discounts](#inapplicable-discounts))
 - Discount amounts reflected in `totals[]` and `line_items[].totals[]`
 
 **Cart-to-checkout continuity:** When a cart is converted to a checkout via the
 cart capability's `cart_id` field, businesses MUST carry forward any discount
 codes that were applied to the cart. Codes that are no longer valid at checkout
 time (e.g., expired, ineligible) SHOULD be communicated via `messages[]` using
-standard rejection codes.
+standard rejection codes, and SHOULD be listed in `discounts.inapplicable` with
+the same reasons.
 
 ## Rejected Codes
 
@@ -178,10 +188,64 @@ via the `messages[]` array:
 | -------------------------------------- | ------------------------------------------- |
 | `discount_code_expired`                | Code has expired                            |
 | `discount_code_invalid`                | Code not found or malformed                 |
-| `discount_code_already_applied`        | Code is already applied                     |
+| `discount_code_already_applied`        | Duplicates an earlier code in the request   |
 | `discount_code_combination_disallowed` | Cannot combine with another active discount |
 | `discount_code_user_not_logged_in`     | Code requires authenticated user            |
 | `discount_code_user_ineligible`        | User does not meet eligibility criteria     |
+
+## Inapplicable Discounts
+
+`discounts.inapplicable` binds each rejected code to a machine-readable reason,
+so platforms can tell which code failed and why without filtering `messages[]`
+or parsing `path`. Together, `codes` (what the platform sent), `applied` (what
+worked) and `inapplicable` (what did not) describe the full outcome of a
+submission.
+
+When a submitted code cannot be applied:
+
+- Businesses **SHOULD** add one `inapplicable[]` entry for that code, using the
+  most specific applicable rejection code from the table above as `reason`.
+- Businesses **SHOULD** also add the corresponding `messages[]` warning (same
+  `code` as `reason`, same `content`, `path` pointing at the code's index in
+  `discounts.codes`), so platforms that do not read `inapplicable` keep
+  working.
+- The code **MUST** still be echoed in `discounts.codes` and **MUST NOT**
+  appear in `discounts.applied`.
+- `inapplicable[]` **MUST** only contain submitted codes. Automatic discounts,
+  eligibility claims and loyalty benefits that do not apply continue to use
+  `messages[]` only (e.g., `eligibility_invalid`).
+- Each distinct code in `discounts.codes` **SHOULD** appear in exactly one of
+  `applied[].code` or `inapplicable[].code`. Businesses **SHOULD NOT** drop a
+  code without reporting it in one of the two.
+- Entries **SHOULD** follow the order of `discounts.codes`.
+- `totals[]`, `line_items[].totals[]` and `applied[]` reflect only discounts
+  that were applied.
+
+### Duplicate Codes
+
+A code in `discounts.codes` that matches an earlier entry, compared
+case-insensitively, is a duplicate:
+
+- Businesses **MUST** evaluate each distinct code once. A duplicate **MUST
+  NOT** add a second `applied[]` or `inapplicable[]` entry, and **MUST NOT** by
+  itself cause a code to be reported as inapplicable.
+- `discounts.codes` echoes the submitted array as received, duplicates
+  included, so `messages[].path` indices stay valid.
+- The outcome of a distinct code is reported once, under the spelling of its
+  first occurrence.
+- When the first occurrence was applied, businesses **SHOULD** add a
+  `messages[]` entry with code `discount_code_already_applied` and `path`
+  pointing at the duplicate. Type `info` is **RECOMMENDED**, since the total
+  matches what the buyer expects from the code applied once; businesses
+  **MAY** use `warning`.
+- When the first occurrence was rejected, its `inapplicable[]` entry and
+  paired message already describe the outcome; businesses **MAY** omit a
+  message for the duplicate.
+- `discount_code_already_applied` is not used as an `inapplicable[].reason`:
+  because `discounts.codes` replaces previously submitted codes, a code can
+  only be "already applied" by appearing twice in the same request.
+- Platforms **SHOULD** compare `applied[].code` and `inapplicable[].code` with
+  the submitted codes case-insensitively.
 
 ## Automatic Discounts
 
@@ -510,9 +574,10 @@ to line items, and an automatic shipping discount at the order level.
 
 ### Rejected discount code
 
-When a discount code cannot be applied, the rejection is communicated via the
-`messages[]` array. The code still appears in `discounts.codes` (echoed back)
-but not in `discounts.applied`.
+When a discount code cannot be applied, the rejection is listed in
+`discounts.inapplicable` and communicated via the `messages[]` array. The code
+still appears in `discounts.codes` (echoed back) but not in
+`discounts.applied`.
 
 === "Request"
 
@@ -543,6 +608,13 @@ but not in `discounts.applied`.
             "title": "$10 Off Your Order",
             "amount": 1000
           }
+        ],
+        "inapplicable": [
+          {
+            "code": "EXPIRED50",
+            "reason": "discount_code_expired",
+            "content": "Code 'EXPIRED50' expired on December 1st"
+          }
         ]
       },
       "totals": [
@@ -560,6 +632,184 @@ but not in `discounts.applied`.
       ]
     }
     ```
+
+An agent can report the outcome per code without parsing `messages[]`:
+"SAVE10 applied (-$10.00). EXPIRED50 expired on December 1st."
+
+### Combination conflict
+
+Two codes that cannot be combined. One is applied; the other is reported with
+`discount_code_combination_disallowed`, so an agent can offer to swap them.
+
+<!-- ucp:example schema=shopping/cart op=read -->
+```json
+{
+  "ucp": { ... },
+  "id": "...",
+  "currency": "...",
+  "line_items": [ ... ],
+  "discounts": {
+    "codes": ["SECOND50", "FLAT20"],
+    "applied": [
+      {
+        "code": "SECOND50",
+        "title": "Buy One Get One 50% Off",
+        "amount": 1500,
+        "priority": 1
+      }
+    ],
+    "inapplicable": [
+      {
+        "code": "FLAT20",
+        "reason": "discount_code_combination_disallowed",
+        "content": "FLAT20 cannot be combined with SECOND50. One promotional code per order."
+      }
+    ]
+  },
+  "totals": [
+    {"type": "subtotal", "display_text": "Subtotal", "amount": 6000},
+    {"type": "discount", "display_text": "Order Discount", "amount": -1500},
+    {"type": "total", "display_text": "Total", "amount": 4500}
+  ],
+  "messages": [
+    {
+      "type": "warning",
+      "code": "discount_code_combination_disallowed",
+      "path": "$.discounts.codes[1]",
+      "content": "FLAT20 cannot be combined with SECOND50. One promotional code per order."
+    }
+  ]
+}
+```
+
+### All codes rejected
+
+No submitted code applies. `applied` is empty and every code is listed in
+`inapplicable`.
+
+<!-- ucp:example schema=shopping/cart op=read -->
+```json
+{
+  "ucp": { ... },
+  "id": "...",
+  "currency": "...",
+  "line_items": [ ... ],
+  "discounts": {
+    "codes": ["NOPE", "VIP_ONLY"],
+    "applied": [],
+    "inapplicable": [
+      {
+        "code": "NOPE",
+        "reason": "discount_code_invalid",
+        "content": "Code 'NOPE' was not found"
+      },
+      {
+        "code": "VIP_ONLY",
+        "reason": "discount_code_user_not_logged_in",
+        "content": "Sign in to use code 'VIP_ONLY'"
+      }
+    ]
+  },
+  "totals": [
+    {"type": "subtotal", "display_text": "Subtotal", "amount": 5000},
+    {"type": "total", "display_text": "Total", "amount": 5000}
+  ],
+  "messages": [
+    {
+      "type": "warning",
+      "code": "discount_code_invalid",
+      "path": "$.discounts.codes[0]",
+      "content": "Code 'NOPE' was not found"
+    },
+    {
+      "type": "warning",
+      "code": "discount_code_user_not_logged_in",
+      "path": "$.discounts.codes[1]",
+      "content": "Sign in to use code 'VIP_ONLY'"
+    }
+  ]
+}
+```
+
+### Duplicate code
+
+The same code submitted twice with different casing. It is evaluated and
+applied once; the duplicate is reported in `messages[]` only and does not
+appear in `inapplicable`.
+
+<!-- ucp:example schema=shopping/cart op=read -->
+```json
+{
+  "ucp": { ... },
+  "id": "...",
+  "currency": "...",
+  "line_items": [ ... ],
+  "discounts": {
+    "codes": ["SAVE10", "save10"],
+    "applied": [
+      {
+        "code": "SAVE10",
+        "title": "$10 Off Your Order",
+        "amount": 1000
+      }
+    ]
+  },
+  "totals": [
+    {"type": "subtotal", "display_text": "Subtotal", "amount": 5000},
+    {"type": "discount", "display_text": "Order Discount", "amount": -1000},
+    {"type": "total", "display_text": "Total", "amount": 4000}
+  ],
+  "messages": [
+    {
+      "type": "info",
+      "code": "discount_code_already_applied",
+      "path": "$.discounts.codes[1]",
+      "content": "Duplicate code 'save10' was ignored. 'SAVE10' applied once."
+    }
+  ]
+}
+```
+
+### Code invalidated between cart and checkout
+
+A code applied on the cart expires before the checkout is created. The
+carried-forward code is echoed in `codes` and reported in `inapplicable` and
+`messages[]`.
+
+<!-- ucp:example schema=shopping/checkout op=read -->
+```json
+{
+  "ucp": { ... },
+  "id": "...",
+  "status": "incomplete",
+  "currency": "...",
+  "line_items": [ ... ],
+  "discounts": {
+    "codes": ["FLASH15"],
+    "applied": [],
+    "inapplicable": [
+      {
+        "code": "FLASH15",
+        "reason": "discount_code_expired",
+        "content": "Code 'FLASH15' expired before checkout"
+      }
+    ]
+  },
+  "totals": [
+    {"type": "subtotal", "display_text": "Subtotal", "amount": 5000},
+    {"type": "total", "display_text": "Total", "amount": 5000}
+  ],
+  "messages": [
+    {
+      "type": "warning",
+      "code": "discount_code_expired",
+      "path": "$.discounts.codes[0]",
+      "content": "Code 'FLASH15' expired before checkout"
+    }
+  ],
+  "links": [ ... ]
+}
+```
 
 ### Stacked discounts with allocations
 
