@@ -180,6 +180,54 @@ no payment instruments need to be supplied. In this case, because
 complete requests, the Platform **MUST** provide an empty payment object
 (`"payment": {}`) in the complete request.
 
+**Compatibility with AP2 Mandates.** If
+`dev.ucp.common.payment.ap2_mandate` is active, the Business **MUST NOT** offer
+or select a fully deferred term whose completion necessarily requires
+`"payment": {}` with no instrument capable of carrying AP2's required
+Payment Mandate. It **MUST NOT** return `ready_for_complete` with an
+incompatible term selected. If a previously selected term becomes
+incompatible, the Business **MUST NOT** silently substitute a replacement
+and **MUST** apply the `payment_term_changed` warning rules when it changes
+the selection. If no compatible term can be offered, the Business **MUST**
+keep the Checkout out of `ready_for_complete` and provide an appropriate
+error or handoff.
+
+This prohibition turns on the ability to supply a valid Payment Mandate,
+**not** whether any payment is captured at checkout. A deferred term backed
+by a suitable, authorized instrument (such as a supported delayed-card
+or financed-payment arrangement) is not excluded by payment timing alone;
+it remains subject to the actual instrument/handler profile and mandate
+credential flow. Neither the payment schedule nor user consent alone proves
+that a financing provider has accepted the arrangement.
+
+Selection-time compatibility enforcement and completion-time recovery serve
+distinct purposes. The former prevents an incompatible Payment Term from
+being selected; the latter handles a completion attempt that nevertheless
+reaches the Business with such a term. A recoverable rejection does not
+make the incompatible term eligible for AP2-protected completion.
+
+**Instrument-free scope boundary.** Under the current AP2 paired-mandate
+model, a reservation or order with no payment instrument determined at
+checkout, such as pay-on-arrival without a card guarantee or cash on
+delivery, cannot complete within an AP2-protected session. This limitation
+does not imply that the underlying reservation use case is invalid or
+should be excluded from future AP2 profiles.
+
+This amendment addresses compatibility enforcement and recovery only.
+It does not define authorization for later payment, subsequent Payment
+Mandate issuance, trusted collection mechanisms, or linkage between
+the original Checkout and subsequent Payment Receipts.
+
+A supported card guarantee, deposit, or pre-authorization is distinct
+from the instrument-free case, even when funds are collected later.
+The empty-payment completion form remains available when AP2 is inactive,
+but an existing AP2-locked session **MUST NOT** be downgraded to bypass
+its mandate requirements.
+
+Whether genuinely instrument-free reservations should be supported,
+and under what authorization and verification model, remains a separate
+Payments DTC scope and design decision.
+
 Checkout-specific handler and instrument eligibility is a **runtime result**.
 Profiles advertise broad support; the Business resolves that support against the
 Checkout context and any instruments already supplied, then returns the
