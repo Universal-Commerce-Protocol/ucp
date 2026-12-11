@@ -60,6 +60,8 @@ nav:
               - Transports:
                   - REST: specification/common/ask/rest.md
                   - MCP: specification/common/ask/mcp.md
+          - Credit Application Capability:
+              specification/common/credit-application/index.md
           - Extensions:
               - Loyalty: specification/common/extensions/loyalty.md
       - Shopping:
@@ -490,6 +492,14 @@ plugins:
               Capability on the Common service, mapping the `ask_business` tool
               to JSON-RPC with metadata validation rules and related-link
               conventions.
+        Credit Application Capability:
+          - specification/common/credit-application/index.md: >-
+              Core Credit Application Capability
+              (`dev.ucp.common.credit_application`). A Platform sends a buying
+              organization, its representatives and its trade references to a
+              Business as data. The Business declares what more it needs,
+              names the steps that a person must do, reviews the application
+              and reports the terms that it grants.
         Message Signatures:
           - specification/signatures.md: >-
               Implementation details for RFC 9421 HTTP Message Signatures and

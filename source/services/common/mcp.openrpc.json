@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "UCP Common Service",
-    "description": "Canonical MCP/JSON-RPC interface for UCP Common services, including Ask and Location discovery. Schema references are logical pointers - actual payload shape is determined by negotiated capabilities.\n\n**Endpoint Resolution:** This spec defines methods only. The endpoint URL MUST be obtained from the Business's discovery profile at `/.well-known/ucp` under `services[\"dev.ucp.common\"][transport=mcp].endpoint`. The server entry below is a placeholder for tooling compatibility."
+    "description": "Canonical MCP/JSON-RPC interface for UCP Common services, including Ask, Credit Application and Location discovery. Schema references are logical pointers - actual payload shape is determined by negotiated capabilities.\n\n**Endpoint Resolution:** This spec defines methods only. The endpoint URL MUST be obtained from the Business's discovery profile at `/.well-known/ucp` under `services[\"dev.ucp.common\"][transport=mcp].endpoint`. The server entry below is a placeholder for tooling compatibility."
   },
   "servers": [
     {
@@ -34,6 +34,12 @@
       "ask_result": {
         "oneOf": [
           { "$ref": "../../schemas/common/ask.json#/$defs/ask_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
+      "credit_application_result": {
+        "oneOf": [
+          { "$ref": "../../schemas/common/credit_application.json" },
           { "$ref": "../../schemas/common/types/error_response.json" }
         ]
       },
@@ -126,6 +132,131 @@
       "result": {
         "name": "response",
         "schema": {"$ref": "#/components/schemas/ask_result"}
+      }
+    },
+    {
+      "name": "create_credit_application",
+      "summary": "Create a credit application",
+      "description": "Start a trade credit application for a buying organization.",
+      "params": [
+        {
+          "name": "meta",
+          "required": true,
+          "schema": {"$ref": "#/components/schemas/meta"}
+        },
+        {
+          "name": "credit_application",
+          "required": true,
+          "schema": {"$ref": "../../schemas/common/credit_application.json"}
+        }
+      ],
+      "result": {
+        "name": "credit_application",
+        "schema": {"$ref": "#/components/schemas/credit_application_result"}
+      }
+    },
+    {
+      "name": "get_credit_application",
+      "summary": "Get credit application",
+      "description": "Get the latest state of a credit application, including the Business's decision once it is made.",
+      "params": [
+        {
+          "name": "meta",
+          "required": true,
+          "schema": {"$ref": "#/components/schemas/meta"}
+        },
+        {
+          "name": "id",
+          "required": true,
+          "schema": {"type": "string"}
+        }
+      ],
+      "result": {
+        "name": "credit_application",
+        "schema": {"$ref": "#/components/schemas/credit_application_result"}
+      }
+    },
+    {
+      "name": "update_credit_application",
+      "summary": "Update credit application",
+      "description": "Replace the Platform-provided data of a credit application that the Buyer did not complete yet.",
+      "params": [
+        {
+          "name": "meta",
+          "required": true,
+          "schema": {"$ref": "#/components/schemas/meta"}
+        },
+        {
+          "name": "id",
+          "required": true,
+          "schema": {"type": "string"}
+        },
+        {
+          "name": "credit_application",
+          "required": true,
+          "schema": {"$ref": "../../schemas/common/credit_application.json"}
+        }
+      ],
+      "result": {
+        "name": "credit_application",
+        "schema": {"$ref": "#/components/schemas/credit_application_result"}
+      }
+    },
+    {
+      "name": "complete_credit_application",
+      "summary": "Complete credit application",
+      "description": "Submit a credit application to the Business for its decision.",
+      "params": [
+        {
+          "name": "meta",
+          "required": true,
+          "schema": {
+            "allOf": [
+              {"$ref": "#/components/schemas/meta"},
+              {"required": ["ucp-agent", "idempotency-key"]}
+            ]
+          }
+        },
+        {
+          "name": "id",
+          "required": true,
+          "schema": {"type": "string"}
+        },
+        {
+          "name": "credit_application",
+          "required": true,
+          "schema": {"$ref": "../../schemas/common/credit_application.json"}
+        }
+      ],
+      "result": {
+        "name": "credit_application",
+        "schema": {"$ref": "#/components/schemas/credit_application_result"}
+      }
+    },
+    {
+      "name": "cancel_credit_application",
+      "summary": "Cancel credit application",
+      "description": "Withdraw a credit application. Returns the application state at the time of cancellation.",
+      "params": [
+        {
+          "name": "meta",
+          "required": true,
+          "schema": {
+            "allOf": [
+              {"$ref": "#/components/schemas/meta"},
+              {"required": ["ucp-agent", "idempotency-key"]}
+            ]
+          }
+        },
+        {
+          "name": "id",
+          "required": true,
+          "schema": {"type": "string"}
+        }
+      ],
+      "result": {
+        "name": "credit_application",
+        "schema": {"$ref": "#/components/schemas/credit_application_result"}
       }
     }
   ]

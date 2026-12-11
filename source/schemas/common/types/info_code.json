@@ -12,6 +12,7 @@
     "unsupported_reference",
     "ambiguous_reference",
     "unsupported_combination",
-    "batch_limit_applied"
+    "batch_limit_applied",
+    "credit_application_in_review"
   ]
 }

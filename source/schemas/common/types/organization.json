@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/organization.json",
+  "title": "Organization",
+  "description": "A business that buys from another business: its legal identity, its public identifiers and its addresses. The Platform asserts these values for the Buyer; the Business decides how it verifies them.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["legal_name"],
+  "properties": {
+    "legal_name": {
+      "type": "string",
+      "description": "Registered legal name of the organization."
+    },
+    "trade_name": {
+      "type": "string",
+      "description": "Name the organization trades under, when it differs from the legal name (a 'doing business as' name)."
+    },
+    "identifiers": {
+      "type": "array",
+      "description": "Identifiers that a registry, a tax authority or a data provider issued to the organization. At most one entry per scheme.",
+      "items": {
+        "$ref": "#/$defs/identifier"
+      }
+    },
+    "billing_address": {
+      "$ref": "postal_address.json",
+      "description": "Address the organization receives invoices at."
+    },
+    "shipping_address": {
+      "$ref": "postal_address.json",
+      "description": "Primary address the organization receives goods at."
+    },
+    "year_established": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9999,
+      "description": "Calendar year (Gregorian, Common Era) in which the organization started to trade."
+    },
+    "website": {
+      "type": "string",
+      "format": "uri",
+      "description": "Public website of the organization."
+    },
+    "email": {
+      "type": "string",
+      "description": "General email address of the organization."
+    },
+    "phone_number": {
+      "type": "string",
+      "description": "General phone number of the organization in E.164 format."
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "title": "Organization Identifier",
+      "type": "object",
+      "description": "One identifier of an organization.",
+      "required": ["scheme", "value"],
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "description": "The registry or authority that issued the identifier. Well-known values: `us_ein` (United States Employer Identification Number), `duns` (Dun & Bradstreet D-U-N-S Number), `lei` (ISO 17442 Legal Entity Identifier), `eu_vat` (European Union VAT identification number), `gb_crn` (United Kingdom Companies House number). Other values use a reverse-domain name. Businesses MUST ignore a scheme that they do not recognize."
+        },
+        "value": {
+          "type": "string",
+          "description": "The identifier, in the format that the scheme defines."
+        }
+      }
+    }
+  }
+}
