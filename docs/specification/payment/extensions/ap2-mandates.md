@@ -129,31 +129,18 @@ If a public key cannot be resolved, or if the signature is invalid, the business
 
 ## Cryptographic Requirements
 
-This extension uses the cryptographic primitives defined in the
-[Message Signatures](../../signatures.md) specification:
+This extension reuses the key format and discovery mechanisms from
+[Message Signatures](../../signatures.md):
 
-* **Algorithm:** per AP2's Checkout JWT signing rule — AP2 v0.2 requires
-  ECDSA (`ES256`/`ES384`/`ES512`); see the note below.
+* **Algorithm:** allowed asymmetric JWS algorithms are governed by the
+    [AP2 specification](https://ap2-protocol.org/ap2/specification/)
+    (UCP's HTTP signature baseline does not override AP2).
 * **Canonicalization:** JCS ([RFC 8785](https://datatracker.ietf.org/doc/html/rfc8785))
 * **Key Format:** JWK ([RFC 7517](https://datatracker.ietf.org/doc/html/rfc7517))
 * **Key Discovery:** `keys[]` in `/.well-known/ucp` (see
-  [Key Discovery](../../overview/index.md#key-discovery))
+    [Key Discovery](../../overview/index.md#key-discovery))
 
 See [Message Signatures](../../signatures.md) for key format and rotation.
-
-> **Note (algorithm requirement).** AP2 binds the Payment Mandate to the
-> Checkout via `hash(checkout_jwt)`; the underlying security property is
-> per-session unpredictability of the signed bytes — which UCP's unique
-> per-session Checkout `id` supplies structurally. AP2 v0.2 is internally
-> inconsistent on how to require this: `specification.md` states an
-> algorithm-class rule (non-deterministic only, e.g. ECDSA), while the
-> Security & Privacy considerations state an entropy rule satisfied by any
-> algorithm given sufficient payload entropy.
-> [AP2 #268](https://github.com/google-agentic-commerce/AP2/issues/268)
-> tracks converging on the entropy formulation. Follow AP2 for the
-> authoritative rule; under the entropy reading a UCP Checkout JWT may be
-> signed with any algorithm (including Ed25519), letting one key serve both
-> AP2 mandate signing and Web Bot Auth.
 
 ### Business Authorization
 
@@ -185,10 +172,10 @@ transmitted separately (as the checkout body itself).
 
 **JWS Header Claims:**
 
-| Claim | Type   | Required | Description                                        |
-| :---- | :----- | :------- | :------------------------------------------------- |
-| `alg` | string | Yes      | Signature algorithm accepted by AP2 (e.g. `ES256`) |
-| `kid` | string | Yes      | Key ID referencing the business's `keys`           |
+| Claim | Type   | Required | Description                                                 |
+| :---- | :----- | :------- | :---------------------------------------------------------- |
+| `alg` | string | Yes      | Asymmetric JWS algorithm permitted by the AP2 specification |
+| `kid` | string | Yes      | Key ID referencing the business's `keys`                    |
 
 **Signature Computation:**
 
@@ -197,7 +184,7 @@ prevents algorithm substitution attacks where an attacker modifies the `alg`
 claim without invalidating the signature.
 
 ```text
-sign_checkout(checkout, private_key, kid, alg="ES256"):
+sign_checkout(checkout, private_key, kid, alg):
     // Extract payload (checkout minus ap2)
     payload = checkout without "ap2" field
 
@@ -318,10 +305,16 @@ verify_merchant_authorization(checkout, merchant_profile):
     // Parse detached JWS (header..signature)
     jws = checkout.ap2.merchant_authorization
     [encoded_header, empty, encoded_signature] = jws.split(".")
+    assert empty == ""
 
-    // Decode and validate header
+    // Decode and validate header against AP2's permitted asymmetric algorithms
     header = json_decode(base64url_decode(encoded_header))
-    assert header.alg in ap2_accepted_algorithms  // ES256/ES384/ES512 per AP2 v0.2
+    assert header.alg in ap2_accepted_algorithms  // per the AP2 specification
+
+    // Resolve business's public key and confirm header.alg matches the key
+    // key_permits_algorithm checks key use/key_ops allow signing and alg matches key parameters
+    public_key = get_key_by_kid(merchant_profile.keys, header.kid)
+    assert public_key and key_permits_algorithm(public_key, header.alg)
 
     // Reconstruct signed payload (checkout minus ap2)
     payload = checkout without "ap2" field
@@ -330,8 +323,6 @@ verify_merchant_authorization(checkout, merchant_profile):
     // Reconstruct signing input (header + payload)
     signing_input = encoded_header + "." + base64url_encode(canonical_bytes)
 
-    // Get business's public key and verify
-    public_key = get_key_by_kid(merchant_profile.keys, header.kid)
     return verify(encoded_signature, signing_input, public_key, header.alg)
 ```
 
@@ -426,19 +417,10 @@ Upon receiving the `complete` request, the business **MUST**:
 **UCP Verification:**
 
 1. **Verify Business Authorization:** Confirm `ap2.merchant_authorization`
-    in the embedded checkout is the business's own valid signature:
-
-    ```text
-    jws = embedded_checkout.ap2.merchant_authorization
-    [encoded_header, _, encoded_signature] = jws.split(".")
-    header = json_decode(base64url_decode(encoded_header))
-
-    payload = embedded_checkout without "ap2" field
-    signing_input = encoded_header + "." + base64url_encode(jcs_canonicalize(payload))
-
-    my_key = get_key_by_kid(my_keys, header.kid)
-    verify(encoded_signature, signing_input, my_key, header.alg)
-    ```
+    in the embedded checkout is the Business's own valid signature by running
+    `verify_merchant_authorization` against the Business's own trusted signing
+    keys, rejecting completion (`merchant_authorization_invalid`) if
+    verification fails.
 
 2. **Verify Terms Match:** Confirm the embedded checkout terms match the
     current session state (id, totals, line items).
