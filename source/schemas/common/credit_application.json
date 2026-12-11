@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/credit_application.json",
+  "name": "dev.ucp.common.credit_application",
+  "title": "Credit Application",
+  "description": "A trade credit application: a buying organization asks a Business for payment on terms. The Platform sends the organization, its representatives and its trade references as data. The Business declares what more it needs, names each step that a person must do on the Business's own surface, and reports its decision.",
+  "type": "object",
+  "required": ["ucp", "id", "status", "organization"],
+  "additionalProperties": true,
+  "properties": {
+    "ucp": {
+      "$ref": "../ucp.json#/$defs/response_credit_application_schema",
+      "ucp_request": "omit"
+    },
+    "id": {
+      "type": "string",
+      "description": "Unique identifier of the application.",
+      "ucp_request": "omit"
+    },
+    "status": {
+      "type": "string",
+      "description": "Lifecycle state of the application. Well-known values: `incomplete` (the Business needs more data that the Platform can send), `requires_escalation` (only steps that a person must do remain), `ready_for_complete` (the application has what the Business needs and waits for the Complete operation), `in_review` (the Buyer completed the application and the Business reviews it), `approved` (the Business granted terms; see `decision`), `declined` (the Business did not grant terms; see `decision`), `canceled` (the Buyer withdrew the application or it expired). A Platform that receives a value it does not recognize MUST treat the terms as not granted and MUST NOT send an update.",
+      "ucp_request": "omit"
+    },
+    "organization": {
+      "$ref": "types/organization.json",
+      "description": "The organization that applies.",
+      "ucp_request": {
+        "create": "required",
+        "update": "required",
+        "complete": "omit"
+      }
+    },
+    "representatives": {
+      "type": "array",
+      "description": "People who act for the organization. A Business commonly asks for a primary contact, an accounts payable contact and each owner or officer.",
+      "items": {
+        "$ref": "types/representative.json"
+      },
+      "ucp_request": {
+        "create": "optional",
+        "update": "optional",
+        "complete": "omit"
+      }
+    },
+    "trade_references": {
+      "type": "array",
+      "description": "Suppliers that can describe how the organization pays.",
+      "items": {
+        "$ref": "types/trade_reference.json"
+      },
+      "ucp_request": {
+        "create": "optional",
+        "update": "optional",
+        "complete": "omit"
+      }
+    },
+    "requested": {
+      "$ref": "#/$defs/requested",
+      "ucp_request": {
+        "create": "optional",
+        "update": "optional",
+        "complete": "omit"
+      }
+    },
+    "field_definitions": {
+      "type": "array",
+      "description": "Fields that this Business asks for and that UCP does not define. The Platform answers them in `fields`.",
+      "items": {
+        "$ref": "#/$defs/field_definition"
+      },
+      "ucp_request": "omit"
+    },
+    "fields": {
+      "type": "object",
+      "description": "Answers to the Business's `field_definitions`, keyed by `field_definitions[].key`. The Business MUST ignore a key that it did not define.",
+      "additionalProperties": {
+        "type": ["string", "integer", "boolean"]
+      },
+      "ucp_request": {
+        "create": "optional",
+        "update": "optional",
+        "complete": "omit"
+      }
+    },
+    "consent": {
+      "type": "object",
+      "description": "What the organization permits the Business to do with the application, keyed by a reverse-domain purpose. UCP defines `dev.ucp.consent.credit_inquiry` (obtain a report on the organization from a credit bureau or a data provider) and `dev.ucp.consent.trade_reference_inquiry` (contact the trade references). In a response, each entry is a purpose that the Business asks for.",
+      "propertyNames": {
+        "$ref": "types/reverse_domain_name.json"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/consent_purpose"
+      },
+      "ucp_request": {
+        "create": "optional",
+        "update": "optional",
+        "complete": "omit"
+      }
+    },
+    "signals": {
+      "$ref": "types/signals.json",
+      "description": "Platform observations and third-party attestations about the applicant, such as a signed statement of its payment behavior from a credit network. Each key is a reverse-domain name, and the party that owns the name defines the value.",
+      "ucp_request": "optional"
+    },
+    "steps": {
+      "type": "array",
+      "description": "Steps that a person must do on the Business's own surface, such as a signature. The Business lists every step of this application, with its state.",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "ucp_request": "omit"
+    },
+    "decision": {
+      "$ref": "#/$defs/decision",
+      "ucp_request": "omit"
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "$ref": "types/message.json"
+      },
+      "description": "Errors that name missing or invalid data, warnings and informational notices.",
+      "ucp_request": "omit"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "$ref": "types/link.json"
+      },
+      "description": "Documents that the applicant should read, such as the Business's credit terms and its privacy policy.",
+      "ucp_request": "omit"
+    },
+    "continue_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^/?#\\s@\\\\:][^/?#\\s@\\\\]*([/?#][^\\s]*)?$",
+      "description": "Absolute HTTPS URL, with no userinfo, of the application on the Business's own surface, where a person can see and complete it.",
+      "ucp_request": "omit"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 time until which the Business keeps the application. An application that the Buyer did not complete by this time is canceled. An application in review or with a decision stays readable at least until this time. A Platform stops repeated reads at this time.",
+      "ucp_request": "omit"
+    },
+    "decision_expected_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 time by which the Business expects to decide on an application in review. It is an estimate, and it sets no limit: the Business can decide later.",
+      "ucp_request": "omit"
+    }
+  },
+  "$defs": {
+    "requested": {
+      "title": "Credit Application Requested Terms",
+      "type": "object",
+      "description": "What the organization asks for. The Business is free to grant something different.",
+      "properties": {
+        "net_days": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of days after the invoice date at which payment is due."
+        },
+        "credit_limit": {
+          "$ref": "types/amount.json",
+          "description": "Highest unpaid balance that the organization expects to carry, in the minor unit of `currency`."
+        },
+        "currency": {
+          "type": "string",
+          "description": "ISO 4217 currency code of `credit_limit`. Required when `credit_limit` is present."
+        }
+      },
+      "dependentRequired": {
+        "credit_limit": ["currency"]
+      }
+    },
+    "field_definition": {
+      "title": "Credit Application Field Definition",
+      "type": "object",
+      "description": "One Business-defined field of the application.",
+      "required": ["key", "title", "type"],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Key of the answer in `fields`."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short label for the field, in the language of the response."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the Business asks for and why."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["string", "integer", "boolean"],
+          "description": "JSON type of the answer. The set is closed: a Platform cannot answer a field of a type that it does not know."
+        }
+      }
+    },
+    "consent_purpose": {
+      "title": "Credit Application Consent Purpose",
+      "type": "object",
+      "description": "The organization's decision for one purpose.",
+      "required": ["granted"],
+      "properties": {
+        "granted": {
+          "type": "boolean",
+          "description": "Whether the organization permits the purpose. In a response, the value that the Business holds."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the Business does under this purpose, in words that the Platform can show to the Buyer.",
+          "ucp_request": "omit"
+        }
+      }
+    },
+    "step": {
+      "title": "Credit Application Step",
+      "type": "object",
+      "description": "One step that a person does on the Business's own surface.",
+      "required": ["id", "type", "status"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier of the step within the application."
+        },
+        "type": {
+          "type": "string",
+          "description": "What the person does. Well-known values: `terms_signature` (read and sign the Business's credit terms), `personal_guarantee` (sign a personal guarantee of the organization's debt), `bank_connection` (connect a bank account so that the Business can read it), `payment_account` (register a payment method for invoices), `documents` (upload documents, such as a resale certificate), `identifier` (enter an identifier that the Business does not accept through the Platform, such as a tax number). A Platform that does not recognize a value presents the step by its `title`."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short label for the step, in the language of the response."
+        },
+        "status": {
+          "type": "string",
+          "description": "State of the step. Well-known values: `pending` (a person must do the step), `completed` (the step is done), `declined` (the person refused the step, for example a guarantee), `not_required` (the Business no longer needs the step). A Platform that does not recognize a value treats the step as pending."
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^/?#\\s@\\\\:][^/?#\\s@\\\\]*([/?#][^\\s]*)?$",
+          "description": "Absolute HTTPS URL of the step, with no userinfo. Present while the step is pending. The Platform hands this URL to the person who does the step."
+        },
+        "representative_id": {
+          "type": "string",
+          "description": "The `representatives[].id` of the person who must do the step, when the Business needs a specific person, such as each owner for a guarantee. Absent when any person who acts for the organization can do it."
+        }
+      }
+    },
+    "decision": {
+      "title": "Credit Application Decision",
+      "type": "object",
+      "description": "The Business's decision. Present when `status` is `approved` or `declined`.",
+      "required": ["decided_at"],
+      "properties": {
+        "account": {
+          "type": "string",
+          "description": "Whether the organization now has an account that it can buy on, apart from the terms. Well-known values: `open` (the Business has an account for the organization, and the organization can order), `not_open` (the Business did not open an account). With `status` `approved`, the account is open with the granted terms. With `status` `declined`, `open` means that the organization can order and pays as `fallbacks` says. A Platform that does not recognize a value treats the account as not open."
+        },
+        "net_days": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of days after the invoice date at which payment is due under the granted terms."
+        },
+        "terms_description": {
+          "type": "string",
+          "description": "The granted terms in words, including what `net_days` cannot express (e.g., '2% discount for payment within 10 days, otherwise due in 30 days')."
+        },
+        "credit_limit": {
+          "$ref": "types/amount.json",
+          "description": "Highest unpaid balance that the Business permits, in the minor unit of `currency`. A Business is free to omit it."
+        },
+        "currency": {
+          "type": "string",
+          "description": "ISO 4217 currency code of `credit_limit`. Required when `credit_limit` is present."
+        },
+        "reasons": {
+          "type": "array",
+          "description": "Why the Business declined, or why it granted less than the organization asked for. Well-known values: `insufficient_history` (the Business could not find enough payment history), `adverse_history` (the payment history that the Business found does not support terms), `unverified_identity` (the Business could not verify the organization or a representative), `incomplete_references` (the trade references did not answer), `policy` (a rule of the Business that it does not disclose). Platforms MUST ignore a value that they do not recognize.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fallbacks": {
+          "type": "array",
+          "description": "How the organization can buy from the Business without the terms it asked for. Well-known values: `prepayment` (pay before the Business ships), `card` (pay by card at the time of the order), `cash_on_delivery` (pay at delivery). Platforms MUST ignore a value that they do not recognize.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reapply_after": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 time after which the Business accepts a new application from this organization. Absent when the Business sets no wait."
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 time of the decision."
+        }
+      },
+      "dependentRequired": {
+        "credit_limit": ["currency"]
+      }
+    }
+  }
+}

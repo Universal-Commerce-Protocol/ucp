@@ -425,6 +425,23 @@
           }
         }
       ]
+    },
+
+    "response_credit_application_schema": {
+      "title": "UCP Credit Application Response Schema",
+      "description": "UCP metadata for credit application responses.",
+      "allOf": [
+        { "$ref": "#/$defs/response_base" },
+        {
+          "properties": {
+            "capabilities": {
+              "additionalProperties": {
+                "items": { "$ref": "capability.json#/$defs/response_schema" }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }
