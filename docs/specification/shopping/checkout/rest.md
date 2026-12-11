@@ -777,7 +777,7 @@ Follow-up calls after initial `fulfillment` data to update selection.
 ### Complete Checkout
 
 If businesses have specific logic to enforce field existence in `buyer` and
-addresses (i.e. `fulfillment_address`, `billing_address`), this is the right
+addresses (e.g. fulfillment `destinations[]`, `billing_address`), this is the right
 place to set these expectations via `messages`.
 
 The response is the Checkout object; the example below shows the synchronous
