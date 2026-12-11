@@ -392,7 +392,7 @@ stateDiagram-v2
     An Action can be outstanding in this state. See [Actions](#actions) for how
     the Platform proceeds.
 
-* **`completed`**: Order placed successfully. `order` is present and no Action
+* **`completed`**: Order placed successfully. `order` is present (with [Multi-Order](../extensions/multi-order.md), only when there is exactly one group) and no Action
     remains outstanding.
 
 * **`canceled`**: Checkout session is invalid or expired. Platform should
