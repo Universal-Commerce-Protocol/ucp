@@ -73,20 +73,25 @@ items can be returned.
       ]
     }
   },
-  "answer": {
-    "plain": "The Alpine Shell runs true to size. Sale items can be returned within 14 days for store credit."
-  },
-  "links": [
+  "entries": [
     {
-      "type": "product",
-      "url": "https://business.example.com/products/alpine-shell",
-      "title": "Alpine Shell Jacket",
-      "id": "gid://business.example/Product/alpine-shell"
-    },
-    {
-      "type": "refund_policy",
-      "url": "https://business.example.com/policies/refunds",
-      "title": "Refund Policy"
+      "type": "answer",
+      "content": {
+        "plain": "The Alpine Shell runs true to size. Sale items can be returned within 14 days for store credit."
+      },
+      "links": [
+        {
+          "type": "product",
+          "url": "https://business.example.com/products/alpine-shell",
+          "title": "Alpine Shell Jacket",
+          "id": "gid://business.example/Product/alpine-shell"
+        },
+        {
+          "type": "refund_policy",
+          "url": "https://business.example.com/policies/refunds",
+          "title": "Refund Policy"
+        }
+      ]
     }
   ]
 }

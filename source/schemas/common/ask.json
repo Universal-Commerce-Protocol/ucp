@@ -6,32 +6,76 @@
   "description": "Natural-language Q&A with a Business. A Platform, on behalf of the Buyer, asks a free-form question about the Business's resources, policies, and services and receives a text answer with optional related links. `ask` is the open-question complement to UCP's structured commerce capabilities: a question that maps to a dedicated operation is owned by that capability, while `ask` covers open questions and Business-specific facts and knowledge not exposed by other capabilities. Optionally pass identifiers to ground the answer in Business resources across commerce domains.",
   "type": "object",
   "$defs": {
-    "conversation": {
+    "participant_type": {
+      "type": "string",
+      "description": "Participant kind. Well-known values: `agent` (automated), `human` (a person)."
+    },
+    "author": {
+      "title": "Entry Author",
+      "description": "Author of an entry.",
       "type": "object",
-      "required": ["id"],
+      "default": {"type": "agent"},
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/participant_type",
+          "description": "Author's participant kind."
+        },
+        "name": {
+          "type": "string",
+          "description": "Author display label."
+        }
+      }
+    },
+    "content": {
+      "allOf": [
+        { "$ref": "types/description.json" },
+        { "type": "object", "required": ["plain"] }
+      ],
+      "description": "Content of one question or answer. Plain text is required; Markdown and HTML are optional alternative encodings of the same question or answer."
+    },
+    "entry": {
+      "title": "Ask Entry",
+      "type": "object",
+      "required": ["type", "content"],
       "properties": {
         "id": {
           "type": "string",
-          "description": "Opaque, business-issued conversation identifier."
+          "description": "Stable Business-issued entry identifier, unique within the conversation. If the Business makes conversation history readable, it MUST include this identifier on all returned entries; otherwise, it is optional."
         },
-        "expires_at": {
+        "type": {
           "type": "string",
-          "format": "date-time",
-          "description": "RFC 3339 timestamp after which the conversation context may be discarded. Optional."
+          "description": "Entry kind. Well-known values: `query`, `answer`."
+        },
+        "content": { "$ref": "#/$defs/content" },
+        "author": { "$ref": "#/$defs/author" },
+        "links": {
+          "type": "array",
+          "items": { "$ref": "types/link.json" },
+          "description": "Optional links and references related to this entry. When a link refers to an addressable UCP resource, the Business SHOULD include its GID in the link's `id`."
         }
       }
     },
     "ask_request": {
       "type": "object",
-      "required": ["query"],
+      "description": "Ask input.",
       "properties": {
         "query": {
           "type": "string",
+          "minLength": 1,
           "description": "Natural-language question."
         },
-        "conversation": {
-          "$ref": "#/$defs/conversation",
-          "description": "Provide a conversation to continue it on a follow-up; omit to start a new one."
+        "id": {
+          "type": "string",
+          "description": "Opaque, Business-issued conversation identifier."
+        },
+        "author": {
+          "$ref": "#/$defs/author",
+          "description": "Author of the query."
+        },
+        "pagination": {
+          "$ref": "types/pagination.json#/$defs/request",
+          "description": "History read checkpoint and requested page size."
         },
         "ids": {
           "type": "array",
@@ -48,29 +92,29 @@
     },
     "ask_response": {
       "type": "object",
-      "required": ["ucp", "answer"],
+      "required": ["ucp", "entries"],
+      "dependentRequired": { "expires_at": ["id"] },
       "properties": {
         "ucp": {
           "$ref": "../ucp.json#/$defs/response_ask_schema"
         },
-        "answer": {
-          "allOf": [
-            { "$ref": "types/description.json" },
-            {
-              "type": "object",
-              "required": ["plain"]
-            }
-          ],
-          "description": "Answer provided by the Business. Plain text is required; Markdown and HTML are optional alternative encodings."
+        "id": {
+          "type": "string",
+          "description": "Opaque, Business-issued conversation identifier."
         },
-        "conversation": {
-          "$ref": "#/$defs/conversation",
-          "description": "Business-issued conversation for multi-turn continuation. When returned, the business SHOULD retain its history until `expires_at` (or per its own policy) so a follow-up with the same `id` builds on it. An unresolved `id` starts a new conversation and is noted in `messages`."
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp after which the conversation context may be discarded. Optional."
         },
-        "links": {
+        "entries": {
           "type": "array",
-          "items": { "$ref": "types/link.json" },
-          "description": "Optional links and references related to the answer. When a link refers to an addressable UCP resource, the Business SHOULD include its GID in the link's `id`."
+          "items": { "$ref": "#/$defs/entry" },
+          "description": "Answer entries or retained conversation history."
+        },
+        "pagination": {
+          "$ref": "types/pagination.json#/$defs/response",
+          "description": "History page information."
         },
         "messages": {
           "type": "array",

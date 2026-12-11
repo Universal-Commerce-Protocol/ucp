@@ -110,7 +110,7 @@
     {
       "name": "ask_business",
       "summary": "Ask the business a question",
-      "description": "Ask the Business about its resources, policies, and services, including questions other capabilities cannot answer. Returns a text answer with related links; pass resource identifiers to ground the question in Business resources across commerce domains, such as a product, location, cart, order, or booking.",
+      "description": "Ask the Business about its resources, policies, and services, including questions other capabilities cannot answer. Returns typed entries with entry-owned content and related links. Submit a nonempty query, optionally continuing a conversation by id, or read retained authorized history by id without a query; pass resource identifiers to ground the question in Business resources across commerce domains, such as a product, location, cart, order, or booking.",
       "params": [
         {
           "name": "meta",
