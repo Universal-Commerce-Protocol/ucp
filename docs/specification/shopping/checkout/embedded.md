@@ -700,7 +700,7 @@ successful `ec.ready` handshake.
                 {
                     "type": "error",
                     "code": "missing",
-                    "path": "$.buyer.shipping_address",
+                    "path": "$.fulfillment.methods[0].selected_destination_id",
                     "content": "Shipping address is required",
                     "severity": "recoverable"
                 }
@@ -831,7 +831,7 @@ informational notices about the checkout state.
                 {
                     "type": "error",
                     "code": "invalid_address",
-                    "path": "$.buyer.shipping_address",
+                    "path": "$.fulfillment.methods[0].selected_destination_id",
                     "content": "We cannot ship to this address",
                     "severity": "recoverable"
                 },
