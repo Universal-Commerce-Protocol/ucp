@@ -625,6 +625,122 @@ messages or deferring to checkout completion.
 Example: `out_of_stock` requires specific upfront UX, whereas
 `payment_required` can be handled generically at submission.
 
+##### Payment Recovery Hints
+
+A Business **MAY** add `retry_hint` to a recoverable `payment_failed`
+error whose `path` selects the failed payment instrument. The Platform
+**MUST** ignore the hint if any of those conditions is absent or if the
+value is unknown. When the hint is absent or ignored, existing error
+handling applies. The hint carries no issuer, network, or processor reason
+codes. A value names the recovery, not the reason, so a Business can return
+one without saying which check refused the attempt. Checkout state, buyer
+authorization, and handler rules still govern whether a new attempt is
+permitted.
+
+When the Business cannot yet determine whether an earlier attempt for this
+checkout succeeded, it **SHOULD NOT** return `payment_failed`. It keeps the
+checkout in `complete_in_progress`, and
+[Accepted completion](#accepted-completion) applies.
+
+* `retry_same_instrument`: The Business **MAY** emit this value only if the
+  previous attempt is known to have failed, the handler permits a new
+  attempt with the same instrument, and no buyer action is required.
+* `try_different_instrument`: The Business **MAY** emit this value when
+  the handler permits recovery with a different instrument. The Platform
+  can collect an eligible different instrument as recovery.
+* `do_not_retry`: The Platform **MUST NOT** initiate a new attempt for the
+  affected payment as recovery for this error, using any instrument. The
+  Platform **SHOULD** use [Get Checkout](#get-checkout) to read the current
+  state. A payment known to exist, or a suspected duplicate that the
+  Business refuses, are examples of this value. If an earlier payment
+  exists, the Business **MUST** reconcile it with the handler before
+  reporting a state that permits a new attempt for that payment.
+
+The hint constrains automated recovery. A payment the buyer newly and
+explicitly requests is not recovery for this error and is outside the hint;
+the Business **MAY** still refuse it.
+
+In a split payment, `path` identifies the instrument that reported the
+failure. The stop applies to any new attempt for that same payment. The
+Platform **MUST NOT** submit a new completion if it cannot determine whether
+the operation would make a new attempt for that payment. Any replay of the
+original request remains subject to [Complete Checkout](#complete-checkout).
+
+A confirmed transient failure where the handler permits a new attempt
+with the same instrument and no buyer action is needed:
+
+<!-- ucp:example schema=shopping/checkout extract=$.messages target=$.messages -->
+```json
+{
+  "messages": [
+    {
+      "type": "error",
+      "code": "payment_failed",
+      "path": "$.payment.instruments[0]",
+      "severity": "recoverable",
+      "retry_hint": "retry_same_instrument",
+      "content": "Issuer temporarily unavailable."
+    }
+  ]
+}
+```
+
+A payment known to exist outside this checkout, where the Platform does
+not initiate another payment:
+
+<!-- ucp:example schema=shopping/checkout extract=$.messages target=$.messages -->
+```json
+{
+  "messages": [
+    {
+      "type": "error",
+      "code": "payment_failed",
+      "path": "$.payment.instruments[0]",
+      "severity": "recoverable",
+      "retry_hint": "do_not_retry",
+      "content": "A payment for the same amount already exists. Confirm with the buyer before paying again."
+    }
+  ]
+}
+```
+
+An issuer requires the buyer to contact them before another attempt with
+the same instrument. The Business signals buyer input through `severity`:
+
+<!-- ucp:example schema=shopping/checkout extract=$.messages target=$.messages -->
+```json
+{
+  "messages": [
+    {
+      "type": "error",
+      "code": "payment_failed",
+      "path": "$.payment.instruments[0]",
+      "severity": "requires_buyer_input",
+      "content": "Contact your card issuer to authorize this payment."
+    }
+  ]
+}
+```
+
+A value outside the well-known vocabulary: a platform that does
+not recognize it ignores the hint and behaves as if none were given.
+
+<!-- ucp:example schema=shopping/checkout extract=$.messages target=$.messages -->
+```json
+{
+  "messages": [
+    {
+      "type": "error",
+      "code": "payment_failed",
+      "path": "$.payment.instruments[0]",
+      "severity": "recoverable",
+      "retry_hint": "com.example.custom_recovery",
+      "content": "Payment declined by issuer."
+    }
+  ]
+}
+```
+
 #### The `path` Field
 
 The optional `path` field on a message anchors it to a specific component of the
