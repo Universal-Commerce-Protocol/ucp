@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "UCP Common Service",
-    "description": "Canonical REST interface for UCP Common services, including Ask and Location discovery. Schema references are logical pointers - actual payload shape is determined by negotiated capabilities.\n\n**Endpoint Resolution:** This spec defines operations only. The base URL MUST be obtained from the Business's discovery profile at `/.well-known/ucp` under `services[\"dev.ucp.common\"][transport=rest].endpoint`. The `{endpoint}` server variable below is a placeholder for tooling compatibility."
+    "description": "Canonical REST interface for UCP Common services, including Ask, Credit Application and Location discovery. Schema references are logical pointers - actual payload shape is determined by negotiated capabilities.\n\n**Endpoint Resolution:** This spec defines operations only. The base URL MUST be obtained from the Business's discovery profile at `/.well-known/ucp` under `services[\"dev.ucp.common\"][transport=rest].endpoint`. The `{endpoint}` server variable below is a placeholder for tooling compatibility."
   },
   "servers": [
     {
@@ -149,6 +149,338 @@
           }
         }
       }
+    },
+    "/credit-applications": {
+      "post": {
+        "operationId": "create_credit_application",
+        "summary": "Create Credit Application",
+        "description": "Start a trade credit application for a buying organization.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/signature"
+          },
+          {
+            "$ref": "#/components/parameters/signature_input"
+          },
+          {
+            "$ref": "#/components/parameters/content_digest"
+          },
+          {
+            "$ref": "#/components/parameters/idempotency_key"
+          },
+          {
+            "$ref": "#/components/parameters/request_id"
+          },
+          {
+            "$ref": "#/components/parameters/user_agent"
+          },
+          {
+            "$ref": "#/components/parameters/ucp_agent"
+          },
+          {
+            "$ref": "#/components/parameters/accept_language"
+          },
+          {
+            "$ref": "#/components/parameters/accept_encoding"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/credit_application"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Credit application created",
+            "headers": {
+              "Signature": {
+                "$ref": "#/components/headers/signature"
+              },
+              "Signature-Input": {
+                "$ref": "#/components/headers/signature_input"
+              },
+              "Content-Digest": {
+                "$ref": "#/components/headers/content_digest"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/credit_application_response"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credit-applications/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/credit_application_id_path"
+        }
+      ],
+      "get": {
+        "operationId": "get_credit_application",
+        "summary": "Get Credit Application",
+        "description": "Get the latest state of a credit application, including the Business's decision once it is made.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/signature"
+          },
+          {
+            "$ref": "#/components/parameters/signature_input"
+          },
+          {
+            "$ref": "#/components/parameters/request_id"
+          },
+          {
+            "$ref": "#/components/parameters/user_agent"
+          },
+          {
+            "$ref": "#/components/parameters/ucp_agent"
+          },
+          {
+            "$ref": "#/components/parameters/accept_language"
+          },
+          {
+            "$ref": "#/components/parameters/accept_encoding"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Credit application retrieved",
+            "headers": {
+              "Signature": {
+                "$ref": "#/components/headers/signature"
+              },
+              "Signature-Input": {
+                "$ref": "#/components/headers/signature_input"
+              },
+              "Content-Digest": {
+                "$ref": "#/components/headers/content_digest"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/credit_application_response"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "update_credit_application",
+        "summary": "Update Credit Application",
+        "description": "Replace the Platform-provided data of a credit application that the Buyer did not complete yet.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/signature"
+          },
+          {
+            "$ref": "#/components/parameters/signature_input"
+          },
+          {
+            "$ref": "#/components/parameters/content_digest"
+          },
+          {
+            "$ref": "#/components/parameters/idempotency_key"
+          },
+          {
+            "$ref": "#/components/parameters/request_id"
+          },
+          {
+            "$ref": "#/components/parameters/user_agent"
+          },
+          {
+            "$ref": "#/components/parameters/ucp_agent"
+          },
+          {
+            "$ref": "#/components/parameters/accept_language"
+          },
+          {
+            "$ref": "#/components/parameters/accept_encoding"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/credit_application"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Credit application updated",
+            "headers": {
+              "Signature": {
+                "$ref": "#/components/headers/signature"
+              },
+              "Signature-Input": {
+                "$ref": "#/components/headers/signature_input"
+              },
+              "Content-Digest": {
+                "$ref": "#/components/headers/content_digest"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/credit_application_response"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credit-applications/{id}/complete": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/credit_application_id_path"
+        }
+      ],
+      "post": {
+        "operationId": "complete_credit_application",
+        "summary": "Complete Credit Application",
+        "description": "Submit a credit application to the Business for its decision.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/signature"
+          },
+          {
+            "$ref": "#/components/parameters/signature_input"
+          },
+          {
+            "$ref": "#/components/parameters/content_digest"
+          },
+          {
+            "$ref": "#/components/parameters/idempotency_key_required"
+          },
+          {
+            "$ref": "#/components/parameters/request_id"
+          },
+          {
+            "$ref": "#/components/parameters/user_agent"
+          },
+          {
+            "$ref": "#/components/parameters/ucp_agent"
+          },
+          {
+            "$ref": "#/components/parameters/accept_language"
+          },
+          {
+            "$ref": "#/components/parameters/accept_encoding"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/credit_application"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Credit application completed",
+            "headers": {
+              "Signature": {
+                "$ref": "#/components/headers/signature"
+              },
+              "Signature-Input": {
+                "$ref": "#/components/headers/signature_input"
+              },
+              "Content-Digest": {
+                "$ref": "#/components/headers/content_digest"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/credit_application_response"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credit-applications/{id}/cancel": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/credit_application_id_path"
+        }
+      ],
+      "post": {
+        "operationId": "cancel_credit_application",
+        "summary": "Cancel Credit Application",
+        "description": "Withdraw a credit application. Returns the application state at the time of cancellation.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/signature"
+          },
+          {
+            "$ref": "#/components/parameters/signature_input"
+          },
+          {
+            "$ref": "#/components/parameters/content_digest"
+          },
+          {
+            "$ref": "#/components/parameters/idempotency_key_required"
+          },
+          {
+            "$ref": "#/components/parameters/request_id"
+          },
+          {
+            "$ref": "#/components/parameters/user_agent"
+          },
+          {
+            "$ref": "#/components/parameters/ucp_agent"
+          },
+          {
+            "$ref": "#/components/parameters/accept_language"
+          },
+          {
+            "$ref": "#/components/parameters/accept_encoding"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Credit application canceled",
+            "headers": {
+              "Signature": {
+                "$ref": "#/components/headers/signature"
+              },
+              "Signature-Input": {
+                "$ref": "#/components/headers/signature_input"
+              },
+              "Content-Digest": {
+                "$ref": "#/components/headers/content_digest"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/credit_application_response"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -170,6 +502,15 @@
       }
     },
     "parameters": {
+      "credit_application_id_path": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "The unique identifier of the credit application.",
+        "schema": {
+          "type": "string"
+        }
+      },
       "signature": {
         "name": "Signature",
         "in": "header",
@@ -201,6 +542,16 @@
         "name": "Idempotency-Key",
         "in": "header",
         "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Ensures duplicate operations don't happen during retries."
+      },
+      "idempotency_key_required": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
         "schema": {
           "type": "string",
           "format": "uuid"
@@ -302,6 +653,15 @@
       "ask_response": {
         "oneOf": [
           { "$ref": "../../schemas/common/ask.json#/$defs/ask_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
+      "credit_application": {
+        "$ref": "../../schemas/common/credit_application.json"
+      },
+      "credit_application_response": {
+        "oneOf": [
+          { "$ref": "../../schemas/common/credit_application.json" },
           { "$ref": "../../schemas/common/types/error_response.json" }
         ]
       }
