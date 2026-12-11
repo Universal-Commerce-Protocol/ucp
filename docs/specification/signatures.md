@@ -23,6 +23,9 @@ ensure authenticity and integrity.
 
 This specification defines how to sign and verify UCP messages using
 [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) HTTP Message Signatures.
+For mandatory algorithms, signer defaults, digest requirements, and
+post-quantum transition policy, see
+[Security & Cryptographic Policy](security.md#cryptographic-policy).
 For UCP's identity model, supported authentication mechanisms, and key
 discovery protocol, see
 [Identity & Authentication](overview/index.md#identity-authentication).
@@ -46,12 +49,10 @@ for all HTTP-based transports:
 +-----------------------------------------------------------------+
 |                     SHARED FOUNDATION                           |
 +-----------------------------------------------------------------+
-|  Signature Format: RFC 9421 (HTTP Message Signatures)           |
+|  Signature Format: RFC 9421 §3.3.7 (JOSE algorithms over base)  |
 |  Body Digest: RFC 9530 (Content-Digest, raw bytes)              |
-|  Algorithms: must verify ES256 (baseline); other algorithms     |
-|              optional — open vocabulary, counterparty-driven    |
-|              (see Signature Algorithms)                         |
-|  Key Format: JWK (RFC 7517 + RFC 8037 for Ed25519)              |
+|  Algorithms: Defined in Security & Cryptographic Policy         |
+|  Key Format: Public JWK (RFC 7517 + key-type RFCs)              |
 |  Key Discovery: keys[] (RFC 7517 JWK Set) in /.well-known/ucp   |
 |  Replay Protection: idempotency-key (business layer)            |
 +-----------------------------------------------------------------+
@@ -80,112 +81,115 @@ The following cryptographic primitives are shared across all UCP HTTP transports
 
 ### Signature Algorithms
 
-UCP recognizes two algorithm families: ECDSA (over NIST P-curves) and
-EdDSA (Ed25519). ECDSA P-256 is the universal baseline; EdDSA is an
-additive option that unlocks Web Bot Auth (WBA) interop.
+Mandatory-to-implement algorithms, signer defaults, forbidden classes,
+open-vocabulary tolerance, and the frozen omitted-`alg` fallback are
+normatively defined in
+[Security — Cryptographic Policy](security.md#cryptographic-policy). This
+section defines RFC 9421 signing execution and parameter-matching
+mechanics.
 
-| Family | JWK `kty` / `crv` | JWA `alg` | Hash |
-| :----- | :---------------- | :-------- | :--- |
-| ECDSA P-256 | `EC` / `P-256` | `ES256` | SHA-256 |
-| ECDSA P-384 | `EC` / `P-384` | `ES384` | SHA-384 |
-| EdDSA Ed25519 | `OKP` / `Ed25519` | `EdDSA` | (built-in) |
+**RFC 9421 §3.3.7 (UCP mode).** Signers and verifiers **MUST** execute HTTP
+Message Signatures per
+[RFC 9421 §3.3.7](https://www.rfc-editor.org/rfc/rfc9421#section-3.3.7):
+the asymmetric JSON Object Signing and Encryption (JOSE) algorithm resolved
+from the matched JSON Web Key (JWK) is applied directly to the raw RFC 9421
+signature base bytes — with no JOSE protected header, no pre-signing
+base64url encoding, and raw signature bytes encoded into the `Signature`
+header's byte sequence. Because the algorithm is conveyed by the matched
+JWK, UCP signers **MUST NOT** place JOSE identifiers in `Signature-Input`'s
+`;alg=` parameter and **SHOULD** omit `;alg=` unless a counterparty profile
+(such as Web Bot Auth (WBA)) uses RFC 9421's explicit HTTP-algorithm mode.
 
-**Implementation requirements:**
+**Explicit `;alg=` mode interoperability (RFC 9421 §3.2 step 6.5).** When a
+counterparty includes an explicit HTTP Signature Algorithm `;alg=`
+parameter in `Signature-Input`, verifiers **MUST** verify exact equivalence
+against the trusted JWK's resolved algorithm using the normative
+equivalence table below and **MUST** skip the signature
+(`signature_invalid` if no other signature verifies) on mismatch. Verifiers
+**MUST NOT** dispatch cryptographic verification from `Signature-Input`'s
+`;alg=` parameter.
 
-* All implementations **MUST** support verifying `ES256` (ECDSA P-256)
-  signatures. This is the universal UCP baseline.
-* Support for `ES384` (ECDSA P-384) is **OPTIONAL**.
-* Support for `EdDSA` (Ed25519) is **OPTIONAL**. A WBA-aware verifier
-  **SHOULD** support the algorithms its signers actually use (Ed25519 is
-  the most common among WBA signers today); UCP imposes no algorithm
-  requirement beyond the universal `ES256` baseline.
-* The `kty`/`crv`/`alg` vocabularies are **open**. A verifier that
-  encounters a key whose type, curve, or algorithm it does not support
-  **MUST NOT** reject the published key set; the unsupported key simply
-  remains unusable to that verifier. A signature that references such a
-  key fails with `algorithm_unsupported` (and, in a multi-signature
-  request, is skipped per the [Identity Resolution
-  Algorithm](overview/index.md#identity-resolution-algorithm)).
+| JOSE `alg` (JWK)    | IANA HTTP Signature `alg` (`Signature-Input`) |
+| :------------------ | :-------------------------------------------- |
+| `ES256`             | `ecdsa-p256-sha256`                           |
+| `ES384`             | `ecdsa-p384-sha384`                           |
+| `Ed25519` / `EdDSA` | `ed25519`                                     |
+| `ML-DSA-44`         | `ml-dsa-44`                                   |
+| `ML-DSA-65`         | `ml-dsa-65`                                   |
+| `ML-DSA-87`         | `ml-dsa-87`                                   |
 
-**Usage guidance:**
-
-* **Algorithm choice is counterparty-driven.** A signer **SHOULD** use an
-  algorithm accepted by every verifier the same signature must satisfy —
-  the receiving UCP verifier, plus any WBA verifier or AP2 layer it opts
-  that signature into. One key suffices when a single algorithm satisfies
-  all of them; publish multiple keys of different algorithms (selected
-  per-signature by `kid`) only when no single algorithm does.
-* **Default to `ES256`** absent a specific counterparty constraint — it is
-  the universal UCP baseline and also a valid Web Bot Auth algorithm.
-  (WBA's algorithm rules and the current deployment landscape are in
-  [WBA Interop](#wba-interop).)
-* **AP2 mandate signing follows AP2's own algorithm rule** — see
-  [AP2 Mandates](payment/extensions/ap2-mandates.md).
-* The algorithm is derived from the key's `kty`/`crv` field in the JWK;
-  `alg` is **NOT** included in `Signature-Input` parameters.
-
-**Number of signing keys.** How many keys a party publishes follows from
-algorithm compatibility, not a UCP rule. One key suffices when a single
-algorithm is accepted by every audience it signs for; separate keys
-(selected by `kid`) are needed only when audiences impose incompatible
-algorithm constraints — for example, a WBA verifier that accepts only
-Ed25519 together with an AP2 mandate algorithm requirement that excludes
-it (see [AP2 Mandates](payment/extensions/ap2-mandates.md)). When one algorithm satisfies
-every audience, a single key serves all of them. See
-[Business Profile](overview/index.md#business-profile) for a two-key example.
-
-For on-the-wire signature encoding details, see
-[REST Request Signing — Signature Encoding](#rest-request-signing).
+**Signature encoding.** Raw signature bytes carried in `Signature` follow
+each algorithm's defining specification ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421)
+§3.3.7, [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964) /
+[`c2sp.org/httpsig-pq@v1.0.1`](https://c2sp.org/httpsig-pq@v1.0.1)). In
+particular, ECDSA uses fixed-width raw `r||s`
+([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) §3.3.4–§3.3.5;
+[RFC 7518](https://www.rfc-editor.org/rfc/rfc7518) §3.4 for P-521), **not**
+Abstract Syntax Notation One (ASN.1) Distinguished Encoding Rules (DER).
 
 ### Key Format (JWK)
 
-Public keys **MUST** be represented using **JSON Web Key (JWK)** format as
-defined in [RFC 7517](https://datatracker.ietf.org/doc/html/rfc7517).
-UCP defines two well-known JWK shapes: **EC** (per RFC 7518 §6.2) for ECDSA
-keys and **OKP** (per [RFC 8037](https://datatracker.ietf.org/doc/html/rfc8037))
-for EdDSA keys. The JWK vocabulary is open (see [Signature
-Algorithms](#signature-algorithms)): profiles MAY publish keys of other
-types, and verifiers skip those they cannot use.
+Businesses and Platforms **MUST** publish public keys in **JSON Web Key
+(JWK)** format ([RFC 7517](https://www.rfc-editor.org/rfc/rfc7517)),
+matching the envelope declared in
+`source/schemas/profile.json#/$defs/jwk_public_key`:
 
-**EC Key Structure (ECDSA P-256, P-384):**
+| Field     | Type            | Required | Description                                                                                                                     |
+| :-------- | :-------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| `kid`     | string          | Yes      | Non-empty key identifier referenced by `Signature-Input` `keyid`                                                                |
+| `kty`     | string          | Yes      | JWK key type per IANA JSON Web Key Types registry (e.g., `EC`, `OKP`, `AKP`; open vocabulary)                                   |
+| `alg`     | string          | Cond.    | JOSE algorithm per IANA JOSE Algorithms registry; required when `kty` carries no curve (`AKP`), optional for legacy `EC`/`OKP`  |
+| `use`     | string          | No       | JWK public key use (e.g., `sig`)                                                                                                |
+| `key_ops` | array of string | No       | JWK key operations per RFC 7517 §4.3 (e.g., `["verify"]`)                                                                       |
 
-| Field | Type   | Required | Description                              |
-| :---- | :----- | :------- | :--------------------------------------- |
-| `kid` | string | Yes      | Key ID (referenced in signatures)        |
-| `kty` | string | Yes      | Key type (`EC`)                          |
-| `crv` | string | Yes      | Curve name (`P-256` or `P-384`)          |
-| `x`   | string | Yes      | X coordinate (base64url encoded)         |
-| `y`   | string | Yes      | Y coordinate (base64url encoded)         |
-| `use` | string | No       | Key usage (`sig` for signing)            |
-| `alg` | string | No       | Algorithm (`ES256`, `ES384`)             |
+Key-type-specific public members are defined by their respective RFCs —
+[RFC 7518](https://www.rfc-editor.org/rfc/rfc7518) §6.2 for `EC` (`crv`,
+`x`, `y`), [RFC 8037](https://www.rfc-editor.org/rfc/rfc8037) §2 for `OKP`
+(`crv`, `x`), and [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964) for
+`AKP` (`pub`) — and are permitted as open properties.
 
-**OKP Key Structure (EdDSA Ed25519):**
+**Public-key export and open vocabulary.** Businesses and Platforms
+**MUST NOT** publish any JWK member with Parameter Information Class
+`Private` in the IANA JSON Web Key Parameters registry (e.g., `d`, `p`,
+`q`, `dp`, `dq`, `qi`, `oth`, `k`, `priv`). Profiles containing members
+matched by `profile.json`'s non-exhaustive `not.anyOf` guard fail schema
+validation; verifiers **MUST** skip any key carrying another
+`Private`-class member as invalid. Verifiers **MUST** tolerate unrecognized
+`kty` or `alg` entries without rejecting the profile (an unsupported key
+affects only signatures referencing its `kid`).
 
-| Field | Type   | Required | Description                                          |
-| :---- | :----- | :------- | :--------------------------------------------------- |
-| `kid` | string | Yes      | Key ID (referenced in signatures)                    |
-| `kty` | string | Yes      | Key type (`OKP`)                                     |
-| `crv` | string | Yes      | Curve name (`Ed25519`)                               |
-| `x`   | string | Yes      | Public key value (base64url encoded per RFC 8037 §2) |
-| `use` | string | No       | Key usage (`sig` for signing)                        |
-| `alg` | string | No       | Algorithm (`EdDSA`)                                  |
-
-**EC Example (ES256):**
+**EC Example (P-384 / `ES384`):**
 
 <!-- ucp:example schema=profile extract=$ target=$.keys[0] -->
 ```json
 {
-  "kid": "key-2024-01-15",
+  "kid": "key-2027-01-ec",
   "kty": "EC",
-  "crv": "P-256",
-  "x": "WKn-ZIGevcwGIyyrzFoZNBdaq9_TsqzGl96oc0CWuis",
-  "y": "y77t-RvAHRKTsSGdIYUfweuOvwrvDD-Q3Hv5J0fSKbE",
+  "crv": "P-384",
+  "x": "Mpwh3yCwlqrqieke-Zon9UgZFbWAQsYyKtEJ99x4tw1IDqhJPS5op5jjMCLQrzsN",
+  "y": "JLHRZO7zAgReAuEE4AdF25ClOBl3uFPfsbSEwhZtBDlmY9vAdP_4lPt0EfJRQF2r",
   "use": "sig",
-  "alg": "ES256"
+  "alg": "ES384"
 }
 ```
 
-**OKP Example (Ed25519 / EdDSA):**
+**AKP Example (`ML-DSA-65`, RFC 9964):**
+
+<!-- ucp:example schema=profile extract=$ target=$.keys[0] -->
+```json
+{
+  "kid": "key-2027-01-mldsa65",
+  "kty": "AKP",
+  "alg": "ML-DSA-65",
+  "use": "sig",
+  "pub": "hK4j-8pM2nQ7vR1sT5wX9yZ3aB6cD0eF4gH8iJ2kL6mN0oP4qR8sT2uV6wX0yZ4"
+}
+```
+
+*(Note: a production `ML-DSA-65` public key is 1,952 raw bytes
+base64url-encoded; this example uses a shortened placeholder.)*
+
+**OKP Example (`Ed25519`, RFC 9864):**
 
 <!-- ucp:example schema=profile extract=$ target=$.keys[0] -->
 ```json
@@ -195,18 +199,20 @@ types, and verifiers skip those they cannot use.
   "crv": "Ed25519",
   "x": "JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs",
   "use": "sig",
-  "alg": "EdDSA"
+  "alg": "Ed25519"
 }
 ```
 
-A key used for **dual-audience** signatures (those carrying
-`tag="web-bot-auth"`) **MUST** publish its `kid` as the key's JWK SHA-256
-Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)) in every
-array that lists it. The WBA-shape signature's `keyid` is that thumbprint,
-and a UCP verifier resolves the key by matching `keyid` to a published
-`kid`; setting both to the thumbprint lets the `UCP-Agent` and
-`Signature-Agent` lookups find the same key. For other keys `kid` is an
-opaque identifier (RFC 7517) and MAY be any stable value.
+A Business or Platform publishing a key used for **dual-audience**
+signatures (those carrying `tag="web-bot-auth"`) **MUST** set `kid` to the
+key's JWK SHA-256 Thumbprint
+([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)) computed over the
+defining RFC's required members (see [WBA Interop](#wba-interop) item 4).
+The WBA-shape signature's `keyid` is that thumbprint, and a UCP verifier
+resolves the key by matching `keyid` to `kid`; setting both to the
+thumbprint lets `UCP-Agent` and `Signature-Agent` lookups resolve the same
+key. For other keys, publishers **MAY** use any stable non-empty string for
+`kid`.
 
 ### Key Discovery
 
@@ -229,8 +235,12 @@ To rotate keys without service interruption:
 
 **Recommendations:**
 
-* Operators SHOULD rotate keys every 90 days.
-* Profiles SHOULD support multiple active keys during transitions.
+* Businesses and Platforms **SHOULD** rotate signing keys every 90 days
+    unless operational key-management constraints require a different
+    interval.
+* Businesses and Platforms **SHOULD** publish multiple active keys in
+    `keys[]` during transitions unless immediate single-key revocation is
+    required.
 
 **Key Compromise Response:**
 
@@ -261,14 +271,14 @@ thumbprint as `keyid`, and adds `created`, `expires`, and
 <!-- ucp:example schema=shopping/checkout op=create direction=request -->
 ```json
 POST /checkout-sessions HTTP/1.1
-Host: merchant.example.com
+Host: business.example.com
 Content-Type: application/json
 UCP-Agent: profile="https://platform.example/.well-known/ucp"
 Signature-Agent: sig1="https://platform.example/.well-known/ucp";type=jwks_uri
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 Content-Digest: sha-256=:X48E9q...:
 Signature-Input: sig1=("@method" "@authority" "@path" "signature-agent";key="sig1" "ucp-agent" "idempotency-key" "content-digest" "content-type");keyid="poqkLGiymh_W0uP6PZFw-dvez3QJT5SolqXBCW38r0U";created=1738617600;expires=1738621200;tag="web-bot-auth"
-Signature: sig1=:base64_ed25519_signature_value:
+Signature: sig1=:base64_signature_value:
 
 {
   "line_items": [
@@ -301,12 +311,12 @@ signature. Items marked **MUST** are required by
 [draft-meunier-webbotauth-httpsig-protocol-00](https://datatracker.ietf.org/doc/draft-meunier-webbotauth-httpsig-protocol/00/)
 §4.2; consult that draft for full details.
 
-1. **Use an algorithm the WBA verifier accepts.** WBA permits any
-   algorithm in the RFC 9421 HTTP Message Signatures Algorithm registry
-   (e.g. `ed25519`, `ecdsa-p256-sha256` = `ES256`, `ecdsa-p384-sha384`,
-   `rsa-pss-sha512`). Confirm
-   acceptance with your target verifiers. (Non-normative: Ed25519 is the
-   most widely deployed today.)
+1. **Use an algorithm permitted by
+   [Security — Cryptographic Policy](security.md#cryptographic-policy)
+   that target WBA verifiers accept.** WBA permits algorithms registered
+   in the IANA HTTP Message Signatures Algorithm registry (for example,
+   `ecdsa-p384-sha384`, `ml-dsa-65`, `ml-dsa-44`, or `ed25519`). Confirm
+   acceptance with your target verifiers.
 2. **MUST send a `Signature-Agent` header** alongside `UCP-Agent`. An
    RFC 8941 Dictionary Structured Field whose member's sf-string value
    is an HTTPS URL and whose `type` parameter selects the discovery
@@ -321,11 +331,13 @@ signature. Items marked **MUST** are required by
 4. **MUST set `keyid` to the JWK SHA-256 Thumbprint** of the signing
    key per [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638), and
    publish that key with `kid` set to the same thumbprint (see
-   [Key Format](#key-format-jwk)) so the `UCP-Agent` and `Signature-Agent`
-   lookups resolve it identically. For Ed25519 (OKP) keys, the thumbprint
-   members are `crv`, `kty`, `x` per
-   [RFC 8037](https://www.rfc-editor.org/rfc/rfc8037) §2; Appendix A.3 has
-   a worked example.
+   [Key Format](#key-format-jwk)) so `UCP-Agent` and `Signature-Agent`
+   lookups resolve it identically. Compute the thumbprint over the
+   required members of the key type's defining RFC: `crv`, `kty`, `x`,
+   `y` for `EC` (RFC 7638 §3.2); `crv`, `kty`, `x` for `OKP`
+   ([RFC 8037](https://www.rfc-editor.org/rfc/rfc8037) §2, worked example
+   in Appendix A.3); and `alg`, `kty`, `pub` for `AKP`
+   ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964) §6).
 5. **MUST include `created` and `expires` parameters.** The `expires`
    interval SHOULD be at most 24 hours.
 6. **SHOULD include a `nonce`** for anti-replay — a base64url-encoded
@@ -383,12 +395,16 @@ verification; see
 verifiers identify their signatures via the `UCP-Agent` header,
 signed-components set, and URL routing.
 
-**Multiple signatures.** UCP requests **MAY** carry multiple signatures
-using the [RFC 9421 §4.3](https://www.rfc-editor.org/rfc/rfc9421#section-4.3)
-label mechanism. Use this pattern only when genuine separation is
-required (different keys per audience, multi-party countersigning,
-audience-specific component sets that conflict). For UCP + WBA interop
-with one key, prefer the single-signature shape described above.
+**Multiple signatures.** Businesses and Platforms **MAY** include multiple
+signatures on a message using the
+[RFC 9421 §4.3](https://www.rfc-editor.org/rfc/rfc9421#section-4.3)
+label mechanism — for example, dual-signing during a cryptographic
+transition or when audiences require distinct keys or conflicting
+component sets. For multi-signature OR-semantics and transition security
+properties, see
+[Security — Post-Quantum Transition](security.md#post-quantum-transition).
+For UCP + WBA interop with a single algorithm, prefer the single-signature
+shape described above.
 
 ## REST Binding
 
@@ -397,12 +413,12 @@ For HTTP REST transport, UCP uses
 
 ### Headers
 
-| Header            | Direction        | Required   | Description                                  |
-| :---------------- | :--------------- | :--------- | :------------------------------------------- |
-| `Signature-Input` | Request/Response | Yes        | Describes signed components                  |
-| `Signature`       | Request/Response | Yes        | Contains signature value                     |
-| `Content-Digest`  | Request/Response | Cond. `*`  | SHA-256 hash of request/response body        |
-| `Signature-Agent` | Request          | Cond. `**` | WBA key source ([WBA Interop](#wba-interop)) |
+| Header            | Direction        | Required   | Description                                     |
+| :---------------- | :--------------- | :--------- | :---------------------------------------------- |
+| `Signature-Input` | Request/Response | Yes        | Describes signed components                     |
+| `Signature`       | Request/Response | Yes        | Contains signature value                        |
+| `Content-Digest`  | Request/Response | Cond. `*`  | RFC 9530 digest of raw request/response body    |
+| `Signature-Agent` | Request          | Cond. `**` | WBA key source ([WBA Interop](#wba-interop))    |
 
 * `*` Required when request/response has a body
 
@@ -411,9 +427,11 @@ absent for default UCP signatures (verifiers fall back to `UCP-Agent`-
 derived identity).
 
 `Content-Digest` follows [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530) and
-hashes the raw body bytes. This binds the message body to the signature without
-requiring JSON canonicalization. Implementations **MUST** use `sha-256`. For
-durable artifacts requiring canonicalization, see
+hashes the raw body bytes, binding the body to the signature without requiring
+JSON canonicalization. Supported digest algorithms and verifier rules are
+defined in
+[Security — Message and Feed Digests](security.md#message-and-feed-digests).
+For durable artifacts requiring canonicalization, see
 [AP2 Mandates - Canonicalization](payment/extensions/ap2-mandates.md#canonicalization).
 
 **Intermediary Warning:** Proxies, API gateways, and other intermediaries
@@ -491,8 +509,8 @@ sign_rest_request(method, path, query, body_bytes, idempotency_key, webhook_id,
         keyid=kid
     )
 
-    // 4. Sign
-    signature = sign(signature_base, private_key)  // ecdsa for EC, eddsa for OKP
+    // 4. Sign per RFC 9421 §3.3.7 (algorithm per Security & Cryptographic Policy)
+    signature = sign(signature_base, private_key)
 
     // 5. Return headers
     return {
@@ -503,30 +521,20 @@ sign_rest_request(method, path, query, body_bytes, idempotency_key, webhook_id,
     }
 ```
 
-**Signature Encoding:**
-
-* **ECDSA** signatures **MUST** use fixed-width raw `r||s` encoding per
-  RFC 9421 §3.3.4 (P-256) and §3.3.5 (P-384), **not** ASN.1/DER. The signature value is the
-  concatenation of `r` and `s` as fixed-length unsigned big-endian
-  integers: 64 bytes for P-256 (32 + 32), 96 bytes for P-384 (48 + 48).
-  Many crypto libraries (OpenSSL, Java, .NET) default to DER encoding and
-  require explicit conversion.
-* **EdDSA (Ed25519)** signatures **MUST** use the encoding defined by
-  RFC 8032 §5.1.6 — the 64-byte concatenation of the encoded `R` point
-  and the integer `S`. This is the standard output of Ed25519 signing
-  libraries; no DER conversion is involved.
+For raw signature byte encodings by algorithm family (ECDSA raw `r||s`,
+Ed25519, and ML-DSA), see [Signature Algorithms](#signature-algorithms).
 
 **Complete Request Example:**
 
 <!-- ucp:example schema=shopping/checkout op=create direction=request -->
 ```json
 POST /checkout-sessions HTTP/1.1
-Host: merchant.example.com
+Host: business.example.com
 Content-Type: application/json
 UCP-Agent: profile="https://platform.example/.well-known/ucp"
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 Content-Digest: sha-256=:X48E9q...:
-Signature-Input: sig1=("@method" "@authority" "@path" "ucp-agent" "idempotency-key" "content-digest" "content-type");keyid="platform-2026"
+Signature-Input: sig1=("@method" "@authority" "@path" "ucp-agent" "idempotency-key" "content-digest" "content-type");keyid="platform-2027"
 Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 
 {
@@ -543,8 +551,9 @@ Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 
 ```http
 GET /checkout-sessions/chk_123 HTTP/1.1
-Host: merchant.example.com
-Signature-Input: sig1=("@method" "@authority" "@path");keyid="platform-2026"
+Host: business.example.com
+UCP-Agent: profile="https://platform.example/.well-known/ucp"
+Signature-Input: sig1=("@method" "@authority" "@path" "ucp-agent");keyid="platform-2027"
 Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 ```
 
@@ -574,7 +583,7 @@ complete shape.
 HTTP/1.1 201 Created
 Content-Type: application/json
 Content-Digest: sha-256=:Y5fK8nLmPqRsT3vWxYzAbCdEfGhIjKlMnO...:
-Signature-Input: sig1=("@status" "content-digest" "content-type");created=1738617601;keyid="merchant-2026"
+Signature-Input: sig1=("@status" "content-digest" "content-type");created=1738617601;keyid="business-2027"
 Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 
 {
@@ -604,8 +613,8 @@ sign_rest_response(status, body_bytes, private_key, kid):
         keyid=kid
     )
 
-    // 3. Sign
-    signature = sign(signature_base, private_key)  // ecdsa for EC, eddsa for OKP
+    // 3. Sign per RFC 9421 §3.3.7 (algorithm per Security & Cryptographic Policy)
+    signature = sign(signature_base, private_key)
 
     // 4. Return headers
     return {
@@ -679,136 +688,152 @@ jwks_uri = "https://platform.example/.well-known/ucp"
 * **Platform → Business requests:** Profile URL from `UCP-Agent` header
 * **Business → Platform webhooks:** Profile URL from `UCP-Agent` header
 
-Both routines below verify a **single candidate** signature.
-`skip_signature(reason)` means the candidate does not authenticate the
-message: under multi-signature handling
+Both routines below verify a **single candidate** signature `(label,
+sig_input)` parsed from `Signature-Input` against `expected_version` — the
+negotiated `ucp.version` per
+[Protocol Version](overview/index.md#protocol-version) (the Platform's
+declared profile version on requests; the negotiated session or order
+version on responses and webhooks). `skip_signature(reason)` means the
+candidate does not authenticate the message: under multi-signature handling
 ([RFC 9421 §4.3](https://www.rfc-editor.org/rfc/rfc9421#section-4.3); see
 the [Identity Resolution Algorithm](overview/index.md#identity-resolution-algorithm)),
 the verifier tries the next candidate and rejects the message only when
-**every** candidate skips. `success()` authenticates the message.
+**every** candidate skips. `authenticated(key_source_url, public_key)`
+authenticates the message and identifies the verified key source.
 
 ```text
-verify_rest_request(request):
-    // 1. Parse Signature-Input
-    sig_input = parse_signature_input(request.headers["Signature-Input"])
-    keyid = sig_input.keyid
-    components = sig_input.components
+// Shared helpers used by verify_rest_request and verify_rest_response.
 
-    // 2. Resolve signer's public key (capability-based; see
-    // overview/index.md#identity-resolution-algorithm).
-    key_set = resolve_signer_key_set(request.headers)
-    // sig_capable skips keys not usable for verification: use:"enc", or
-    // key_ops present without "verify" (RFC 7517 §4.2, §4.3)
-    public_key = find_key_by_kid(sig_capable(key_set), keyid)
+// Resolve algorithm from JWK per security.md#cryptographic-policy, enforce
+// expected_version policy, and check explicit ;alg= equivalence if present
+// (never dispatch from sig_input.alg).
+resolve_and_check_alg(public_key, sig_input, expected_version):
+    alg = resolve_jwk_algorithm(public_key)
+    if alg == "invalid":
+        return error("signature_invalid")
+    if not alg or not algorithm_permitted(alg, expected_version):
+        return error("algorithm_unsupported")
+    if sig_input.alg and not alg_equivalent(sig_input.alg, alg):
+        return error("signature_invalid")
+    return ok(alg)
+
+// Verify Content-Digest as RFC 8941 Dictionary of Structured Field Byte
+// Sequences: require sha-256, verify any other supported recognized member,
+// ignore unsupported members, reject malformed or mismatched input.
+verify_content_digest(header_value, body_bytes):
+    digests = parse_rfc8941_byte_seq_dict(header_value)
+    if not digests or "sha-256" not in digests:
+        return false
+    if digests["sha-256"] != sha256(body_bytes):
+        return false
+    for alg_name, digest_bytes in digests.items():
+        if alg_name != "sha-256" and is_supported_digest(alg_name):
+            if digest_bytes != compute_digest(alg_name, body_bytes):
+                return false
+    return true
+
+verify_rest_request(request, label, sig_input, expected_version):
+    // 1. Resolve signer's key set using label (for Signature-Agent matching;
+    // see overview/index.md#identity-resolution-algorithm).
+    (key_source_url, key_set) = resolve_signer_key_set(request.headers, label)
+    if not key_set:
+        return skip_signature("key_not_found")
+
+    // sig_capable skips keys unusable for verification: use:"enc",
+    // key_ops present without "verify" (RFC 7517 §4.2–§4.3), or any
+    // IANA Private-class JWK member.
+    public_key = find_key_by_kid(sig_capable(key_set), sig_input.keyid)
     if not public_key:
         return skip_signature("key_not_found")
 
-    // pre-2a. WBA-shape signatures bind key identity to key bytes:
-    // keyid MUST equal the matched JWK's RFC 7638 thumbprint
-    // (see IRA step 4 / WBA architecture draft §4.2).
+    // 2. WBA-shape signatures bind key identity to key bytes:
+    // keyid MUST equal the matched JWK's RFC 7638 thumbprint.
     if sig_input.tag == "web-bot-auth":
-        if keyid != rfc7638_thumbprint(public_key):
+        if sig_input.keyid != rfc7638_thumbprint(public_key):
             return skip_signature("signature_invalid")
-    // 2a. Skip keys whose algorithm this verifier does not support.
-    // The kty/crv/alg vocabularies are open (see Signature Algorithms);
-    // an unsupported key never invalidates the whole key set.
-    if not algorithm_supported(public_key):
-        return skip_signature("algorithm_unsupported")
 
-    // 2b. Enforce covered-component requirements (all regimes/transports).
-    // Bind the target, the body when present, and every integrity-relevant
-    // header the request carries. A signature covering only WBA's minimum
-    // (@authority, signature-agent) does not authenticate a request whose
-    // body/method/path is unbound.
-    // (Which requests must CARRY Idempotency-Key is a binding rule,
-    // separate from this coverage check.)
-    required = ["@method", "@authority", "@path"]
-    if request.query:                        required += ["@query"]
-    if request.has_body:                     required += ["content-digest", "content-type"]
-    if "Idempotency-Key" in request.headers: required += ["idempotency-key"]
-    if "UCP-Agent" in request.headers:       required += ["ucp-agent"]
-    if "Webhook-Id" in request.headers:      required += ["webhook-id"]
-    if "Webhook-Timestamp" in request.headers: required += ["webhook-timestamp"]
-    if "Signature-Agent" in request.headers: required += ["signature-agent"]
-    for component in required:
-        if component not in components:
-            // coverage failure, a target/body/header the signature does not
-            // cover is treated as unsigned (see IRA step 5)
+    // 3. Resolve and check algorithm against expected_version.
+    (alg, err) = resolve_and_check_alg(public_key, sig_input, expected_version)
+    if err:
+        return skip_signature(err)
+
+    // 4. Enforce exact required component identifiers (whole-field
+    // content-digest; signature-agent;key="<label>" for WBA label).
+    required = [comp("@method"), comp("@authority"), comp("@path")]
+    if request.query:                          required += [comp("@query")]
+    if request.has_body:                       required += [comp("content-digest"), comp("content-type")]
+    if "Idempotency-Key" in request.headers:   required += [comp("idempotency-key")]
+    if "UCP-Agent" in request.headers:         required += [comp("ucp-agent")]
+    if "Webhook-Id" in request.headers:        required += [comp("webhook-id")]
+    if "Webhook-Timestamp" in request.headers: required += [comp("webhook-timestamp")]
+    if "Signature-Agent" in request.headers:
+        sig_agent = parse_rfc8941_dictionary(request.headers["Signature-Agent"])
+        if sig_agent and label in sig_agent:
+            required += [comp("signature-agent", key=label)]
+        else:
+            required += [comp("signature-agent")]
+    for identifier in required:
+        if identifier not in sig_input.components:  // exact name + params match
             return skip_signature("coverage_insufficient")
 
-    // 3. Verify body digest (if body present)
-    if "content-digest" in components:
-        expected = "sha-256=:" + base64(sha256(request.body_bytes)) + ":"
-        if request.headers["Content-Digest"] != expected:
+    // 5. Verify Content-Digest (if covered).
+    if comp("content-digest") in sig_input.components:
+        if not verify_content_digest(request.headers["Content-Digest"], request.body_bytes):
             return skip_signature("digest_mismatch")
 
-    // 4. Reconstruct signature base
-    signature_base = build_signature_base(
-        components, request.method, request.path, request.query,
-        request.headers, keyid
-    )
+    // 6. Reconstruct signature base per RFC 9421 §2.5 from the exact parsed
+    // sig_input (preserving created, expires, tag, alg, and other parameters).
+    signature_base = build_signature_base(request, sig_input)
 
-    // 5. Verify signature
-    signature = parse_signature(request.headers["Signature"])
-    if not verify(signature_base, signature, public_key):
+    // 7. Verify signature bytes for label using JWK-resolved algorithm (RFC 9421 §3.3.7).
+    signature = parse_signature(request.headers["Signature"], label)
+    if not signature or not verify(signature_base, signature, public_key, alg):
         return skip_signature("signature_invalid")
 
-    return success()
-
-    // Note: Replay protection handled by the signed idempotency-key header
+    return authenticated(key_source_url, public_key)
 ```
 
 ### REST Response Verification
 
 Response verification mirrors request verification with `@status` replacing
-`@method`:
+`@method` and key resolution from the counterparty's `signer_profile_url`:
 
 ```text
-verify_rest_response(response, signer_profile_url):
-    // 1. Parse Signature-Input
-    sig_input = parse_signature_input(response.headers["Signature-Input"])
-    keyid = sig_input.keyid
-    components = sig_input.components
-
-    // 2. Resolve signer's public key from the signer's profile.
+verify_rest_response(response, label, sig_input, expected_version, signer_profile_url):
+    // 1. Resolve signer's public key from signer_profile_url.
     profile = fetch_profile(signer_profile_url)
-    // signature-capable keys only (see request path; RFC 7517 §4.2, §4.3)
-    public_key = find_key_by_kid(sig_capable(profile.keys), keyid)
+    if not profile:
+        return skip_signature("key_not_found")
+    public_key = find_key_by_kid(sig_capable(profile.keys), sig_input.keyid)
     if not public_key:
         return skip_signature("key_not_found")
 
-    // 2a. Skip keys whose algorithm this verifier does not support.
-    // The kty/crv/alg vocabularies are open (see Signature Algorithms);
-    // an unsupported key never invalidates the whole key set.
-    if not algorithm_supported(public_key):
-        return skip_signature("algorithm_unsupported")
+    // 2. Resolve and check algorithm against expected_version.
+    (alg, err) = resolve_and_check_alg(public_key, sig_input, expected_version)
+    if err:
+        return skip_signature(err)
 
-    // 2b. Enforce covered-component requirements for responses (all regimes).
-    // No method/idempotency to bind, but the body still MUST be covered.
-    required = ["@status"]
-    if response.has_body: required += ["content-digest", "content-type"]
-    for component in required:
-        if component not in components:
-            return skip_signature("signature_invalid")
+    // 3. Enforce exact required component identifiers (whole-field content-digest).
+    required = [comp("@status")]
+    if response.has_body: required += [comp("content-digest"), comp("content-type")]
+    for identifier in required:
+        if identifier not in sig_input.components:  // exact name + params match
+            return skip_signature("coverage_insufficient")
 
-    // 3. Verify body digest (if body present)
-    if "content-digest" in components:
-        expected = "sha-256=:" + base64(sha256(response.body_bytes)) + ":"
-        if response.headers["Content-Digest"] != expected:
+    // 4. Verify Content-Digest (if covered).
+    if comp("content-digest") in sig_input.components:
+        if not verify_content_digest(response.headers["Content-Digest"], response.body_bytes):
             return skip_signature("digest_mismatch")
 
-    // 4. Reconstruct signature base
-    signature_base = build_signature_base(
-        components, response.status,
-        response.headers, keyid
-    )
+    // 5. Reconstruct signature base per RFC 9421 §2.5 from the exact parsed sig_input.
+    signature_base = build_signature_base(response, sig_input)
 
-    // 5. Verify signature
-    signature = parse_signature(response.headers["Signature"])
-    if not verify(signature_base, signature, public_key):
+    // 6. Verify signature bytes for label using JWK-resolved algorithm (RFC 9421 §3.3.7).
+    signature = parse_signature(response.headers["Signature"], label)
+    if not signature or not verify(signature_base, signature, public_key, alg):
         return skip_signature("signature_invalid")
 
-    return success()
+    return authenticated(signer_profile_url, public_key)
 ```
 
 ### Replay Protection
@@ -835,7 +860,7 @@ The `Idempotency-Key` header is included in the signed components:
 ```http
 POST /checkout-sessions HTTP/1.1
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
-Signature-Input: sig1=("@method" "@authority" "@path" "idempotency-key" ...);keyid="platform-2026"
+Signature-Input: sig1=("@method" "@authority" "@path" "idempotency-key" ...);keyid="platform-2027"
 Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 ```
 
@@ -852,16 +877,20 @@ Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 
 **Payload Matching:** Businesses **MUST** detect whether the payload of
 a duplicate-key request matches the payload of the original by
-comparing the SHA-256 hash of the raw body bytes — the same digest
-RFC 9530 mandates as `Content-Digest`. When signing is in use, this
-value is supplied in the `Content-Digest` header and the Intermediary
-Warning above guarantees byte fidelity end-to-end; businesses persist
-it alongside the idempotency key. For unsigned requests, businesses
-compute the same digest from the received body bytes. Platforms
-therefore **MUST** generate a fresh idempotency key whenever they
-modify the request payload — including retries with modified payment
-instruments, updated shipping addresses, swapped line items, or any
-other change to the request body.
+comparing the SHA-256 hash of the raw body bytes. Because `Content-Digest`
+includes a `sha-256` member on signed bodies
+([Security — Message and Feed Digests](security.md#message-and-feed-digests)),
+Businesses can persist that verified digest alongside the idempotency key
+even when additional digest members are present (computing SHA-256 from
+the received body bytes for unsigned requests). Platforms therefore
+**MUST** generate a fresh idempotency key whenever they modify the request
+payload — including retries with modified payment instruments, updated
+shipping addresses, swapped line items, or any other change to the request
+body.
+
+**Scope of replay protection:** Deduplication is bounded by server
+retention (minimum 24 hours), and response signatures prove content
+authenticity rather than freshness or correlation to a specific request.
 
 **Note:** For **default UCP** signatures, the RFC 9421 `created`
 parameter is **OPTIONAL** and replay protection is handled at the
@@ -916,7 +945,7 @@ Content-Type: application/json
 UCP-Agent: profile="https://platform.example/.well-known/ucp"
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 Content-Digest: sha-256=:RK/0qy18MlBSVnWgjwz6lZEWjP/lF5HF9bvEF8FabDg=:
-Signature-Input: sig1=("@method" "@authority" "@path" "content-digest" "content-type" "ucp-agent" "idempotency-key");keyid="platform-2026"
+Signature-Input: sig1=("@method" "@authority" "@path" "content-digest" "content-type" "ucp-agent" "idempotency-key");keyid="platform-2027"
 Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"complete_checkout","arguments":{"id":"chk_123","checkout":{...}}}}
@@ -961,7 +990,7 @@ Content-Type: application/json
 
 {
   "code": "signature_invalid",
-  "content": "Request signature verification failed for key kid=platform-2026"
+  "content": "Request signature verification failed for key kid=platform-2027"
 }
 ```
 
@@ -977,7 +1006,7 @@ Content-Type: application/json
     "message": "Signature verification failed",
     "data": {
       "code": "signature_invalid",
-      "content": "Signature verification failed for key kid=platform-2026"
+      "content": "Signature verification failed for key kid=platform-2027"
     }
   }
 }
@@ -985,9 +1014,14 @@ Content-Type: application/json
 
 ## References
 
-* [RFC 7517](https://datatracker.ietf.org/doc/html/rfc7517) — JSON Web Key (JWK)
-* [RFC 7518](https://datatracker.ietf.org/doc/html/rfc7518) — JSON Web Algorithms (JWA), §6.2 (EC public keys)
-* [RFC 8032](https://datatracker.ietf.org/doc/html/rfc8032) — Edwards-Curve Digital Signature Algorithm (EdDSA)
-* [RFC 8037](https://datatracker.ietf.org/doc/html/rfc8037) — CFRG Elliptic Curve Diffie-Hellman (ECDH) and Signatures in JOSE
+* [Security & Cryptographic Policy](security.md) — UCP transport security, algorithm minimums, and post-quantum transition policy
+* [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517) — JSON Web Key (JWK)
+* [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518) — JSON Web Algorithms (JWA), §3.4 (ECDSA), §6.2 (EC public keys)
+* [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638) — JSON Web Key (JWK) Thumbprint
+* [RFC 8032](https://www.rfc-editor.org/rfc/rfc8032) — Edwards-Curve Digital Signature Algorithm (EdDSA)
+* [RFC 8037](https://www.rfc-editor.org/rfc/rfc8037) — CFRG Elliptic Curve Diffie-Hellman (ECDH) and Signatures in JOSE
 * [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) — HTTP Message Signatures
-* [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530) — Digest Fields (Content-Digest)
+* [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530) — Digest Fields (`Content-Digest`)
+* [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864) — Fully-Specified Algorithms for JOSE and COSE
+* [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964) — ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)
+* [`c2sp.org/httpsig-pq@v1.0.1`](https://c2sp.org/httpsig-pq@v1.0.1) — Post-Quantum Algorithms for HTTP Message Signatures

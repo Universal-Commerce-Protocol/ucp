@@ -498,7 +498,7 @@ plugins:
         Message Signatures:
           - specification/signatures.md: >-
               RFC 9421 §3.3.7 HTTP Message Signature signing and verification
-              mechanics, JWK envelope format, header size limits, Web Bot Auth
+              mechanics, JWK envelope format, Web Bot Auth
               interop, key rotation, and replay protection.
         Checkout Capability:
           - specification/shopping/checkout/index.md: >-

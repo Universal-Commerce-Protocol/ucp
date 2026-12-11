@@ -500,11 +500,12 @@ Adding, rotating, or removing a key updates this single array. Removal
 is the security-critical case: a revoked or compromised key is not
 effectively revoked until it is absent from `keys[]`.
 
-UCP defines two well-known key types: **EC** (ECDSA P-256, P-384) and
-**OKP** (EdDSA Ed25519); the key-type, curve, and algorithm
-vocabularies are open and verifiers skip keys they do not recognize.
-See [Message Signatures](../signatures.md) for key format, algorithms,
-lookup, and rotation.
+The `kty` and `alg` vocabularies are open, and verifiers skip keys
+they do not recognize without rejecting the profile. See
+[Security — Cryptographic Policy](../security.md#cryptographic-policy)
+for supported algorithms, and
+[Message Signatures](../signatures.md#key-format-jwk) for key format,
+publishing, lookup, and rotation.
 
 #### Business Profile
 
@@ -623,16 +624,16 @@ Businesses publish their profile at `/.well-known/ucp`. An example:
       "crv": "Ed25519",
       "x": "JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs",
       "use": "sig",
-      "alg": "EdDSA"
+      "alg": "Ed25519"
     },
     {
-      "kid": "business_2025",
+      "kid": "business_2027",
       "kty": "EC",
-      "crv": "P-256",
-      "x": "qIVYZVLCrPZHGHjP17CTW0_-D9Lfw0EkjqF7xB4FivA",
-      "y": "Mc4nN9LTDOBhfoUeg8Ye9WedFRhnZXZJA12Qp0zZ6F0",
+      "crv": "P-384",
+      "x": "xi_QC0Q6Yzk2cyfoDqnyDQ9SpVZouY64JUcGpNvYYScI8JRojhIGXwq-y9sXxnmq",
+      "y": "Y5OCPl2DYmb5tIqJ1vAbE_LokqMbZuSa-pZGKR_W3dj8pX7uZWRq798pgrMGw9Rz",
       "use": "sig",
-      "alg": "ES256"
+      "alg": "ES384"
     }
   ]
 }
@@ -654,19 +655,22 @@ omitted) instead expects a *signed* directory document at
 it will not read `keys[]` from a static `/.well-known/ucp`. See
 [Deployment Patterns for WBA Interop](#deployment-patterns-for-wba-interop).
 
-This example uses two keys. Whether a deployment needs one or two depends
-on the algorithms its counterparties accept — many need only one; see
-[Signature Algorithms](../signatures.md#signature-algorithms). The two keys
-here:
+This example publishes two keys. Whether a deployment needs one or more
+keys depends on the algorithms its counterparties accept (including
+post-quantum transition dual-signing); see
+[Security — Cryptographic Policy](../security.md#cryptographic-policy)
+and [Signature Algorithms](../signatures.md#signature-algorithms). The two
+keys here:
 
-- An **Ed25519** key (OKP) for HTTP transport identity, WBA-compatible.
-  The `kid` is the JWK SHA-256 Thumbprint per RFC 7638.
-- An **ECDSA P-256** key (EC) for AP2 mandate signing
-  (`ap2.merchant_authorization`).
+- An **Ed25519** (`OKP`) key whose `kid` is its JWK SHA-256 Thumbprint
+  (RFC 7638 / RFC 8037 §2), usable with counterparties that accept Ed25519
+  (such as WBA verifiers).
+- An **ECDSA P-384** (`EC` / `ES384`) key for UCP signatures and AP2
+  mandate signing (`ap2.merchant_authorization`).
 
-A business that does not interact with AP2 or WBA may publish a single
-ES256 key in `keys[]` (the universal baseline). See
-[Key Discovery](#key-discovery) for key lookup and resolution,
+When a single algorithm satisfies all counterparties, a Business may
+publish one key in `keys[]`. See [Key Discovery](#key-discovery) for key
+lookup and resolution,
 [Deployment Patterns for WBA Interop](#deployment-patterns-for-wba-interop)
 for hosting choices, and [Message Signatures](../signatures.md) for
 signing mechanics.
@@ -768,13 +772,13 @@ example:
   },
   "keys": [
     {
-      "kid": "platform_2025",
+      "kid": "platform_2027",
       "kty": "EC",
-      "crv": "P-256",
-      "x": "MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4",
-      "y": "4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM",
+      "crv": "P-384",
+      "x": "NNIXOvWd3y7C3l1qzWF9Uoy5UvegnkrDSePBS7896_7wy1kuhdS-flnlG3_jf7mm",
+      "y": "rUYzMhG7RDCrU70ccaWmUrsri-phHysyrrssqKidG6PRlG-s161l18P_XVMUNGQc",
       "use": "sig",
-      "alg": "ES256"
+      "alg": "ES384"
     }
   ]
 }
@@ -1626,11 +1630,12 @@ gate. Default UCP key lookup (`UCP-Agent`) is supported by every UCP
 verifier and works for any UCP signature; Web Bot Auth key lookup
 (`Signature-Agent`) is an optional, additive layer.
 
-A request MAY carry multiple signatures per
+A request **MAY** carry multiple signatures per
 [RFC 9421 §4.3](https://www.rfc-editor.org/rfc/rfc9421#section-4.3).
 Verifiers attempt each signature independently; the request is
-authenticated when at least one signature verifies. The algorithm
-below processes a single signature.
+authenticated when at least one signature verifies (OR-semantics; see
+[Security — Post-Quantum Transition](../security.md#post-quantum-transition)).
+The algorithm below processes a single signature.
 
 1. **Resolve the signing key.** A verifier uses a resolution mechanism
    it supports whose header is present:
@@ -1684,9 +1689,11 @@ below processes a single signature.
    this signature if no eligible key matches. For WBA-shape signatures
    (`tag="web-bot-auth"`), the verifier **MUST** also confirm `keyid`
    equals the [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638) SHA-256
-   thumbprint of the matched JWK — the WBA architecture draft §4.2
-   requires this, binding the advertised key identity to its bytes. If
-   it fails, skip this signature.
+   thumbprint of the matched JWK (see
+   [WBA Interop](../signatures.md#wba-interop) item 4 for per-key-type
+   thumbprint members) — the WBA architecture draft §4.2 requires this,
+   binding the advertised key identity to its bytes. If it fails, skip this
+   signature.
 5. **Enforce covered-component requirements, in every regime.**
    Independent of `tag` and transport, the signature **MUST** cover the
    request target (`@method`, `@authority`, `@path`; `@query` when a
@@ -1702,11 +1709,14 @@ below processes a single signature.
    from authenticating a UCP request whose body, method, or path is
    unbound. (Whether a request must carry `Idempotency-Key` at all is a
    binding-level rule, separate from this coverage check.)
-6. **Verify the signature** using the matched key. The signing
-   algorithm is derived from the JWK's `kty`/`crv`. If the verifier
-   does not support the matched key's `kty`, `crv`, or `alg`, **skip**
-   this signature; it yields `algorithm_unsupported` if no other
-   signature authenticates the request.
+6. **Verify the signature** using the matched key. Resolve the signing
+   algorithm from the JWK per
+   [Security — Cryptographic Policy](../security.md#cryptographic-policy)
+   and verify per [Message Signatures](../signatures.md) (including
+   checking any `Signature-Input` `alg` parameter against the resolved
+   algorithm). If the verifier does not support the resolved algorithm or
+   key type, **skip** this signature; it yields `algorithm_unsupported`
+   if no other signature authenticates the request.
 
 The request **MUST** be rejected (`key_not_found`,
 `algorithm_unsupported`, or related error) only when every signature
@@ -3369,15 +3379,36 @@ A custom `type` a Platform does not model is still presentable from its
 
 ## Security
 
-### Transport Security
+### Transport Security {: #transport-security }
 
-All UCP communication **MUST** occur over **HTTPS**.
+Businesses and Platforms **MUST** satisfy
+[Security & Cryptographic Policy — Transport Security](../security.md#transport-security)
+on every UCP network hop.
 
 ### Data Privacy
 
-Sensitive data (such as Payment Credentials or PII) **MUST** be handled
-according to PCI-DSS and GDPR guidelines. UCP encourages the use of tokenized
-payment data to minimize business and platform liability.
+Businesses and Platforms **MUST** handle sensitive data (such as Payment
+Credentials or PII) according to PCI-DSS and GDPR guidelines. UCP encourages
+tokenized payment credentials to minimize Business and Platform liability; see
+[Security — Sibling-Protocol Boundaries](../security.md#sibling-protocol-boundaries).
+
+### Transaction Integrity and Non-Repudiation
+
+For scenarios requiring cryptographic proof of authorization (e.g., autonomous
+agents, high-value transactions), UCP supports the **AP2 Mandates Extension**
+(`dev.ucp.common.payment.ap2_mandate`). When this optional extension is negotiated:
+
+- Businesses provide a cryptographic signature on checkout terms
+- Platforms provide cryptographic mandates proving Buyer authorization
+
+This mechanism provides strong, end-to-end cryptographic assurances about
+transaction details and participant consent, significantly reducing risks of
+tampering and disputes.
+
+See [AP2 Mandates Extension](../payment/extensions/ap2-mandates.md) for complete specification,
+implementation guide, and examples.
+
+## Signals and Attribution
 
 ### Signals
 
@@ -3476,22 +3507,6 @@ communicate consent state.
 Attribution appears on cart, checkout, and catalog requests as
 platform-provided attribution context; on order it appears as a
 business-emitted snapshot of the originating checkout's attribution.
-
-### Transaction Integrity and Non-Repudiation
-
-For scenarios requiring cryptographic proof of authorization (e.g., autonomous
-agents, high-value transactions), UCP supports the **AP2 Mandates Extension**
-(`dev.ucp.common.payment.ap2_mandate`). When this optional extension is negotiated:
-
-- Businesses provide a cryptographic signature on checkout terms
-- Platforms provide cryptographic mandates proving user authorization
-
-This mechanism provides strong, end-to-end cryptographic assurances about
-transaction details and participant consent, significantly reducing risks of
-tampering and disputes.
-
-See [AP2 Mandates Extension](../payment/extensions/ap2-mandates.md) for complete specification,
-implementation guide, and examples.
 
 ## Versioning
 
