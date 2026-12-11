@@ -102,6 +102,8 @@ nav:
                   specification/shopping/extensions/purchase-options.md
               - Recommendations:
                   specification/shopping/extensions/recommendations.md
+              - Multi-Order:
+                  specification/shopping/extensions/multi-order.md
           - Playground: specification/shopping/playground.md
       - Lodging:
           - Booking Capability:
@@ -631,6 +633,13 @@ plugins:
               anchored relations in config.relations and search
               reference support in config.search; results reuse the catalog
               search response.
+          - specification/shopping/extensions/multi-order.md: >-
+              Multi-Order Extension, letting one Business complete one
+              checkout into several orders. The checkout shows order_groups,
+              the partition Complete Checkout will produce, with each group's
+              line items and totals; completion returns orders[], one order
+              confirmation per group, and payment_failed errors name the
+              failed group in order_group_id.
         Lodging Booking Capability:
           - specification/lodging/booking/index.md: >-
               Core Booking Capability specification detailing necessary data
