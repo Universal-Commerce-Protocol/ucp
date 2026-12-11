@@ -55,6 +55,10 @@ within the UCP.
 
 {{ extension_schema_fields('types/payment_instrument.json#/$defs/selected_payment_instrument', 'reference', direction='request') }}
 
+### Context Geo {: #context-geo }
+
+{{ extension_schema_fields('types/context.json#/$defs/geo', 'reference') }}
+
 ### Pagination Request {: #pagination-request }
 
 {{ extension_schema_fields('types/pagination.json#/$defs/request', 'reference') }}
