@@ -58,6 +58,13 @@ repos:
         pass_filenames: false
         files: ^scripts/(check_links|test_check_links)\.py$
         stages: [pre-commit, pre-push]
+      - id: purchase-option-pricing-tests
+        name: Purchase option price presentation tests
+        entry: uv run --frozen python scripts/test_purchase_option_pricing.py
+        language: system
+        pass_filenames: false
+        files: ^(source/schemas/|scripts/test_purchase_option_pricing\.py$|docs/specification/shopping/extensions/purchase-options\.md$)
+        stages: [pre-commit, pre-push]
       - id: service-responses-tests
         name: Service response error contract tests
         entry: uv run --frozen python scripts/test_service_responses.py

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/shopping/types/purchase_option_savings.json",
+  "title": "Purchase Option Savings",
+  "description": "A Business-stated saving for display, not an executable discount or a reconciliation of rounded prices. The Business is responsible for the accuracy and lawful presentation of the saving and its comparison basis.",
+  "type": "object",
+  "required": [
+    "type"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "Saving presentation. Well-known values: amount, percentage. Platforms MUST tolerate unknown types and omit the structured savings badge for them, while retaining the option's title and description. Only the field selected by a recognized type is used for presentation.",
+      "examples": [
+        "amount",
+        "percentage"
+      ]
+    },
+    "amount": {
+      "$ref": "../../common/types/price.json",
+      "properties": {
+        "amount": {
+          "exclusiveMinimum": 0
+        }
+      },
+      "description": "Advertised money saving for one unit of the current purchase. Used when type is amount; currency MUST equal the purchase option's price.currency. May differ from list_price minus price because of the Business's rounding rules. Never subtract this value from price or totals."
+    },
+    "basis_points": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000,
+      "description": "Advertised percentage saving in basis points: 500 means 5%. Used when type is percentage. Never apply this rate to compute price or totals."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "amount"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "amount"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "percentage"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "basis_points"
+        ]
+      }
+    }
+  ]
+}

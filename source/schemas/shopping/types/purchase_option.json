@@ -27,6 +27,18 @@
       "$ref": "../../common/types/price.json",
       "description": "What one unit costs in the current purchase under this option, before quantity, taxes, fees, and fulfillment. `0` means genuinely free. Recurring orders are stated in `schedules`."
     },
+    "list_price": {
+      "$ref": "../../common/types/price.json",
+      "description": "Reference price for comparison with this option's current purchase price, on the same purchase basis, including the same number of deliveries for a prepaid purchase. Not charged and not part of totals. Currency MUST equal price.currency. Not inherited from another option or from the variant's default option."
+    },
+    "per_delivery_price": {
+      "$ref": "../../common/types/price.json",
+      "description": "Business-computed effective price of one delivery within one unit of the current purchase under this option, before line quantity, taxes, fees, and fulfillment. A display comparator, not an additional charge, future order price, or delivery schedule. Present only when one amount meaningfully describes the deliveries; currency MUST equal price.currency. Platforms MUST NOT recompute it from price or calendar intervals."
+    },
+    "savings": {
+      "$ref": "purchase_option_savings.json",
+      "description": "The Business's advertised saving for one unit of the current purchase, for a separately rendered badge. Display-only: not a pricing rule, applied discount, or instruction to alter price or totals. Omission does not imply no saving."
+    },
     "schedules": {
       "type": "array",
       "items": {

@@ -103,6 +103,10 @@ Order line.
 
 {{ schema_fields('types/purchase_option', 'shopping/extensions/purchase-options') }}
 
+### Purchase Option Savings
+
+{{ schema_fields('types/purchase_option_savings', 'shopping/extensions/purchase-options') }}
+
 ### Variant Purchase Options
 
 {{ extension_schema_fields('purchase_options.json#/$defs/variant_purchase_options', 'shopping/extensions/purchase-options') }}
@@ -175,16 +179,71 @@ On a cart or checkout line, the selected option's price is the line's
 `item.price`, and the line's `totals` and the checkout `totals` follow from it.
 Unselected options are indicative, priced by the Business for this cart or
 checkout as best it can; only the selected option is reflected in the totals.
-The option is the pricing mechanism: a "subscribe & save" option's saving is its
-lower `price`, compared with the one-time option's `price` on the same basis.
-Selecting a lower-priced option is not a discount, and the difference is not
-itemized in a line's or a schedule's `totals`; discounts remain the discount
-primitives' concern.
+The option is the pricing mechanism. Where a comparable one-time option is
+listed, its `price` can be compared with the subscription option's `price` on
+the same purchase basis. A one-delivery price is not the comparison price for
+several prepaid deliveries, and a Business need not offer a one-time option.
+Optional [price presentation](#price-presentation) fields state an option's
+reference price, effective delivery price, and advertised saving directly.
+Selecting a lower-priced option is not an applied discount, and the difference
+is not itemized in a line's or a schedule's `totals`; discounts remain the
+discount primitives' concern.
 
 A Business shapes `purchase_options`, and so `variant.price`, to the
 capabilities a Platform negotiated, so the same variant can state different
 prices to different Platforms. A response is specific to the Platform it was
 built for and is not reusable across Platforms.
+
+### Price presentation
+
+A Business **MAY** provide `list_price`, `per_delivery_price`, and `savings` on
+any purchase option. They are display metadata for the **current purchase**,
+not additional charges, executable pricing rules, or future-order amounts.
+They neither change `price`, `totals`, nor the option selected. Platforms
+**MAY** render them as separate price components; titles and descriptions
+remain valid for Platforms that do not use them.
+
+- **`list_price`** is this option's reference price, using the same purchase
+  basis as its `price`, including the same deliveries in a prepaid purchase.
+  It has the comparison-only meaning of `variant.list_price`; the Business
+  chooses and is responsible for a lawful reference. The Platform **MUST NOT**
+  inherit the default option's reference price for another option. Where both
+  the default option and the variant carry `list_price`, their values **MUST**
+  agree. On a cart or checkout line, a supplied `item.list_price` **MUST** agree
+  with the selected option's `list_price.amount` when both are present.
+- **`per_delivery_price`** is the effective price of one delivery within one
+  unit of this option's current purchase, before line quantity, taxes, fees,
+  and fulfillment. The Business computes and rounds it. Platforms **MUST NOT**
+  recompute it by dividing prices or calendar intervals. A Business **MUST**
+  omit it when one amount cannot meaningfully describe the deliveries. This
+  is not `unit_price`'s packaging/content measurement comparator, a delivery
+  timetable, or a promise about the price of a future order. A period label,
+  when needed, is stated in the option's title or description.
+- **`savings`** supplies an advertised saving for one unit of the current
+  purchase. `type: "amount"` uses `amount`; `type: "percentage"` uses
+  `basis_points`, where `500` means 5%. A Platform **MUST** ignore inactive
+  fields and **MUST NOT** render a structured badge for an unrecognized type.
+  It can still render the option's title and description. The Business is
+  responsible for the comparison basis and the accuracy of its claim.
+
+All money fields here **MUST** use `price.currency`. The values remain per
+unit on catalog, cart, checkout, and order surfaces; unlike schedule totals,
+they do not become line-quantity totals. Currency agreement and consistency
+with a variant or line reference price are producer obligations, not
+cross-field constraints enforced by the JSON Schema.
+
+The advertised saving can differ from `list_price - price` because of the
+Business's rounding rules. For example, three deliveries priced at EUR 21.66
+produce a EUR 64.98 purchase, while the advertised amount off a EUR 90.00
+reference can be EUR 25.00. A Platform **MUST NOT** replace that advertised
+amount with EUR 25.02 or apply it again to the payable price. Neither an absent
+`savings` object nor an absent comparison price means no saving exists.
+
+For a finite prepaid purchase, the option can have these fields without
+`schedules`: the deliveries are already part of the current purchase, not new
+recurring orders. For a renewing purchase, `schedules` continue to state future
+orders independently. On an Order, the existing selected-option snapshot
+preserves any supplied price-presentation fields unchanged.
 
 ## Recurring orders
 
@@ -723,6 +782,174 @@ terms before a cart exists:
     "url": "https://example.com/subscription-terms"
   }
 ]
+```
+
+### Catalog: prepaid plans with different reference prices
+
+The same variant offers three prepaid plans and no ordinary single-delivery
+purchase. Each option has its own comparison and effective delivery prices.
+The variant's reference price describes only the default, not the other two
+options. None of these plans renews, so none invents recurring orders to
+represent its already-paid deliveries.
+
+<!-- ucp:example schema=shopping/purchase_options def=purchase_options_variant -->
+```json
+{
+  "id": "gid://example/Variant/coffee-delivery-plan",
+  "title": "Prepaid coffee deliveries",
+  "description": {
+    "plain": "Choose a prepaid delivery plan."
+  },
+  "price": {
+    "amount": 12255,
+    "currency": "AUD"
+  },
+  "list_price": {
+    "amount": 12900,
+    "currency": "AUD"
+  },
+  "purchase_options": [
+    {
+      "id": "three_months",
+      "title": "3 monthly deliveries, prepaid",
+      "description": {
+        "plain": "3 monthly deliveries paid in this purchase. Does not renew."
+      },
+      "price": {
+        "amount": 12255,
+        "currency": "AUD"
+      },
+      "list_price": {
+        "amount": 12900,
+        "currency": "AUD"
+      },
+      "per_delivery_price": {
+        "amount": 4085,
+        "currency": "AUD"
+      },
+      "savings": {
+        "type": "percentage",
+        "basis_points": 500
+      }
+    },
+    {
+      "id": "six_months",
+      "title": "6 monthly deliveries, prepaid",
+      "description": {
+        "plain": "6 monthly deliveries paid in this purchase. Does not renew."
+      },
+      "price": {
+        "amount": 21414,
+        "currency": "AUD"
+      },
+      "list_price": {
+        "amount": 25800,
+        "currency": "AUD"
+      },
+      "per_delivery_price": {
+        "amount": 3569,
+        "currency": "AUD"
+      },
+      "savings": {
+        "type": "percentage",
+        "basis_points": 1700
+      }
+    },
+    {
+      "id": "twelve_months",
+      "title": "12 monthly deliveries, prepaid",
+      "description": {
+        "plain": "12 monthly deliveries paid in this purchase. Does not renew."
+      },
+      "price": {
+        "amount": 40248,
+        "currency": "AUD"
+      },
+      "list_price": {
+        "amount": 51600,
+        "currency": "AUD"
+      },
+      "per_delivery_price": {
+        "amount": 3354,
+        "currency": "AUD"
+      },
+      "savings": {
+        "type": "percentage",
+        "basis_points": 2200
+      }
+    }
+  ]
+}
+```
+
+### Catalog: comparing the same number of deliveries
+
+A single tea delivery costs EUR 9.95. The three-delivery option compares its
+EUR 28.35 purchase with EUR 29.85 for the same three deliveries, not with
+EUR 9.95 for one. Its effective delivery price is supplied independently.
+
+<!-- ucp:example schema=shopping/types/purchase_option -->
+```json
+{
+  "id": "three_tea_deliveries",
+  "title": "Three monthly tea deliveries, prepaid",
+  "description": {
+    "plain": "Three deliveries paid now. Does not renew."
+  },
+  "price": {
+    "amount": 2835,
+    "currency": "EUR"
+  },
+  "list_price": {
+    "amount": 2985,
+    "currency": "EUR"
+  },
+  "per_delivery_price": {
+    "amount": 945,
+    "currency": "EUR"
+  },
+  "savings": {
+    "type": "percentage",
+    "basis_points": 500
+  }
+}
+```
+
+### Catalog: a rounded price and an advertised money saving
+
+The Business advertises EUR 25.00 off three boxes. Its rounded delivery price
+is EUR 21.66, making the current purchase EUR 64.98. The Platform displays the
+supplied money saving, not a percentage or the EUR 25.02 difference between
+the reference and payable amounts. The saving is not applied again.
+
+<!-- ucp:example schema=shopping/types/purchase_option -->
+```json
+{
+  "id": "three_box_plan",
+  "title": "Three prepaid tea boxes",
+  "description": {
+    "plain": "Three deliveries included in this purchase. Advertised saving EUR 25.00."
+  },
+  "price": {
+    "amount": 6498,
+    "currency": "EUR"
+  },
+  "list_price": {
+    "amount": 9000,
+    "currency": "EUR"
+  },
+  "per_delivery_price": {
+    "amount": 2166,
+    "currency": "EUR"
+  },
+  "savings": {
+    "type": "amount",
+    "amount": {
+      "amount": 2500,
+      "currency": "EUR"
+    }
+  }
+}
 ```
 
 ### Checkout: the subscription selected
