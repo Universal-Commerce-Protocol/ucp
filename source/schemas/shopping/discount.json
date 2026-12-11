@@ -59,6 +59,7 @@
         "priority": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 9007199254740991,
           "description": "Stacking order for discount calculation. Lower numbers applied first (1 = first)."
         },
         "provisional": {
