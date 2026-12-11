@@ -102,6 +102,10 @@ nav:
                   specification/shopping/extensions/purchase-options.md
               - Recommendations:
                   specification/shopping/extensions/recommendations.md
+              - Account Status:
+                  specification/shopping/extensions/account-status.md
+              - Credit Application:
+                  specification/shopping/extensions/credit-application.md
           - Playground: specification/shopping/playground.md
       - Lodging:
           - Booking Capability:
@@ -631,6 +635,18 @@ plugins:
               anchored relations in config.relations and search
               reference support in config.search; results reuse the catalog
               search response.
+          - specification/shopping/extensions/account-status.md: >-
+              Account Status Extension for Catalog. It defines the
+              account_pending and account_ineligible info codes and a hosted
+              step Action. They tell a Platform why a signed-in buyer does not
+              see that account's terms yet.
+          - specification/shopping/extensions/credit-application.md: >-
+              Credit Application Extension for Catalog. It builds on Account
+              Status. It names the Account Status step that is a trade credit
+              application, and it declares an Action and info codes for an
+              optional application, so a Platform can tell a signed-in buyer
+              where to apply for payment on terms and whether the Business
+              reviews the application.
         Lodging Booking Capability:
           - specification/lodging/booking/index.md: >-
               Core Booking Capability specification detailing necessary data

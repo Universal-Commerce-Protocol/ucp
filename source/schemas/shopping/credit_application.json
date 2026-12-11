@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/shopping/credit_application.json",
+  "name": "dev.ucp.shopping.credit_application",
+  "title": "Credit Application Extension",
+  "description": "Extends Catalog Search and Catalog Lookup so a Business can tell a signed-in buyer that it offers trade credit on application, and where to apply. It builds on the Account Status extension and changes none of its rules. An application that the account's terms wait for is an Account Status step, and the `credit_application_required` info code names it. An application that is optional uses the `dev.ucp.shopping.credit_application.apply` Action type and the `credit_application_available` info code. The `credit_application_pending` info code reports an application in review.",
+  "$defs": {
+    "apply_config": {
+      "type": "object",
+      "description": "Configuration for one hosted trade credit application.",
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^/?#\\s@\\\\:][^/?#\\s@\\\\]*([/?#][^\\s]*)?$",
+          "description": "Absolute HTTPS URL of the hosted application, with no userinfo. The Platform hands this URL to the buyer. It MUST NOT differ by product, MUST NOT carry an OAuth authorization request, and MUST NOT carry a credential that gives access to the data of an application."
+        }
+      }
+    },
+    "apply_action": {
+      "type": "object",
+      "description": "One optional trade credit application that the buyer can start or continue on the Business's own surface.",
+      "required": [
+        "config"
+      ],
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/apply_config"
+        }
+      }
+    },
+    "credit_application_actions": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "type": "object",
+          "ucp_request": "omit",
+          "properties": {
+            "dev.ucp.shopping.credit_application.apply": {
+              "type": "array",
+              "description": "The optional trade credit application that this account can start or continue. At most one item.",
+              "maxItems": 1,
+              "items": {
+                "$ref": "#/$defs/apply_action"
+              }
+            }
+          }
+        }
+      }
+    },
+    "search_response": {
+      "allOf": [
+        {
+          "$ref": "catalog_search.json#/$defs/search_response"
+        },
+        {
+          "$ref": "#/$defs/credit_application_actions"
+        }
+      ]
+    },
+    "lookup_response": {
+      "allOf": [
+        {
+          "$ref": "catalog_lookup.json#/$defs/lookup_response"
+        },
+        {
+          "$ref": "#/$defs/credit_application_actions"
+        }
+      ]
+    },
+    "get_product_response": {
+      "allOf": [
+        {
+          "$ref": "catalog_lookup.json#/$defs/get_product_response"
+        },
+        {
+          "$ref": "#/$defs/credit_application_actions"
+        }
+      ]
+    },
+    "dev.ucp.shopping.catalog.search": {
+      "description": "Catalog search composition with credit application (extends dev.ucp.shopping.catalog.search).",
+      "$defs": {
+        "search_response": {
+          "$ref": "#/$defs/search_response"
+        }
+      }
+    },
+    "dev.ucp.shopping.catalog.lookup": {
+      "description": "Catalog lookup composition with credit application (extends dev.ucp.shopping.catalog.lookup).",
+      "$defs": {
+        "lookup_response": {
+          "$ref": "#/$defs/lookup_response"
+        },
+        "get_product_response": {
+          "$ref": "#/$defs/get_product_response"
+        }
+      }
+    }
+  }
+}
