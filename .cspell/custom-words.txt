@@ -219,3 +219,4 @@ mpegurl
 usdz
 vnd
 webm
+nitrile
