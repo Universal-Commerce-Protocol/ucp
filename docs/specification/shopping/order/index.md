@@ -782,7 +782,9 @@ Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 
 #### Signing (Business)
 
-1. Compute SHA-256 digest of the raw request body and set `Content-Digest` header
+1. Compute an RFC 9530 digest of the raw request body per
+   [Security — Message and Feed Digests](../../security.md#message-and-feed-digests)
+   and set the `Content-Digest` header
 2. Build signature base per [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421),
    covering every component
    [REST Request Signing](../../signatures.md#rest-request-signing) requires
@@ -799,7 +801,9 @@ for complete algorithm.
 1. Parse `Signature-Input` to extract `keyid` and signed components
 2. Fetch business's UCP profile from `/.well-known/ucp` (cache as appropriate)
 3. Locate key in `keys` with matching `kid`
-4. Verify `Content-Digest` matches SHA-256 of raw body
+4. Verify `Content-Digest` against the raw body per
+   [Security — Message and Feed Digests](../../security.md#message-and-feed-digests)
+   and [Message Signatures](../../signatures.md)
 5. Reconstruct signature base and verify signature
 6. Confirm every component
    [REST Request Verification](../../signatures.md#rest-request-verification)

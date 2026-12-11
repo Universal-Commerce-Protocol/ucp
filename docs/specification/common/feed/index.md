@@ -423,7 +423,9 @@ permitted. The Business **MUST** publish every file over HTTPS; a Platform
 `digest` is an [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530)
 `Content-Digest` dictionary value, for example `sha-256=:BASE64:`, with the
 same syntax and meaning UCP uses for `Content-Digest` in signing: it hashes
-the raw body bytes of the response, before any decoding. The digest binds
+the raw body bytes of the response, before any decoding. See
+[Security — Message and Feed Digests](../../security.md#message-and-feed-digests)
+for supported RFC 9530 digest algorithms. The digest binds
 the expected bytes regardless of URL reuse. The Business **MUST** include
 `digest` for every file served at a mutable URL.
 

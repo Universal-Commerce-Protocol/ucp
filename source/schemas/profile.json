@@ -8,40 +8,46 @@
   "$defs": {
     "jwk_public_key": {
       "type": "object",
-      "description": "Public JSON Web Key used for HTTP Message Signatures and signed webhook verification. UCP profiles publish public keys only; private key material MUST NOT appear in a profile. Well-known key types: EC (ECDSA P-256, P-384) and OKP (EdDSA Ed25519); OKP keys are RECOMMENDED for signers opting into Web Bot Auth (WBA) interop on HTTP transport. A single profile MAY publish keys of either or both types; consumers select keys by kid. The kty, crv, and alg vocabularies are OPEN: verifiers MUST tolerate key types, curves, and algorithms they do not recognize, selecting keys by kid at verification time. An unsupported key affects only the signature that references it (algorithm_unsupported) and MUST NOT cause whole-profile rejection. Additional public JWK members are permitted; consumers ignore unknown members.",
+      "description": "Public JSON Web Key (RFC 7517) used for HTTP Message Signatures and signed webhook verification. Businesses and Platforms MUST publish public keys only; JWK members with Parameter Information Class \"Private\" in the IANA JSON Web Key Parameters registry MUST NOT appear (profiles violating the schema's non-exhaustive not.anyOf guard fail validation; verifiers skip any key carrying another Private-class member). Key-type-specific public members are permitted. The kty and alg vocabularies are open: verifiers select keys by kid and MUST tolerate unrecognized key types or algorithms; an unsupported key affects only signatures referencing that kid and MUST NOT cause whole-profile rejection.",
       "required": ["kid", "kty"],
       "properties": {
         "kid": {
           "type": "string",
-          "description": "Key identifier referenced by Signature-Input keyid. For keys used in dual-audience (Web Bot Auth) signatures, the kid MUST be the key's JWK SHA-256 Thumbprint (RFC 7638) so UCP-Agent and Signature-Agent lookups resolve the same key; otherwise the kid MAY be any stable string."
+          "minLength": 1,
+          "description": "Key identifier referenced by Signature-Input keyid. For keys used in dual-audience Web Bot Auth signatures, kid MUST be the key's JWK SHA-256 Thumbprint (RFC 7638); otherwise kid MAY be any stable string."
         },
         "kty": {
           "type": "string",
-          "examples": ["EC", "OKP"],
-          "description": "JWK key type. Well-known values: EC for ECDSA (P-256, P-384); OKP for EdDSA (Ed25519). Open vocabulary; verifiers tolerate unrecognized types and select keys by kid."
-        },
-        "crv": {
-          "type": "string",
-          "examples": ["P-256", "P-384", "Ed25519"],
-          "description": "Curve name. Well-known values: P-256, P-384 (EC); Ed25519 (OKP). Open vocabulary."
-        },
-        "x": {
-          "type": "string",
-          "description": "Public key value, base64url-encoded. For EC, the x coordinate (RFC 7518 §6.2); for OKP, the public key (RFC 8037 §2)."
-        },
-        "y": {
-          "type": "string",
-          "description": "EC public key y coordinate, base64url-encoded (RFC 7518 §6.2). Not used by OKP keys."
+          "minLength": 1,
+          "description": "JWK key type per the IANA JSON Web Key Types registry (e.g., EC, OKP, AKP). Open vocabulary; verifiers tolerate unrecognized key types and select keys by kid."
         },
         "alg": {
           "type": "string",
-          "examples": ["ES256", "ES384", "EdDSA"],
-          "description": "JWA algorithm associated with this public key. Optional; verifiers derive the algorithm from crv when alg is omitted. When present for a well-known curve it MUST match: ES256 with P-256, ES384 with P-384, EdDSA with Ed25519."
+          "minLength": 1,
+          "description": "JOSE algorithm per the IANA JSON Web Signature and Encryption Algorithms registry. Required for key types such as RFC 9964 AKP that do not carry a curve; optional for legacy EC and OKP keys."
         },
         "use": {
           "type": "string",
-          "description": "JWK public key use. UCP examples use sig for signatures."
+          "description": "JWK public key use (e.g., sig)."
+        },
+        "key_ops": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "JWK key operations per RFC 7517 §4.3."
         }
+      },
+      "not": {
+        "anyOf": [
+          { "required": ["d"] },
+          { "required": ["p"] },
+          { "required": ["q"] },
+          { "required": ["dp"] },
+          { "required": ["dq"] },
+          { "required": ["qi"] },
+          { "required": ["oth"] },
+          { "required": ["k"] },
+          { "required": ["priv"] }
+        ]
       },
       "allOf": [
         {
@@ -55,34 +61,13 @@
           "then": { "required": ["crv", "x"] }
         },
         {
-          "title": "P-256 pairs with ES256",
-          "if": { "properties": { "crv": { "const": "P-256" } }, "required": ["crv"] },
-          "then": { "properties": { "alg": { "const": "ES256" } } }
-        },
-        {
-          "title": "P-384 pairs with ES384",
-          "if": { "properties": { "crv": { "const": "P-384" } }, "required": ["crv"] },
-          "then": { "properties": { "alg": { "const": "ES384" } } }
-        },
-        {
-          "title": "Ed25519 pairs with EdDSA",
-          "if": { "properties": { "crv": { "const": "Ed25519" } }, "required": ["crv"] },
-          "then": { "properties": { "alg": { "const": "EdDSA" } } }
+          "title": "AKP keys carry alg, pub",
+          "if": { "properties": { "kty": { "const": "AKP" } }, "required": ["kty"] },
+          "then": { "required": ["alg", "pub"] }
         }
       ],
-      "not": {
-        "anyOf": [
-          { "required": ["d"] },
-          { "required": ["p"] },
-          { "required": ["q"] },
-          { "required": ["dp"] },
-          { "required": ["dq"] },
-          { "required": ["qi"] },
-          { "required": ["oth"] },
-          { "required": ["k"] }
-        ]
-      },
-      "additionalProperties": true
+      "$comment": "unevaluatedProperties uses {} (not true) so ucp-schema --strict preserves open key-type public members alongside allOf.",
+      "unevaluatedProperties": {}
     },
 
     "base": {
@@ -96,7 +81,7 @@
         },
         "keys": {
           "type": "array",
-          "description": "Canonical UCP profile field for publishing signing keys, as a JWK Set per RFC 7517. When a profile publishes signing keys, they MUST appear here; this is where every UCP verifier reads them. Publishing keys[] makes the UCP profile a valid JWK Set that a signer can reuse as its Web Bot Auth key source: a WBA-shape verifier resolving via Signature-Agent type=jwks_uri pointed at this profile reads these keys, and the cimd and directory variants reach them through their own documents. See the Deployment Patterns for WBA Interop section in the overview for hosting patterns.",
+          "description": "Canonical UCP profile field for publishing signing keys, as a JWK Set per RFC 7517. When a profile publishes signing keys, they MUST appear here; this makes the profile a valid JWK Set usable as a key source by UCP and Web Bot Auth verifiers.",
           "items": { "$ref": "#/$defs/jwk_public_key" }
         }
       },

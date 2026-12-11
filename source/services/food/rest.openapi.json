@@ -450,7 +450,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "Body digest per RFC 9530. Required for requests/responses with a body. Format: `sha-256=:<base64-digest>:`."
+        "description": "RFC 9530 Content-Digest dictionary over raw request body bytes. Required for signed requests with a body; see UCP Security & Cryptographic Policy."
       },
       "idempotency_key": {
         "name": "Idempotency-Key",
@@ -547,7 +547,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "Body digest per RFC 9530 for response."
+        "description": "RFC 9530 Content-Digest dictionary over raw response body bytes. Required for signed responses with a body; see UCP Security & Cryptographic Policy."
       }
     },
     "schemas": {

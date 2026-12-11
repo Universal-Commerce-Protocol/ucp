@@ -142,6 +142,7 @@ nav:
                       specification/payment/examples/platform-tokenizer-payment-handler.md
                   - Encrypted Credential:
                       specification/payment/examples/encrypted-credential-payment-handler.md
+      - Security: specification/security.md
       - Signatures: specification/signatures.md
       - Embedded Protocol: specification/embedded-protocol.md
       - Reference: specification/reference.md
@@ -490,11 +491,17 @@ plugins:
               Capability on the Common service, mapping the `ask_business` tool
               to JSON-RPC with metadata validation rules and related-link
               conventions.
+        Security:
+          - specification/security.md: >-
+              Single normative source for UCP transport security, HTTP
+              signature and digest algorithm policy, OAuth security baseline,
+              sibling-protocol boundaries, and post-quantum transition
+              guidance.
         Message Signatures:
           - specification/signatures.md: >-
-              Implementation details for RFC 9421 HTTP Message Signatures and
-              RFC 9530 Content-Digests to achieve secure, transport-agnostic
-              request authentication and replay protection.
+              RFC 9421 §3.3.7 HTTP Message Signature signing and verification
+              mechanics, JWK envelope format, Web Bot Auth
+              interop, key rotation, and replay protection.
         Checkout Capability:
           - specification/shopping/checkout/index.md: >-
               Core Checkout Capability specifications detailing session state

@@ -353,7 +353,7 @@ Content-Type: application/json
 | **Binding embedded** | The `binding` object (`type` and `id`) MUST be included in the encrypted payload to prevent replay |
 | **Key rotation** | Businesses SHOULD rotate keys periodically; platform must support key updates |
 | **No credential storage** | Platform does not store encrypted credentials; encryption is one-way |
-| **HTTPS required** | All checkout submissions must use TLS |
+| **HTTPS required** | Platforms **MUST** transmit checkout submissions in accordance with [Security — Transport Security](../../security.md#transport-security). |
 
 ---
 

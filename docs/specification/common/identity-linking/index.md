@@ -1083,9 +1083,14 @@ field conveys the business's value prompt to the platform (e.g.,
   entries discarded during [Selection](#selection) so that a
   misconfigured entry is visible to the business rather than silently
   skipped.
-* **Transport security.** All communication between platform and business
-  **MUST** use HTTPS with a minimum of TLS 1.2
-  ([RFC 6749 §1.6](https://datatracker.ietf.org/doc/html/rfc6749#section-1.6){ target="_blank" }).
+* **Transport security and OAuth cryptographic hygiene.** Businesses and
+  Platforms **MUST** follow
+  [Security — Transport Security](../../security.md#transport-security) for all
+  Identity Linking traffic (including Buyer redirects and authorization server
+  endpoints) and
+  [Security — OAuth 2.0 and Identity Linking](../../security.md#oauth-and-identity-linking)
+  for OAuth 2.0 security best practices, `jwks_uri` algorithm hygiene, and
+  Bearer token guidance.
 * **`scopes_supported`.** Businesses **MUST** populate `scopes_supported` in
   RFC 8414 metadata. Platforms **SHOULD** verify that the derived scope set is
   a subset of `scopes_supported` before initiating the authorization flow, to
