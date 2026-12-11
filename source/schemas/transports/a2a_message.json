@@ -30,13 +30,35 @@
     },
     "agent_card": {
       "type": "object",
-      "description": "A2A Agent Card fragment advertising UCP support through extensions.",
-      "required": ["extensions"],
+      "description": "A2A Agent Card fragment advertising UCP support through extensions. A2A declares agent extensions in `capabilities.extensions`.",
+      "anyOf": [
+        {
+          "required": ["capabilities"],
+          "properties": {
+            "capabilities": { "required": ["extensions"] }
+          }
+        },
+        { "required": ["extensions"] }
+      ],
       "properties": {
+        "capabilities": {
+          "type": "object",
+          "description": "A2A AgentCapabilities. The UCP extension is advertised in `extensions`.",
+          "properties": {
+            "extensions": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/extension" },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": true
+        },
         "extensions": {
           "type": "array",
           "items": { "$ref": "#/$defs/extension" },
-          "minItems": 1
+          "minItems": 1,
+          "deprecated": true,
+          "description": "Deprecated. A2A clients read extensions from `capabilities.extensions`, not from the top level of the Agent Card. Accepted only for compatibility with cards written to earlier versions of this binding."
         }
       },
       "additionalProperties": true
