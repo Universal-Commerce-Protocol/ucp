@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/payment_handlers/declared.json",
+  "name": "dev.ucp.payment.declared_handler",
+  "title": "Declared Payment Handler",
+  "description": "Payment handler whose instrument types are declared by the Business. For each type, `config.instruments` states how a Platform presents it and, as a JSON Schema that extends the UCP instrument type the declaration's key selects, what an instrument of that type carries when submitted, including the inputs the Platform collects from the Buyer.",
+  "$defs": {
+    "input": {
+      "title": "Declared Input",
+      "description": "A JSON Schema for one value the Platform collects from the Buyer. No other keyword is admitted.",
+      "type": "object",
+      "required": ["type", "title"],
+      "properties": {
+        "type": {
+          "enum": ["string", "boolean"],
+          "description": "The JSON type of the value."
+        },
+        "title": {
+          "type": "string",
+          "description": "Label presented with the input."
+        },
+        "description": {
+          "type": "string",
+          "description": "Help text presented with the input."
+        },
+        "const": {
+          "type": "boolean",
+          "description": "The value a boolean input must have. `true` makes the input an acknowledgment the Buyer must give."
+        }
+      },
+      "additionalProperties": false
+    },
+    "config": {
+      "title": "Declared Payment Handler Config",
+      "description": "The instrument types the Business declares for this handler.",
+      "type": "object",
+      "required": ["instruments"],
+      "properties": {
+        "instruments": {
+          "type": "object",
+          "description": "Instrument type declarations, keyed by instrument type. The key selects the UCP instrument type: the type UCP defines under that name, or otherwise the base Payment Instrument.",
+          "minProperties": 1,
+          "propertyNames": {
+            "not": { "const": "card" }
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["title"],
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Short label for this instrument type (e.g. 'Gift Card')."
+              },
+              "description": {
+                "$ref": "../types/description.json",
+                "description": "Supplementary context for the title, such as how the Buyer pays this way. Directly renderable; MUST NOT repeat the title."
+              },
+              "image_url": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://",
+                "description": "Image a Platform MAY present with the title."
+              },
+              "schema": {
+                "type": "object",
+                "description": "A JSON Schema for what an instrument of this type carries when submitted, beyond the UCP instrument type its key selects. Every property it declares, other than `credential` and the credential's `type`, is an input the Platform presents. Absent when the type carries nothing more.",
+                "required": ["type"],
+                "properties": {
+                  "type": { "const": "object" },
+                  "required": {
+                    "type": "array",
+                    "description": "Members the instrument must carry: declared inputs, `credential`, or `billing_address`.",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": { "type": "string" }
+                  },
+                  "properties": {
+                    "type": "object",
+                    "description": "Declared inputs keyed by member name, and the credential when the type carries one. A name that UCP defines on a payment instrument cannot be declared as an input.",
+                    "minProperties": 1,
+                    "propertyNames": {
+                      "not": {
+                        "enum": ["id", "handler_id", "type", "billing_address", "display", "selected", "amount"]
+                      }
+                    },
+                    "properties": {
+                      "credential": {
+                        "type": "object",
+                        "description": "A JSON Schema for the credential. Members declared here are never returned in a response.",
+                        "required": ["type", "required", "properties"],
+                        "properties": {
+                          "type": { "const": "object" },
+                          "required": {
+                            "type": "array",
+                            "description": "Members the credential must carry. Always includes `type`.",
+                            "uniqueItems": true,
+                            "items": { "type": "string" },
+                            "contains": { "const": "type" }
+                          },
+                          "properties": {
+                            "type": "object",
+                            "description": "The credential type, and declared inputs keyed by member name.",
+                            "required": ["type"],
+                            "properties": {
+                              "type": {
+                                "type": "object",
+                                "description": "Pins the credential type. Card credential types cannot be declared.",
+                                "required": ["const"],
+                                "properties": {
+                                  "const": {
+                                    "type": "string",
+                                    "not": {
+                                      "enum": ["pan", "network_token", "card"]
+                                    }
+                                  }
+                                },
+                                "additionalProperties": false
+                              }
+                            },
+                            "additionalProperties": { "$ref": "#/$defs/input" }
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": { "$ref": "#/$defs/input" }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "payment_instrument": { "$ref": "#/$defs/dev.ucp.payment.declared_handler/payment_instrument" },
+    "business_schema": { "$ref": "#/$defs/dev.ucp.payment.declared_handler/business_schema" },
+    "platform_schema": { "$ref": "#/$defs/dev.ucp.payment.declared_handler/platform_schema" },
+    "response_schema": { "$ref": "#/$defs/dev.ucp.payment.declared_handler/response_schema" },
+    "dev.ucp.payment.declared_handler": {
+      "payment_instrument": {
+        "title": "Declared Handler Payment Instrument",
+        "description": "The UCP instrument type an instrument's `type` selects: the type UCP defines under that name, or otherwise the base Payment Instrument.",
+        "oneOf": [
+          { "$ref": "../types/redeemable_payment_instrument.json" },
+          {
+            "allOf": [
+              { "$ref": "../types/payment_instrument.json" },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "not": { "const": "redeemable" }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "business_schema": {
+        "title": "Declared Payment Handler (Business)",
+        "description": "Business declaration for discovery. `config.instruments` declares every instrument type the Business offers through this handler.",
+        "allOf": [
+          { "$ref": "../../payment_handler.json#/$defs/business_schema" },
+          {
+            "type": "object",
+            "required": ["config"],
+            "properties": {
+              "config": { "$ref": "#/$defs/config" }
+            }
+          }
+        ]
+      },
+      "platform_schema": {
+        "title": "Declared Payment Handler (Platform)",
+        "description": "Platform declaration for discovery. This handler defines no Platform config.",
+        "allOf": [{ "$ref": "../../payment_handler.json#/$defs/platform_schema" }]
+      },
+      "response_schema": {
+        "title": "Declared Payment Handler (Response)",
+        "description": "Handler declaration in responses. `config.instruments` declares the instrument types available for the response's resource.",
+        "allOf": [
+          { "$ref": "../../payment_handler.json#/$defs/response_schema" },
+          {
+            "type": "object",
+            "required": ["config"],
+            "properties": {
+              "config": { "$ref": "#/$defs/config" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
