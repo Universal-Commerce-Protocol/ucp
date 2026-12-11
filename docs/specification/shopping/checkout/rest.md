@@ -1376,6 +1376,13 @@ with HTTP 200 and the UCP envelope containing `messages`:
       "code": "quantity_adjusted",
       "content": "Quantity adjusted, requested 100 units but only 12 available",
       "path": "$.line_items[0].quantity"
+    },
+    {
+      "type": "error",
+      "code": "missing",
+      "severity": "recoverable",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required"
     }
   ],
   "continue_url": "https://merchant.com/checkout/checkout_abc123"

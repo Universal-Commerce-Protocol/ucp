@@ -394,7 +394,7 @@ food ordering they typically mean:
 
 | Status | Typical food ordering situation | Recommended Platform action |
 | :--- | :--- | :--- |
-| `incomplete` | No fulfillment method yet, a dish was 86'd, or the basket is under the delivery minimum. | Resolve `messages[]` via Update Checkout. |
+| `incomplete` | No fulfillment method yet, a dish was 86'd, the basket is under the delivery minimum, or a gating Action is outstanding. **MUST** include at least one `messages[]` entry with `type: "error"` and `severity: "recoverable"`, or at least one outstanding Action in `actions{}`. | Resolve `messages[]` via Update Checkout or process outstanding `actions{}`. |
 | `requires_escalation` | Alcohol in the basket requires ID verification, or a catering order needs business review. | Hand off via `continue_url`. |
 | `ready_for_complete` | Dishes, buyer contact, and any active extension's inputs (e.g., fulfillment, tip) are valid, and no gating Action remains outstanding. | Show the final summary and disclosures; call Complete Checkout. |
 | `complete_in_progress` | Payment capture or kitchen POS injection is still running. See [Accepted Completion](../../shopping/checkout/index.md#accepted-completion). `order` **MUST NOT** be present. | Process any outstanding Action, then poll Get Checkout. |
@@ -663,6 +663,9 @@ Businesses **MUST** provide `continue_url` when returning `status` =
   **SHOULD** return `order.label` whenever buyers or couriers collect at a
   counter, shelf, or locker.
 * **MUST** send an order confirmation when a valid `buyer.email` is available.
+* **MUST** include at least one `messages[]` entry with `type: "error"` and
+  `severity: "recoverable"`, or at least one outstanding Action in `actions{}`,
+  when returning `status: "incomplete"`.
 * **MUST** provide `continue_url` and at least one message with `severity` of
   `requires_buyer_input` or `requires_buyer_review` when returning
   `requires_escalation`.

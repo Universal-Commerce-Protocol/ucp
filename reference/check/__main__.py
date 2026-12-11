@@ -32,6 +32,7 @@ from reference.check.regressions import (
   check_empty_checkout,
   check_extension_layers,
   check_idempotency,
+  check_incomplete_contract,
   check_payment_readiness,
 )
 from reference.check.transcripts import check_readme, check_transcripts
@@ -74,8 +75,20 @@ async def main(update: bool) -> None:
       transport, bundles["discount"]
     )
     print(f"ok  {transport}-conversion: cart precedence and lifecycle")
+    calls[f"{transport}-incomplete"] = await check_incomplete_contract(
+      transport, bundles["core"]
+    )
+    print(f"ok  {transport}-incomplete: incomplete responses specify a reason")
 
-  for name in ("core", "discount", "errors", "payment", "empty", "conversion"):
+  for name in (
+    "core",
+    "discount",
+    "errors",
+    "payment",
+    "empty",
+    "conversion",
+    "incomplete",
+  ):
     same = calls[f"rest-{name}"] == calls[f"mcp-{name}"]
     expect(same, f"{name}: REST and MCP carried different payloads")
   print("ok  REST and MCP carried identical payloads")

@@ -26,6 +26,7 @@ from reference.check.harness import (
   PLATFORM,
   Bundle,
   Traced,
+  check_resolver,
   expect,
   first_message,
   rejected,
@@ -304,4 +305,67 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
       label = f"{transport}/cart-conversion #{index} {call['operation']}"
       bundle.check_call(call, label)
       bundle.check_models(call, label)
+    return platform.calls
+
+
+async def check_incomplete_contract(transport: str, bundle: Bundle):
+  """Verify incomplete responses carry a reason and schema enforces it."""
+  line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
+  payment = {
+    "payment": {
+      "instruments": [
+        {"id": "i1", "handler_id": "mock_pay", "type": "mock_instrument"}
+      ]
+    }
+  }
+  async with world(transport, "core") as platform:
+    business = platform.business
+    created = await platform.send("create_checkout", {"line_items": []})
+    replies = [
+      created,
+      await platform.send("get_checkout", id=created["id"]),
+      await platform.send(
+        "update_checkout", {"line_items": [line]}, created["id"]
+      ),
+      await platform.send("complete_checkout", payment, created["id"]),
+    ]
+    for reply in replies:
+      expect(reply["status"] == "incomplete", "incomplete: unexpected status")
+      recoverable = [
+        message
+        for message in reply.get("messages", [])
+        if message["type"] == "error" and message["severity"] == "recoverable"
+      ]
+      expect(recoverable, "incomplete: missing recoverable error")
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/incomplete #{index} {call['operation']}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+      check_resolver(call, business, label)
+    if transport == "rest":
+      schema = {"$ref": "#/$defs/Checkout"}
+      bare = {k: v for k, v in created.items() if k != "messages"}
+      bundle.validate(schema, created, "incomplete/valid-recoverable")
+      actions = {"com.example.identity.verify": [{"id": "verify_1"}]}
+      bundle.validate(schema, {**bare, "actions": actions}, "incomplete/action")
+      warning = {"type": "warning", "code": "note", "content": "Warning."}
+      unrecoverable = {
+        "type": "error",
+        "code": "out_of_stock",
+        "content": "Out of stock.",
+        "severity": "unrecoverable",
+      }
+      empty_content = {**created["messages"][0], "content": ""}
+      for name, bad in (
+        ("bare", bare),
+        ("empty-messages", {**bare, "messages": []}),
+        ("warning-only", {**bare, "messages": [warning]}),
+        ("unrecoverable-only", {**bare, "messages": [unrecoverable]}),
+        ("empty-content", {**bare, "messages": [empty_content]}),
+      ):
+        try:
+          bundle.validate(schema, bad, f"incomplete/{name}")
+        except AssertionError:
+          continue
+        expect(False, f"incomplete/{name}: schema accepted invalid payload")
     return platform.calls

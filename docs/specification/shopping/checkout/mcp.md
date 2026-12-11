@@ -232,7 +232,7 @@ Maps to the [Create Checkout](index.md#create-checkout) operation.
             }
           },
           "id": "checkout_abc123",
-          "status": "incomplete",
+          "status": "ready_for_complete",
           "buyer": {
             "email": "jane.doe@example.com",
             "first_name": "Jane",
@@ -494,7 +494,7 @@ For identity-linked business-populated response values, see
             }
           },
           "id": "checkout_abc123",
-          "status": "incomplete",
+          "status": "ready_for_complete",
           "buyer": {
             "email": "jane.doe@example.com",
             "first_name": "Jane",
@@ -698,6 +698,13 @@ as JSON-RPC `result` with `structuredContent` containing the UCP envelope and
           "code": "quantity_adjusted",
           "content": "Quantity adjusted, requested 100 units but only 12 available",
           "path": "$.line_items[0].quantity"
+        },
+        {
+          "type": "error",
+          "code": "missing",
+          "severity": "recoverable",
+          "path": "$.buyer.email",
+          "content": "Buyer email is required"
         }
       ],
       "continue_url": "https://merchant.com/checkout/checkout_abc123"

@@ -111,7 +111,7 @@
         "completed",
         "canceled"
       ],
-      "description": "Checkout state indicating the current phase and required processing. See Checkout Status lifecycle documentation for state transition details.",
+      "description": "Checkout state indicating the current phase and required processing. When `incomplete`, the response MUST include at least one `recoverable` error in `messages[]` or at least one outstanding Action in `actions{}`. See Checkout Status lifecycle documentation for state transition details.",
       "ucp_request": "omit"
     },
     "currency": {
@@ -134,7 +134,7 @@
       "items": {
         "$ref": "../common/types/message.json"
       },
-      "description": "List of messages with error and info about the checkout session state.",
+      "description": "List of messages with error and info about the checkout session state. When `status` is `incomplete` and `actions{}` is absent, MUST include at least one `error` message with `severity: \"recoverable\"`.",
       "ucp_request": "omit"
     },
     "links": {
@@ -178,5 +178,60 @@
       "description": "Details about an order created for this checkout session.",
       "ucp_request": "omit"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "incomplete"
+          }
+        }
+      },
+      "then": {
+        "description": "When status is `incomplete`, the response MUST specify a reason: at least one `messages[]` entry with `type: \"error\"` and `severity: \"recoverable\"`, or at least one outstanding Action in `actions{}`.",
+        "anyOf": [
+          {
+            "required": [
+              "messages"
+            ],
+            "properties": {
+              "messages": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "severity"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "error"
+                    },
+                    "severity": {
+                      "const": "recoverable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "actions"
+            ],
+            "properties": {
+              "actions": {
+                "type": "object",
+                "minProperties": 1
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
 }

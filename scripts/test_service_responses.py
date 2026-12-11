@@ -37,13 +37,88 @@ CHECKOUT = {
   "ucp": {"version": "2026-08-25", "payment_handlers": {}},
   "id": "chk_1",
   "line_items": [],
-  "status": "incomplete",
+  "status": "ready_for_complete",
   "currency": "USD",
   "totals": [
     {"type": "subtotal", "amount": 0},
     {"type": "total", "amount": 0},
   ],
   "links": [],
+}
+FOOD_CHECKOUT = {
+  "ucp": {
+    "version": "2026-08-25",
+    "capabilities": {"dev.ucp.food.checkout": [{"version": "2026-08-25"}]},
+    "payment_handlers": {},
+  },
+  "id": "chk_food_1",
+  "food_establishment": {"id": "rest_1", "name": "Test Kitchen"},
+  "line_items": [],
+  "status": "ready_for_complete",
+  "currency": "USD",
+  "totals": [
+    {"type": "subtotal", "amount": 0},
+    {"type": "total", "amount": 0},
+  ],
+  "links": [],
+}
+LODGING_BOOKING = {
+  "ucp": {
+    "version": "2026-08-25",
+    "capabilities": {"dev.ucp.lodging.booking": [{"version": "2026-08-25"}]},
+    "payment_handlers": {},
+  },
+  "id": "booking_1",
+  "status": "ready_for_complete",
+  "property": {"id": "prop_1", "name": "Test Hotel"},
+  "stays": [
+    {
+      "id": "stay_1",
+      "accommodation_type": {"id": "room_1", "title": "Standard Room"},
+      "rate_plan": {"id": "rp_1", "title": "Flexible Rate"},
+      "stay_dates": {"start_date": "2026-06-01", "end_date": "2026-06-03"},
+      "totals": [
+        {"type": "subtotal", "amount": 20000},
+        {"type": "total", "amount": 20000},
+      ],
+    }
+  ],
+  "booker": {
+    "first_name": "Alex",
+    "last_name": "Rivera",
+    "email": "alex@example.com",
+  },
+  "currency": "USD",
+  "totals": [
+    {"type": "subtotal", "amount": 20000},
+    {"type": "total", "amount": 20000},
+  ],
+  "links": [],
+}
+RECOVERABLE_ERROR = {
+  "type": "error",
+  "code": "missing",
+  "path": "$.buyer.email",
+  "content": "Buyer email is required.",
+  "severity": "recoverable",
+}
+UNRECOVERABLE_ERROR = {
+  "type": "error",
+  "code": "item_unavailable",
+  "content": "Item is no longer available.",
+  "severity": "unrecoverable",
+}
+INFO_MESSAGE = {
+  "type": "info",
+  "content": "Complete verification to continue.",
+}
+WARNING_MESSAGE = {
+  "type": "warning",
+  "code": "final_sale",
+  "content": "This item is final sale.",
+}
+VALID_ACTIONS = {
+  "com.example.student_verify": [{"id": "act_1"}],
 }
 
 
@@ -341,6 +416,150 @@ class ServiceResponseTests(unittest.TestCase):
         self.assertFalse(checkout_v.is_valid(payload))
         self.assertTrue(error_v.is_valid(payload))
         self.assertTrue(union_v.is_valid(payload))
+
+  def test_incomplete_state_error_contract(self):
+    """Incomplete responses require a recoverable error or Action."""
+    targets = (
+      ("shopping/checkout", "schemas/shopping/checkout.json", CHECKOUT),
+      ("food/checkout", "schemas/food/checkout.json", FOOD_CHECKOUT),
+      ("lodging/booking", "schemas/lodging/booking.json", LODGING_BOOKING),
+    )
+    for name, rel_path, ready_base in targets:
+      validator = self.validator((SOURCE / rel_path).as_uri())
+
+      with self.subTest(vertical=name, case="ready_for_complete_omitted"):
+        errors = [err.message for err in validator.iter_errors(ready_base)]
+        self.assertFalse(errors, "; ".join(errors))
+
+      incomplete_base = {k: v for k, v in ready_base.items() if k != "booker"}
+      incomplete_base["status"] = "incomplete"
+
+      rejected_cases = (
+        ("omitted_messages_and_actions", incomplete_base),
+        ("empty_messages", {**incomplete_base, "messages": []}),
+        ("empty_actions", {**incomplete_base, "actions": {}}),
+        ("info_only", {**incomplete_base, "messages": [INFO_MESSAGE]}),
+        ("warning_only", {**incomplete_base, "messages": [WARNING_MESSAGE]}),
+        (
+          "unrecoverable_only",
+          {**incomplete_base, "messages": [UNRECOVERABLE_ERROR]},
+        ),
+        (
+          "empty_error_content",
+          {
+            **incomplete_base,
+            "messages": [{**RECOVERABLE_ERROR, "content": ""}],
+          },
+        ),
+      )
+      for case, payload in rejected_cases:
+        with self.subTest(vertical=name, case=f"reject_{case}"):
+          self.assertFalse(
+            validator.is_valid(payload),
+            f"Expected {name} incomplete payload ({case}) to fail validation",
+          )
+
+      accepted_cases = (
+        (
+          "recoverable_error",
+          {**incomplete_base, "messages": [RECOVERABLE_ERROR]},
+        ),
+        ("actions_only", {**incomplete_base, "actions": VALID_ACTIONS}),
+        (
+          "actions_with_info_only",
+          {
+            **incomplete_base,
+            "messages": [INFO_MESSAGE],
+            "actions": VALID_ACTIONS,
+          },
+        ),
+      )
+      for case, payload in accepted_cases:
+        with self.subTest(vertical=name, case=f"accept_{case}"):
+          errors = [err.message for err in validator.iter_errors(payload)]
+          self.assertFalse(errors, "; ".join(errors))
+
+  @unittest.skipUnless(shutil.which("ucp-schema"), "ucp-schema not on PATH")
+  def test_incomplete_all_of_preserves_request_schemas(self):
+    """Response-guarded incomplete allOf preserves create/update requests."""
+    requests = (
+      (
+        "shopping/checkout",
+        SOURCE / "schemas/shopping/checkout.json",
+        {"line_items": [{"item": {"id": "item_1"}, "quantity": 1}]},
+      ),
+      (
+        "food/checkout",
+        SOURCE / "schemas/food/checkout.json",
+        {"food_establishment": {"id": "rest_1"}, "line_items": []},
+      ),
+      (
+        "lodging/booking",
+        SOURCE / "schemas/lodging/booking.json",
+        {
+          "property": {"id": "prop_1"},
+          "stays": [
+            {
+              "id": "stay_1",
+              "stay_dates": {
+                "start_date": "2026-06-01",
+                "end_date": "2026-06-03",
+              },
+            }
+          ],
+        },
+      ),
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+      for name, schema_path, payload in requests:
+        req_file = Path(tmp) / f"{name.replace('/', '_')}_req.json"
+        req_file.write_text(json.dumps(payload), encoding="utf-8")
+        for op in ("create", "update"):
+          with self.subTest(vertical=name, op=op):
+            resolved_proc = subprocess.run(
+              [
+                "ucp-schema",
+                "resolve",
+                str(schema_path),
+                "--op",
+                op,
+                "--request",
+              ],
+              capture_output=True,
+              text=True,
+              check=False,
+            )
+            self.assertEqual(
+              resolved_proc.returncode,
+              0,
+              resolved_proc.stdout + resolved_proc.stderr,
+            )
+            resolved = json.loads(resolved_proc.stdout)
+            for response_only in ("status", "messages", "actions"):
+              self.assertNotIn(response_only, resolved.get("properties", {}))
+              self.assertNotIn(response_only, resolved.get("required", []))
+
+            val_proc = subprocess.run(
+              [
+                "ucp-schema",
+                "validate",
+                str(req_file),
+                "--schema",
+                str(schema_path),
+                "--request",
+                "--op",
+                op,
+              ],
+              capture_output=True,
+              text=True,
+              check=False,
+            )
+            self.assertEqual(
+              val_proc.returncode,
+              0,
+              f"Expected {name} {op} request to pass: "
+              f"{val_proc.stdout}{val_proc.stderr}",
+            )
 
 
 if __name__ == "__main__":

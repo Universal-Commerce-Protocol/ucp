@@ -185,6 +185,13 @@ revision:
       "code": "quantity_unit_converted",
       "path": "$.line_items[0].quantity",
       "content": "This item is sold by the kilogram. The requested 2.75 lb was converted to 1.25 kg."
+    },
+    {
+      "type": "error",
+      "code": "missing",
+      "severity": "recoverable",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required"
     }
   ],
   "totals": [
@@ -329,6 +336,15 @@ For example, a Business sells bananas by the pound with `quantity_unit`
       ]
     }
   ],
+  "messages": [
+    {
+      "type": "error",
+      "code": "missing",
+      "severity": "recoverable",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required"
+    }
+  ],
   "totals": [
     { "type": "subtotal", "amount": 119 },
     { "type": "total", "amount": 119 }
@@ -372,10 +388,12 @@ stateDiagram-v2
 ### Status Values
 
 * **`incomplete`**: Checkout session is missing required information or has
-    issues that need resolution. Platform should inspect `messages` array for
-    context and should attempt to resolve via Update Checkout. When an active
-    extension surfaces an Action, that instance may identify work the Business
-    needs completed before it can return `ready_for_complete`.
+    issues that need resolution. When returning `status: "incomplete"`, the
+    Business **MUST** include at least one `messages[]` entry with
+    `type: "error"` and `severity: "recoverable"`, or at least one outstanding
+    Action in `actions`, explaining what prevents `ready_for_complete`.
+    Platform should inspect `messages` and `actions` for context and attempt to
+    resolve via Update Checkout or by processing outstanding Actions.
 
 * **`requires_escalation`**: Checkout session requires information that
     cannot be provided via API, or buyer input is required. Platform should
@@ -1012,6 +1030,9 @@ custom scopes are defined in [Identity Linking — Scopes](../../common/identity
 * **MUST** send a confirmation email after the checkout has been completed.
 * **SHOULD** provide accurate error messages.
 * Logic handling the checkout sessions **MUST** be deterministic.
+* **MUST** include at least one `messages[]` entry with `type: "error"` and
+    `severity: "recoverable"`, or at least one outstanding Action in `actions`,
+    when returning `status` = `incomplete`.
 * **MUST** provide `continue_url` when returning `status` =
     `requires_escalation`.
 * **MUST** include at least one message with `severity` of
