@@ -108,6 +108,29 @@ Discount B (priority: 2): $10 off → $80 - $10 = $70
 The order matters because percentage discounts compound differently depending on
 when they're applied.
 
+### Rounding
+
+Amounts are integers in minor units, but a percentage discount often produces a
+fraction of one: 10% of 1999 is 199.9. The Business chooses how to round it (for
+example half up, half even, or truncation) and at which step (per code, per line
+item, or once on the combined amount), following whatever rules apply to it.
+
+The amounts the Business reports are authoritative. A Platform **MUST NOT**
+recompute discount amounts from percentages and **MUST** display the reported
+amounts.
+
+The invariants on this page hold on the reported integer amounts. A Business
+that rounds each allocation on its own **MUST** distribute any remainder so the
+sums still match. For example, $10.00 off across three $20.00 items splits 1000
+into 333.33 per item; rounding each to 333 leaves 1 unallocated, so one item
+takes 334. Which allocation takes the remainder is also the Business's choice
+(any allocation may take it):
+
+```text
+applied_discount.amount: 1000
+allocations: 334 + 333 + 333 = 1000
+```
+
 ### Allocations Array
 
 The `allocations` array breaks down where each discount dollar landed, using
