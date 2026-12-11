@@ -27,6 +27,20 @@
       "$ref": "../../common/types/price.json",
       "description": "What one unit costs in the current purchase under this option, before quantity, taxes, fees, and fulfillment. `0` means genuinely free. Recurring orders are stated in `schedules`."
     },
+    "savings": {
+      "$ref": "purchase_option_savings.json",
+      "description": "The saving the Business advertises on one unit of the current purchase, for a separately rendered badge. Display only: not a pricing rule or applied discount, and never deducted from `price` or `totals`. Absent does not mean no saving."
+    },
+    "delivery_interval": {
+      "$ref": "../../common/types/duration.json",
+      "description": "Time between deliveries under this option (e.g., `P1M`), independent of `schedules[].interval`, which is the time between orders. Present on an option that results in more than one delivery, whether through recurring orders or a current purchase that covers several deliveries; absent on an ordinary one-time purchase. Presentation of a cadence, not a fulfillment schedule or a guarantee of delivery dates."
+    },
+    "delivery_count": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "Number of deliveries, `delivery_interval` apart, that one order under this option covers: the current purchase and each recurring order in `schedules`. Greater than 1 for a prepaid option (e.g., 3 for three monthly deliveries paid at once). Counts deliveries of one unit; line quantity changes what each delivery contains, not how many there are."
+    },
     "schedules": {
       "type": "array",
       "items": {
@@ -35,5 +49,10 @@
       "minItems": 1,
       "description": "The recurring orders that follow the current purchase, as consecutive schedules in the order they take effect. Present only on an option that results in recurring orders; binding once selected on a cart or checkout line."
     }
+  },
+  "dependentRequired": {
+    "delivery_count": [
+      "delivery_interval"
+    ]
   }
 }
