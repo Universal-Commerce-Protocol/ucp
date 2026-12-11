@@ -8,6 +8,7 @@
     "reward_amount": {
       "type": "integer",
       "minimum": 0,
+      "maximum": 9007199254740991,
       "description": "Non-negative integer amount denominated in the minor unit of the associated reward currency. The associated reward currency's `decimal_places` defines the minor-to-major ratio and defaults to 0 when omitted."
     },
     "earning_breakdown": {
@@ -67,6 +68,7 @@
         "decimal_places": {
           "type": "integer",
           "minimum": 0,
+          "maximum": 9007199254740991,
           "default": 0,
           "description": "The position of a digit to the right of a decimal point. Applies to all amount related fields for rewards."
         }

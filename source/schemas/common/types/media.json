@@ -29,16 +29,19 @@
     "width": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 9007199254740991,
       "description": "Intrinsic pixel width of the media item, for image and video types; a rendition's own dimensions are on its `sources` entry."
     },
     "height": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 9007199254740991,
       "description": "Intrinsic pixel height of the media item, for image and video types; a rendition's own dimensions are on its `sources` entry."
     },
     "duration": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 9007199254740991,
       "description": "Duration in seconds, for time-based media such as `video` and `external_video`."
     },
     "preview": {
@@ -56,11 +59,13 @@
         "width": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 9007199254740991,
           "description": "Pixel width of the preview image."
         },
         "height": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 9007199254740991,
           "description": "Pixel height of the preview image."
         }
       }
