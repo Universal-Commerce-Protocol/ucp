@@ -663,7 +663,7 @@
         "operationId": "order_event_webhook",
         "security": [],
         "summary": "Order Event Webhook",
-        "description": "Merchant sends order lifecycle events to the platform's registered webhook URL. The platform provides the webhook URL during partner onboarding. Deliveries MUST be signed using RFC 9421 HTTP Message Signatures.",
+        "description": "Merchant sends order lifecycle events to the platform's registered webhook URL. The platform declares the webhook URL in its profile, in the order capability's `config`. Deliveries MUST be signed using RFC 9421 HTTP Message Signatures.",
         "parameters": [
           { "$ref": "#/components/parameters/webhook_signature" },
           { "$ref": "#/components/parameters/webhook_signature_input" },
