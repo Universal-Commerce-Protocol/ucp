@@ -4824,12 +4824,12 @@ with a populated <code>answer</code> stating the limitation.</p>
 <tr>
 <td style="text-align: left;"><code>Authorization</code></td>
 <td style="text-align: left;">No</td>
-<td style="text-align: left;">Contains an OAuth token representing Platform or Buyer credentials.</td>
+<td style="text-align: left;"><code>Bearer</code> credentials. OAuth 2.0 access token issued by the business's authorization server, discovered via RFC 9728 protected-resource metadata where published and RFC 8414 or OpenID Connect Discovery server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). See the Identity Linking specification.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>X-API-Key</code></td>
 <td style="text-align: left;">No</td>
-<td style="text-align: left;">Reusable API key allocated to the Platform by the Business.</td>
+<td style="text-align: left;">Reusable API key allocated to the platform by the business.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>Signature</code></td>
@@ -4867,16 +4867,6 @@ with a populated <code>answer</code> stating the limitation.</p>
 <td style="text-align: left;">Identifies the UCP agent making the call, containing the signer's profile URI. Format: profile="https://example.com/.well-known/ucp".</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>Content-Type</code></td>
-<td style="text-align: left;">No</td>
-<td style="text-align: left;">Representation Metadata describing the body content.</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>Accept</code></td>
-<td style="text-align: left;">No</td>
-<td style="text-align: left;">Content Negotiation, indicating accepted formats.</td>
-</tr>
-<tr>
 <td style="text-align: left;"><code>Accept-Language</code></td>
 <td style="text-align: left;">No</td>
 <td style="text-align: left;">Preferred natural languages for localization.</td>
@@ -4885,6 +4875,16 @@ with a populated <code>answer</code> stating the limitation.</p>
 <td style="text-align: left;"><code>Accept-Encoding</code></td>
 <td style="text-align: left;">No</td>
 <td style="text-align: left;">Supported content-codings (compression).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>Content-Type</code></td>
+<td style="text-align: left;">No</td>
+<td style="text-align: left;">Media type of the request body: <code>application/json</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>Accept</code></td>
+<td style="text-align: left;">No</td>
+<td style="text-align: left;">Response media types the client accepts: <code>application/json</code>.</td>
 </tr>
 </tbody>
 </table>
