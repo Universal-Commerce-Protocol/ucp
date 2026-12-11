@@ -10,11 +10,7 @@
   "properties": {
     "type": {
       "type": "string",
-      "description": "Saving presentation. Well-known values: amount, percentage. Platforms MUST tolerate unknown types and omit the structured savings badge for them, while retaining the option's title and description. Only the field selected by a recognized type is used for presentation.",
-      "examples": [
-        "amount",
-        "percentage"
-      ]
+      "description": "Saving presentation. Well-known values: amount, percentage. Platforms MUST tolerate unknown types and omit the structured savings badge for them, while retaining the option's title and description. Only the field selected by a recognized type is used for presentation."
     },
     "amount": {
       "$ref": "../../common/types/price.json",

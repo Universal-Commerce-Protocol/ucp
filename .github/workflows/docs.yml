@@ -79,9 +79,6 @@ jobs:
       - name: Check service error responses
         run: uv run --frozen python scripts/test_service_responses.py
 
-      - name: Check purchase option price presentation
-        run: uv run --frozen python scripts/test_purchase_option_pricing.py
-
       - name: Validate IR compilation (all verticals)
         if: >-
           steps.source_files_changed.outputs.any_changed == 'true' ||

@@ -47,6 +47,11 @@
       "type": "string",
       "format": "date-time",
       "description": "RFC 3339 date-time after which no order is placed under this schedule, before the next schedule's `starts_at`. On the last schedule it marks a subscription that ends on its own; omitted there, the orders continue until the buyer cancels."
+    },
+    "order_count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of recurring orders placed under this schedule, agreeing with `description`. Lets a surface without dates, such as a catalog, state how long a run lasts (e.g., an introductory price for the next 11 orders). Omitted on a last schedule that continues until the buyer cancels."
     }
   }
 }
