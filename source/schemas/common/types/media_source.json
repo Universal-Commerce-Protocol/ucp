@@ -24,16 +24,19 @@
     "width": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 9007199254740991,
       "description": "Pixel width of this rendition. Omitted for adaptive manifests and 3D models."
     },
     "height": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 9007199254740991,
       "description": "Pixel height of this rendition. Omitted for adaptive manifests and 3D models."
     },
     "filesize": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 9007199254740991,
       "description": "File size in bytes. Lets the Platform decide whether to prefetch a large asset (e.g. a multi-megabyte 3D model). Omitted for adaptive-streaming manifests, whose total size is not fixed."
     }
   }

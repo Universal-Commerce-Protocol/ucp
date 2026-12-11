@@ -17,12 +17,14 @@
     "min": {
       "type": "integer",
       "minimum": 0,
+      "maximum": 9007199254740991,
       "default": 0,
       "description": "Minimum number of instruments required from this group. Defaults to 0 (optional)."
     },
     "max": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 9007199254740991,
       "default": 1,
       "description": "Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`."
     },
