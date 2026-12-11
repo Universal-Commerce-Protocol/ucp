@@ -1049,13 +1049,13 @@ HTTP Message Signatures, all booking operations follow the
 UCP's MCP transport uses **streamable HTTP**, allowing the same RFC 9421
 signature mechanism as REST. The signature is applied at the HTTP layer:
 
-| Header                   | Required | Description                              |
-| :----------------------- | :------- | :--------------------------------------- |
-| `Signature-Input`        | Yes      | Describes signed components              |
-| `Signature`              | Yes      | Contains the signature value             |
-| `Content-Digest`         | Yes      | SHA-256 hash of request body             |
-| `UCP-Agent`              | Yes      | Signer identity (profile URL)            |
-| `Idempotency-Key`        | Cond.*   | Unique key for replay protection         |
+| Header                   | Required | Description                                                                                  |
+| :----------------------- | :------- | :------------------------------------------------------------------------------------------- |
+| `Signature-Input`        | Yes      | Describes signed components                                                                  |
+| `Signature`              | Yes      | Contains the signature value                                                                 |
+| `Content-Digest`         | Yes      | RFC 9530 digest of raw request body ([Security](../../security.md#message-and-feed-digests)) |
+| `UCP-Agent`              | Yes      | Signer identity (profile URL)                                                                |
+| `Idempotency-Key`        | Cond.*   | Unique key for replay protection                                                             |
 
 \* Required for `complete_booking_session` and `cancel_booking_session`
 

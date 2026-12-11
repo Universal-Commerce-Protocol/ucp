@@ -102,8 +102,8 @@ All request and response bodies **MUST** be valid JSON as specified in
 
 ### Transport Security
 
-All REST endpoints **MUST** be served over HTTPS with minimum TLS version
-1.3.
+Businesses and Platforms **MUST** satisfy the transport security requirements in
+[Security — Transport Security](../../security.md#transport-security).
 
 ## Operations
 
@@ -793,7 +793,7 @@ is present) per RFC 9421:
 | :--- | :--- | :--- |
 | `Signature-Input` | Yes | Describes signed components |
 | `Signature` | Yes | Contains the signature value |
-| `Content-Digest` | Cond.* | SHA-256 hash of request body |
+| `Content-Digest` | Cond.* | RFC 9530 digest of raw request body ([Security](../../security.md#message-and-feed-digests)) |
 | `UCP-Agent` | Yes | Signer identity (profile URL) |
 | `Idempotency-Key` | Yes | Unique key for replay protection |
 

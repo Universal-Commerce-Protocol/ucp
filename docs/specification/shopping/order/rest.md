@@ -70,7 +70,8 @@ All response bodies **MUST** be valid JSON as specified in
 
 ### Transport Security
 
-All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
+Businesses and Platforms **MUST** satisfy the transport security requirements in
+[Security — Transport Security](../../security.md#transport-security).
 
 ## Operations
 
@@ -254,7 +255,8 @@ Platforms implementing the REST binding:
 
 Businesses implementing the REST binding:
 
-* **MUST** serve all endpoints over HTTPS with TLS 1.3+
+* **MUST** serve all endpoints in accordance with
+  [Security — Transport Security](../../security.md#transport-security)
 * **SHOULD** sign responses per the
   [Message Signatures](../../signatures.md) specification
 
