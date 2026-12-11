@@ -2,7 +2,7 @@
 description: Getting started guide for building UCP servers in Python and Node.js.
 ---
 
-<!-- cspell:ignore uuidv4 uuidv autonumber -->
+<!-- cspell:ignore autonumber -->
 
 # Getting Started with UCP
 
@@ -20,8 +20,8 @@ We will implement a simple checkout server that allows a platform to initiate a 
 
 === "Node.js"
 
-    * Node.js 18 or higher installed.
-    * Basic familiarity with Express and Zod.
+    * Node.js 20.10 or higher installed.
+    * Basic familiarity with Express and JSON Schema validation (Ajv).
 
 ---
 
@@ -37,7 +37,7 @@ We will implement a simple checkout server that allows a platform to initiate a 
     uv init
     ```
 
-    Add the required dependencies. [`ucp-sdk`](https://github.com/Universal-Commerce-Protocol/python-sdk) contains the Pydantic models generated from UCP schemas:
+    Add the required dependencies. [`ucp-sdk`](https://github.com/Universal-Commerce-Protocol/python-sdk) contains the Pydantic models and bundled Shopping OpenAPI 3.1 specification generated from UCP schemas:
 
     !!! note
         The Python SDK package is registered as `ucp-sdk` on PyPI, but is imported as `ucp_sdk` (with an underscore) in your Python code.
@@ -58,10 +58,10 @@ We will implement a simple checkout server that allows a platform to initiate a 
 
     Configure your `package.json` to use ES Modules by adding `"type": "module"`.
 
-    Add the required dependencies. [`@ucp-js/sdk`](https://github.com/Universal-Commerce-Protocol/js-sdk) contains the TypeScript types and Zod schemas:
+    Add the required dependencies. [`@ucp-js/sdk`](https://github.com/Universal-Commerce-Protocol/js-sdk) provides zero-dependency TypeScript types and the compiled Shopping OpenAPI 3.1 specification (`@ucp-js/sdk/openapi.json`); install `ajv` and `ajv-formats` to validate payloads against it at runtime:
 
     ```bash
-    npm install express uuid @ucp-js/sdk
+    npm install express ajv ajv-formats @ucp-js/sdk
     npm install --save-dev typescript @types/express @types/node tsx
     ```
 
@@ -128,43 +128,55 @@ Initialize the application and define an in-memory database to store sessions.
     from fastapi import FastAPI, Header, HTTPException, status
 
     # Import UCP SDK models
-    from ucp_sdk.models.schemas.ucp import ResponseCheckoutSchema
-    from ucp_sdk.models.schemas.shopping.checkout import Checkout
-    from ucp_sdk.models.schemas.shopping.checkout_create_request import CheckoutCreateRequest
-    from ucp_sdk.models.schemas.shopping.types.line_item import LineItem
-    from ucp_sdk.models.schemas.shopping.types.item import Item
-    from ucp_sdk.models.schemas.common.types.totals import Total
-    from ucp_sdk.models.schemas.common.types.link import Link
-    from ucp_sdk.models.schemas.common.types.available_payment_instrument import AvailablePaymentInstrument
-    from ucp_sdk.models.schemas.payment_handler import ResponseSchema as PaymentHandlerResponse
+    from ucp_sdk.models import (
+        AvailablePaymentInstrument,
+        Checkout,
+        CheckoutCreateRequest,
+        Item,
+        LineItem,
+        Link,
+        PaymentHandlerResponseSchema,
+        ResponseCheckoutSchema,
+        Total,
+        TotalsItem,
+    )
 
     # Initialize FastAPI app
     app = FastAPI(title="UCP Quickstart Server")
 
     # Simple in-memory database
-    checkout_sessions = {}
+    checkout_sessions: dict[str, Checkout] = {}
     ```
 
 === "Node.js"
 
     ```typescript
     // server.ts
+    import { randomUUID } from 'node:crypto';
     import express from 'express';
-    import { v4 as uuidv4 } from 'uuid';
+    import { Ajv2020 } from 'ajv/dist/2020.js';
+    import addFormats from 'ajv-formats';
+    import openapi from '@ucp-js/sdk/openapi.json' with { type: 'json' };
+    import type { Checkout, CheckoutCreateRequest } from '@ucp-js/sdk';
 
-    // Import validation schemas from JS SDK
-    import {
-      CheckoutCreateRequestSchema,
-      CheckoutResponseSchema,
-      type CheckoutResponse
-    } from '@ucp-js/sdk';
+    // Compile bundled UCP OpenAPI 3.1 schemas once at startup
+    const ajv = new Ajv2020({ strict: false });
+    // ajv-formats is CommonJS; .default works under NodeNext, bundler, and CommonJS
+    addFormats.default(ajv);
+    ajv.addSchema(openapi, 'ucp');
+    const validateCreateRequest = ajv.getSchema<CheckoutCreateRequest>(
+      'ucp#/components/schemas/CheckoutCreateRequest'
+    )!;
+    const validateCheckout = ajv.getSchema<Checkout>(
+      'ucp#/components/schemas/Checkout'
+    )!;
 
     // Initialize Express app
     const app = express();
     app.use(express.json());
 
     // Simple in-memory database
-    const checkoutSessions: Record<string, CheckoutResponse> = {};
+    const checkoutSessions: Record<string, Checkout> = {};
     ```
 
 ### 2. Create Checkout Endpoint (Route & Header Validation)
@@ -209,20 +221,22 @@ Define the endpoint to create a checkout session. UCP requires `Idempotency-Key`
         });
       }
 
-      // 2. Validate request body against UCP schema using Zod
-      const validation = CheckoutCreateRequestSchema.safeParse(req.body);
-      if (!validation.success) {
-        return res.status(400).json({ errors: validation.error.errors });
+      // 2. Validate request body against the bundled UCP OpenAPI 3.1 schema
+      if (!validateCreateRequest(req.body)) {
+        return res.status(400).json({ errors: validateCreateRequest.errors });
       }
 
-      const body = validation.data;
+      const body: CheckoutCreateRequest = req.body;
 
       // Generate a unique checkout session ID
-      const sessionId = `chk_${uuidv4().replace(/-/g, '').substring(0, 10)}`;
+      const sessionId = `chk_${randomUUID().replace(/-/g, '').substring(0, 10)}`;
     ```
 
 !!! note
     If the required UCP headers are missing, FastAPI (Python) will automatically return an **HTTP 422 Unprocessable Entity** error due to its built-in validation. In our Express (Node.js) implementation, we manually return an **HTTP 400 Bad Request** error. For simplicity, this quickstart returns plain JSON errors (such as `{"error": "..."}` or FastAPI's `{"detail": "..."}`) for missing headers, validation failures, and `404` responses; production servers must return the specification's standard error format (see [Error Responses](shopping/checkout/rest.md#error-responses) and [Core Specification — Error Handling](overview/index.md#error-handling)).
+
+!!! tip "Strict UCP Schema Validation in Python"
+    In Python, `ucp-sdk` Pydantic models perform structural validation for wire payloads. For full normative UCP constraint checking in production services, also validate incoming payloads against the bundled `ucp_sdk/openapi.json` using `jsonschema` (see the [Python SDK validation guide](https://github.com/Universal-Commerce-Protocol/python-sdk#validation)) or [`ucp-schema validate`](https://github.com/Universal-Commerce-Protocol/ucp-schema).
 
 ### 3. Business Logic (Process Items & Calculate Totals)
 
@@ -320,7 +334,7 @@ Construct the UCP metadata block, advertising supported payment handlers, and as
         # We advertise support for a generic mock payment handler.
         payment_handlers = {
             "com.example.mock_pay": [
-                PaymentHandlerResponse(
+                PaymentHandlerResponseSchema(
                     id="mock_pay_handler_1",
                     version="2026-08-25",
                     available_instruments=[
@@ -346,9 +360,9 @@ Construct the UCP metadata block, advertising supported payment handlers, and as
             currency="USD",
             line_items=output_line_items,
             totals=[
-                Total(type="subtotal", amount=subtotal),
-                Total(type="tax", amount=tax),
-                Total(type="total", amount=total)
+                TotalsItem(type="subtotal", amount=subtotal),
+                TotalsItem(type="tax", amount=tax),
+                TotalsItem(type="total", amount=total)
             ],
             links=[
                 Link(type="terms_of_service", url="https://example.com/terms"),
@@ -385,7 +399,7 @@ Construct the UCP metadata block, advertising supported payment handlers, and as
       };
 
       // Assemble the final Checkout payload
-      const checkout: CheckoutResponse = {
+      const checkout: Checkout = {
         ucp: ucpMetadata,
         id: sessionId,
         status: 'incomplete',
@@ -402,10 +416,9 @@ Construct the UCP metadata block, advertising supported payment handlers, and as
         ]
       };
 
-      // Validate output matches CheckoutResponse schema before sending
-      const outputValidation = CheckoutResponseSchema.safeParse(checkout);
-      if (!outputValidation.success) {
-        console.error('Output validation failed:', outputValidation.error);
+      // Validate output matches Checkout schema before sending
+      if (!validateCheckout(checkout)) {
+        console.error('Output validation failed:', validateCheckout.errors);
         return res.status(500).json({ error: 'Internal server error' });
       }
 
@@ -656,21 +669,24 @@ If you want to verify your code, expand the section below to see the complete fi
         from fastapi import FastAPI, Header, HTTPException, status
 
         # Import UCP SDK models
-        from ucp_sdk.models.schemas.ucp import ResponseCheckoutSchema
-        from ucp_sdk.models.schemas.shopping.checkout import Checkout
-        from ucp_sdk.models.schemas.shopping.checkout_create_request import CheckoutCreateRequest
-        from ucp_sdk.models.schemas.shopping.types.line_item import LineItem
-        from ucp_sdk.models.schemas.shopping.types.item import Item
-        from ucp_sdk.models.schemas.common.types.totals import Total
-        from ucp_sdk.models.schemas.common.types.link import Link
-        from ucp_sdk.models.schemas.common.types.available_payment_instrument import AvailablePaymentInstrument
-        from ucp_sdk.models.schemas.payment_handler import ResponseSchema as PaymentHandlerResponse
+        from ucp_sdk.models import (
+            AvailablePaymentInstrument,
+            Checkout,
+            CheckoutCreateRequest,
+            Item,
+            LineItem,
+            Link,
+            PaymentHandlerResponseSchema,
+            ResponseCheckoutSchema,
+            Total,
+            TotalsItem,
+        )
 
         # Initialize FastAPI app
         app = FastAPI(title="UCP Quickstart Server")
 
         # Simple in-memory database
-        checkout_sessions = {}
+        checkout_sessions: dict[str, Checkout] = {}
 
         @app.post(
             "/checkout-sessions",
@@ -727,7 +743,7 @@ If you want to verify your code, expand the section below to see the complete fi
             # We advertise support for a generic mock payment handler.
             payment_handlers = {
                 "com.example.mock_pay": [
-                    PaymentHandlerResponse(
+                    PaymentHandlerResponseSchema(
                         id="mock_pay_handler_1",
                         version="2026-08-25",
                         available_instruments=[
@@ -753,9 +769,9 @@ If you want to verify your code, expand the section below to see the complete fi
                 currency="USD",
                 line_items=output_line_items,
                 totals=[
-                    Total(type="subtotal", amount=subtotal),
-                    Total(type="tax", amount=tax),
-                    Total(type="total", amount=total)
+                    TotalsItem(type="subtotal", amount=subtotal),
+                    TotalsItem(type="tax", amount=tax),
+                    TotalsItem(type="total", amount=total)
                 ],
                 links=[
                     Link(type="terms_of_service", url="https://example.com/terms"),
@@ -787,22 +803,31 @@ If you want to verify your code, expand the section below to see the complete fi
         `server.ts`
         ```typescript
         // server.ts
+        import { randomUUID } from 'node:crypto';
         import express from 'express';
-        import { v4 as uuidv4 } from 'uuid';
+        import { Ajv2020 } from 'ajv/dist/2020.js';
+        import addFormats from 'ajv-formats';
+        import openapi from '@ucp-js/sdk/openapi.json' with { type: 'json' };
+        import type { Checkout, CheckoutCreateRequest } from '@ucp-js/sdk';
 
-        // Import validation schemas from JS SDK
-        import {
-          CheckoutCreateRequestSchema,
-          CheckoutResponseSchema,
-          type CheckoutResponse
-        } from '@ucp-js/sdk';
+        // Compile bundled UCP OpenAPI 3.1 schemas once at startup
+        const ajv = new Ajv2020({ strict: false });
+        // ajv-formats is CommonJS; .default works under NodeNext, bundler, and CommonJS
+        addFormats.default(ajv);
+        ajv.addSchema(openapi, 'ucp');
+        const validateCreateRequest = ajv.getSchema<CheckoutCreateRequest>(
+          'ucp#/components/schemas/CheckoutCreateRequest'
+        )!;
+        const validateCheckout = ajv.getSchema<Checkout>(
+          'ucp#/components/schemas/Checkout'
+        )!;
 
         // Initialize Express app
         const app = express();
         app.use(express.json());
 
         // Simple in-memory database
-        const checkoutSessions: Record<string, CheckoutResponse> = {};
+        const checkoutSessions: Record<string, Checkout> = {};
 
         app.post('/checkout-sessions', (req, res) => {
           // 1. Validate required UCP headers
@@ -815,16 +840,15 @@ If you want to verify your code, expand the section below to see the complete fi
             });
           }
 
-          // 2. Validate request body against UCP schema using Zod
-          const validation = CheckoutCreateRequestSchema.safeParse(req.body);
-          if (!validation.success) {
-            return res.status(400).json({ errors: validation.error.errors });
+          // 2. Validate request body against the bundled UCP OpenAPI 3.1 schema
+          if (!validateCreateRequest(req.body)) {
+            return res.status(400).json({ errors: validateCreateRequest.errors });
           }
 
-          const body = validation.data;
+          const body: CheckoutCreateRequest = req.body;
 
           // Generate a unique checkout session ID
-          const sessionId = `chk_${uuidv4().replace(/-/g, '').substring(0, 10)}`;
+          const sessionId = `chk_${randomUUID().replace(/-/g, '').substring(0, 10)}`;
 
           // Map input line items to output line items with pricing
           const outputLineItems = body.line_items.map((item, index) => {
@@ -880,7 +904,7 @@ If you want to verify your code, expand the section below to see the complete fi
           };
 
           // Assemble the final Checkout payload
-          const checkout: CheckoutResponse = {
+          const checkout: Checkout = {
             ucp: ucpMetadata,
             id: sessionId,
             status: 'incomplete',
@@ -897,10 +921,9 @@ If you want to verify your code, expand the section below to see the complete fi
             ]
           };
 
-          // Validate output matches CheckoutResponse schema before sending
-          const outputValidation = CheckoutResponseSchema.safeParse(checkout);
-          if (!outputValidation.success) {
-            console.error('Output validation failed:', outputValidation.error);
+          // Validate output matches Checkout schema before sending
+          if (!validateCheckout(checkout)) {
+            console.error('Output validation failed:', validateCheckout.errors);
             return res.status(500).json({ error: 'Internal server error' });
           }
 
