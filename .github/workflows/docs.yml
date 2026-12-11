@@ -131,6 +131,9 @@ jobs:
       - name: Run schema table macro tests
         run: uv run python scripts/test_schema_tables.py
 
+      - name: Run spec redirect tests
+        run: uv run python scripts/test_spec_redirects.py
+
   build_and_verify_main:
     needs: lint
     runs-on: ubuntu-latest
@@ -189,6 +192,8 @@ jobs:
           export DOCS_MODE=spec
           uv run mkdocs build --strict
           uv run python scripts/check_links.py site
+          # Fail here, not at deploy time, if a page cannot be patched.
+          uv run python scripts/spec_redirects.py site
 
   deploy_main:
     needs: build_and_verify_main
@@ -248,6 +253,9 @@ jobs:
           # Add redirects for all specification files
           rm -rf specification
           ln -s latest/specification specification
+          # Send browsers on unversioned /specification/ URLs to /latest/.
+          # Idempotent: no diff once the current latest version is patched.
+          python3 ../scripts/spec_redirects.py latest
 
           # Commit and push
           git add .
@@ -292,10 +300,22 @@ jobs:
           LATEST_VERSION=$(git branch -r --list "origin/release/*" | sed 's|origin/release/||' | sort -V | tail -n 1 | tr -d ' ')
 
           if [ "$VERSION_NAME" = "$LATEST_VERSION" ]; then
-            uv run mike deploy --push --update-aliases "$VERSION_NAME" latest
+            uv run mike deploy --update-aliases "$VERSION_NAME" latest
           else
-            uv run mike deploy --push "$VERSION_NAME"
+            uv run mike deploy "$VERSION_NAME"
           fi
+
+          # Add the unversioned-URL redirects to the new build, then push
+          # mike's commit and ours together.
+          git worktree add gh-pages-worktree gh-pages
+          python3 scripts/spec_redirects.py "gh-pages-worktree/$VERSION_NAME"
+          git -C gh-pages-worktree add -A
+          if ! git -C gh-pages-worktree diff --cached --quiet; then
+            git -C gh-pages-worktree commit -m \
+              "Add unversioned spec redirects to $VERSION_NAME"
+          fi
+          git worktree remove gh-pages-worktree
+          git push origin gh-pages
 
   create_release:
     needs: deploy_release
