@@ -102,6 +102,8 @@ nav:
                   specification/shopping/extensions/purchase-options.md
               - Recommendations:
                   specification/shopping/extensions/recommendations.md
+              - Pack:
+                  specification/shopping/extensions/pack.md
           - Playground: specification/shopping/playground.md
       - Lodging:
           - Booking Capability:
@@ -631,6 +633,11 @@ plugins:
               anchored relations in config.relations and search
               reference support in config.search; results reuse the catalog
               search response.
+          - specification/shopping/extensions/pack.md: >-
+              Pack Extension, letting a business state the declared content of
+              the physical item a catalog variant sells: net content, drained
+              weight, and the count of identical inner units, as a
+              response-only pack object on Catalog Search and Lookup variants.
         Lodging Booking Capability:
           - specification/lodging/booking/index.md: >-
               Core Booking Capability specification detailing necessary data
