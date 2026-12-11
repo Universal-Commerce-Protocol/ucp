@@ -302,6 +302,7 @@ image: assets/banner.png
               </div>
               <div class="code-block-placeholder">
 
+  <!-- ucp:example schema=shopping/catalog_search op=search -->
   ```json {.yaml .no-copy}
   {
     "ucp": { ... },
@@ -402,6 +403,7 @@ image: assets/banner.png
               </div>
               <div class="code-block-placeholder">
 
+  <!-- ucp:example schema=shopping/cart -->
   ```json {.yaml .no-copy}
   {
     "ucp": { ... },
@@ -513,6 +515,7 @@ image: assets/banner.png
               </div>
               <div class="code-block-placeholder">
 
+  <!-- ucp:example schema=shopping/checkout -->
   ```json {.yaml .no-copy}
   {
     "ucp": { ... },
@@ -533,7 +536,7 @@ image: assets/banner.png
           "price": 26550
         },
         "quantity": 1,
-        ...
+        "totals": [ ... ]
       }
     ],
     "totals": [ ... ],
@@ -594,6 +597,7 @@ image: assets/banner.png
               </div>
               <div class="code-block-placeholder">
 
+  <!-- ucp:example schema=shopping/checkout -->
   ```json {.yaml .no-copy}
   {
     "ucp": { ... },
@@ -614,7 +618,7 @@ image: assets/banner.png
           "price": 26550
         },
         "quantity": 1,
-        ...
+        "totals": [ ... ]
       }
     ],
     "totals": [ ... ],
@@ -675,6 +679,7 @@ image: assets/banner.png
               </div>
               <div class="code-block-placeholder">
 
+  <!-- ucp:example skip reason="OAuth authorization server metadata (RFC 8414), not a UCP payload" -->
   ```json {.yaml .no-copy}
   Sample of /.well-known/oauth-authorization-server
 
@@ -684,7 +689,7 @@ image: assets/banner.png
     "token_endpoint": "https://example.com/oauth2/token",
     "revocation_endpoint": "https://example.com/oauth2/revoke",
     "scopes_supported": [
-      "dev.ucp.shopping.checkout"
+      "dev.ucp.shopping.checkout:manage"
     ],
     "response_types_supported": [
       "code"
@@ -715,12 +720,14 @@ image: assets/banner.png
               </div>
               <div class="code-block-placeholder">
 
+  <!-- ucp:example schema=shopping/order -->
   ```json {.yaml .no-copy}
   {
     "ucp": { ... },
     "id": "order_123456789",
     "checkout_id": "chk_123456789",
-    "permalink_url": ...,
+    "permalink_url": "https://business.example.com/orders/order_123456789",
+    "currency": "USD",
     "line_items": [ ... ],
     "fulfillment": {
       "expectations": [
@@ -740,7 +747,6 @@ image: assets/banner.png
           "description": "Arrives in 2-3 business days",
           "fulfillable_on": "now"
         }
-        ...
       ],
       "events": [
         {
@@ -786,6 +792,7 @@ image: assets/banner.png
               </div>
               <div class="code-block-placeholder">
 
+  <!-- ucp:example schema=lodging/booking -->
   ```json {.yaml .no-copy}
   {
     "ucp": { ... },
@@ -947,6 +954,7 @@ image: assets/banner.png
           </div>
           <div class="code-block-placeholder">
 
+  <!-- ucp:example schema=food/checkout -->
   ```json {.yaml .no-copy}
   {
     "ucp": { ... },

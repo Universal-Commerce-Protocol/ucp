@@ -561,6 +561,63 @@ def test_extract_blocks() -> None:
     f"got {blocks!r}",
   )
 
+  # Attributes after the language do not hide a json fence
+  md = "```json {.yaml .no-copy}\n{}\n```\n"
+  blocks = v.extract_blocks(_write_md(md))
+  _check(
+    "extract_json_fence_with_attributes_yielded",
+    len(blocks) == 1 and blocks[0]["annotation"] is None,
+    f"got {blocks!r}",
+  )
+
+  # ...and the fence's close is not read as the opening of a new fence,
+  # which would swallow the block that follows
+  md = (
+    '<!-- ucp:example skip reason="x" -->\n'
+    "```json {.yaml .no-copy}\n{}\n```\n"
+    "\n"
+    "<!-- ucp:example schema=foo -->\n"
+    "```json\n{}\n```\n"
+  )
+  blocks = v.extract_blocks(_write_md(md))
+  _check(
+    "extract_block_after_attribute_fence_yielded",
+    len(blocks) == 2
+    and blocks[0]["annotation"].get("skip") is True
+    and blocks[1]["annotation"]["schema"] == "foo",
+    f"got {blocks!r}",
+  )
+
+  # Attributes on a non-json fence leave it a non-json fence
+  md = (
+    "```text {.no-copy}\n"
+    "<!-- ucp:example schema=ignored -->\n"
+    "```\n"
+    "\n"
+    '<!-- ucp:example skip reason="x" -->\n'
+    "```json\n{}\n```\n"
+  )
+  blocks = v.extract_blocks(_write_md(md))
+  _check(
+    "extract_annotation_inside_attribute_fence_ignored",
+    len(blocks) == 1 and blocks[0]["annotation"].get("skip") is True,
+    f"got {blocks!r}",
+  )
+
+  # A line that starts with an inline code span is prose, not a fence
+  md = (
+    "```x``` is an inline code span.\n"
+    "\n"
+    '<!-- ucp:example skip reason="x" -->\n'
+    "```json\n{}\n```\n"
+  )
+  blocks = v.extract_blocks(_write_md(md))
+  _check(
+    "extract_inline_code_span_line_is_not_a_fence",
+    len(blocks) == 1 and blocks[0]["annotation"].get("skip") is True,
+    f"got {blocks!r}",
+  )
+
 
 def test_reads_are_utf8() -> None:
   """Docs are UTF-8 whatever the locale of the machine reading them."""
