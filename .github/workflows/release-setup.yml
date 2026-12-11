@@ -58,7 +58,10 @@ jobs:
           sed -i "s/ucp_version: \"draft\"/ucp_version: \"$VERSION\"/" mkdocs.yml
 
           # Verify the change
-          grep "ucp_version:" mkdocs.yml
+          grep -F "ucp_version: \"$VERSION\"" mkdocs.yml || {
+            echo "::error file=mkdocs.yml::ucp_version was not set to \"$VERSION\"; expected a ucp_version: \"draft\" line"
+            exit 1
+          }
 
       - name: Commit and Push
         env:
@@ -68,6 +71,8 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           REF_NAME: ${{ github.ref_name }}
         run: |
+          VERSION=${REF_NAME#release/}
+
           # Configure Git identity conditionally
           if [ -n "$APP_SLUG" ]; then
             git config user.name "${APP_SLUG}[bot]"
