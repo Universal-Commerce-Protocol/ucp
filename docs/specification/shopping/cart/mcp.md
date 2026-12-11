@@ -89,8 +89,9 @@ protocol metadata:
 ```
 
 The `meta["ucp-agent"]` field is **required** on all requests to enable
-[capability negotiation](../../overview/index.md#negotiation-protocol). Platforms **MAY**
-include additional metadata fields.
+[capability negotiation](../../overview/index.md#negotiation-protocol). The
+`cancel_cart` operation also requires `meta["idempotency-key"]` for retry
+safety. Platforms **MAY** include additional metadata fields.
 
 ## Tools
 
