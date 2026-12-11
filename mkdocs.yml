@@ -102,6 +102,8 @@ nav:
                   specification/shopping/extensions/purchase-options.md
               - Recommendations:
                   specification/shopping/extensions/recommendations.md
+              - B2B Reconciliation (Working Draft):
+                  specification/shopping/extensions/b2b-reconciliation.md
           - Playground: specification/shopping/playground.md
       - Lodging:
           - Booking Capability:
@@ -631,6 +633,14 @@ plugins:
               anchored relations in config.relations and search
               reference support in config.search; results reuse the catalog
               search response.
+          - specification/shopping/extensions/b2b-reconciliation.md: >-
+              B2B Reconciliation Extension (Working Draft for #1153), adding
+              to the Order Buyer goods receipts with accepted and rejected
+              quantities per line, Business invoices that bill Order lines or
+              a payment term schedule, a deterministic match of each invoice
+              with ordered named checks and a stated tolerance, and a hold
+              naming what failed and what happens next, which only a
+              resolution confirmed by both parties can release.
         Lodging Booking Capability:
           - specification/lodging/booking/index.md: >-
               Core Booking Capability specification detailing necessary data
