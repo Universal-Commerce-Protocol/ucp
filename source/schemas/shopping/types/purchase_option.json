@@ -27,10 +27,6 @@
       "$ref": "../../common/types/price.json",
       "description": "What one unit costs in the current purchase under this option, before quantity, taxes, fees, and fulfillment. `0` means genuinely free. Recurring orders are stated in `schedules`."
     },
-    "list_price": {
-      "$ref": "../../common/types/price.json",
-      "description": "What this option's current purchase would cost without the option: the same deliveries for one unit at the variant's ordinary price, before quantity, taxes, fees, and fulfillment. For comparison display only; never charged and never part of `totals`. `currency` MUST equal `price.currency`. Stated per option; a Platform MUST NOT infer it from the variant or from another option."
-    },
     "savings": {
       "$ref": "purchase_option_savings.json",
       "description": "The saving the Business advertises on one unit of the current purchase, for a separately rendered badge. Display only: not a pricing rule or applied discount, and never deducted from `price` or `totals`. Absent does not mean no saving."

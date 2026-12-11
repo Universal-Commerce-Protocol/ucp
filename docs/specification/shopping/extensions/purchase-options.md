@@ -192,7 +192,8 @@ listed, its `price` can be compared with the subscription option's `price` on
 the same purchase basis. A one-delivery price is not the comparison price for
 several prepaid deliveries, and a Business need not offer a one-time option.
 Optional [presentation fields](#presentation-fields) state an option's
-reference price, advertised saving, and deliveries directly.
+advertised saving and deliveries directly; a prepaid option compares with the
+one-time `price` multiplied by its `delivery_count`.
 Selecting a lower-priced option is not an applied discount, and the difference
 is not itemized in a line's or a schedule's `totals`; discounts remain the
 discount primitives' concern.
@@ -204,7 +205,7 @@ built for and is not reusable across Platforms.
 
 ### Presentation fields
 
-A Business **MAY** provide `list_price`, `savings`, `delivery_interval`, and
+A Business **MAY** provide `savings`, `delivery_interval`, and
 `delivery_count` on any purchase option. They describe the **current
 purchase** for display, so that a Platform can render each price component,
 badge, and cadence from structured data rather than from `title` and
@@ -219,22 +220,6 @@ schedule totals, they do not follow the line's quantity. Currency agreement is
 a producer obligation, not a cross-field constraint the JSON Schema enforces.
 On an Order, the selected option's snapshot carries these fields unchanged.
 
-#### Reference price
-
-`list_price` is what this option's current purchase would cost without the
-option: the same deliveries for one unit at the variant's ordinary price. For
-an option that covers three deliveries it is three deliveries at the ordinary
-price, not one. It lets a Platform show a comparison for an option where no
-ordinary one-time option is listed, and for an option whose purchase covers
-more deliveries than a one-time purchase does. It is never charged and never
-part of `totals`. The Business chooses and is responsible for a lawful
-reference.
-
-`list_price` is stated per option. A Platform **MUST NOT** infer one option's
-reference from another option or from `variant.list_price`, and
-`variant.list_price` keeps its own meaning: it need not equal any option's
-`list_price`.
-
 #### Savings
 
 `savings` is the saving the Business advertises on one unit of the current
@@ -245,12 +230,12 @@ an unrecognized type; it can still render the option's title and description.
 The Business is responsible for the comparison basis and the accuracy of its
 claim.
 
-The advertised saving can differ from `list_price - price` because of the
+The advertised saving can differ from one computed from prices because of the
 Business's rounding. Three deliveries at EUR 21.66 make a EUR 64.98 purchase,
 while the advertised amount off a EUR 90.00 reference is EUR 25.00; an
 advertised 11.5% can sit on prices whose ratio is 11.49%. A Platform **MUST
 NOT** replace the advertised saving with one it computes, or apply it again to
-`price`. An absent `savings` or `list_price` does not mean there is no saving.
+`price`. An absent `savings` does not mean there is no saving.
 
 #### Deliveries
 
@@ -269,8 +254,10 @@ covers several deliveries. Where such an option renews, its `schedules` state
 the recurring orders, each covering `delivery_count` deliveries. Where it does
 not renew, it has no `schedules` and a `delivery_count` greater than `1`; the
 deliveries are already part of the current purchase, and a Business **MUST
-NOT** represent them as recurring orders. A Platform **MAY** present `price` divided by `delivery_count`, rounded
-to the currency's minor unit, as the price of one delivery.
+NOT** represent them as recurring orders. A Platform **MAY** present `price`
+divided by `delivery_count`, rounded to the currency's minor unit, as the price
+of one delivery, and **MAY** compare the option with the same number of
+deliveries at the ordinary one-time price.
 
 An option whose delivery cadence or count changes from one schedule to the next
 omits both fields and states its deliveries in `description`. These fields
@@ -731,8 +718,9 @@ A coffee that can be bought once for $10 or on a monthly plan for $8.50. The
 one-time purchase is the default and first; the variant's `price` states it.
 The monthly option's `schedules` state the recurring orders for one unit —
 indicative, with no start date yet. Its optional
-[presentation fields](#presentation-fields) give a Platform the strikethrough,
-the "Save 15%" badge, and the monthly delivery cadence without parsing text.
+[presentation fields](#presentation-fields) give a Platform the "Save 15%"
+badge and the monthly delivery cadence without parsing text; the comparison
+price is the one-time option's `price`.
 
 <!-- ucp:example schema=shopping/purchase_options def=get_product_response op=get_product target=$.product.variants[0] -->
 ```json
@@ -752,7 +740,6 @@ the "Save 15%" badge, and the monthly delivery cadence without parsing text.
       "title": "Subscribe & save 15%",
       "description": { "plain": "A fresh bag delivered every month, 15% off the one-time price." },
       "price": { "amount": 850, "currency": "USD" },
-      "list_price": { "amount": 1000, "currency": "USD" },
       "savings": { "type": "percentage", "basis_points": 1500 },
       "delivery_interval": "P1M",
       "schedules": [
@@ -836,10 +823,10 @@ terms before a cart exists:
 The same variant offers three prepaid plans and no ordinary one-time purchase.
 Each plan covers several monthly deliveries in one payment and does not renew,
 so none has `schedules`: its deliveries are part of the current purchase, not
-recurring orders. With no one-time option to compare against, each option
-states its own reference price — the same deliveries at the ordinary A$43.00 —
-and its advertised saving. A Platform can render "Delivers every month, 3
-months prepaid, A$40.85 per delivery" from `delivery_interval`,
+recurring orders. With no one-time option, the variant's `list_price` is the
+reference for the default plan: three deliveries at the ordinary A$43.00. Each
+option states its advertised saving. A Platform can render "Delivers every
+month, 3 months prepaid, A$40.85 per delivery" from `delivery_interval`,
 `delivery_count`, and `price` alone.
 
 <!-- ucp:example schema=shopping/purchase_options def=purchase_options_variant -->
@@ -849,13 +836,13 @@ months prepaid, A$40.85 per delivery" from `delivery_interval`,
   "title": "Prepaid coffee deliveries",
   "description": { "plain": "Choose a prepaid delivery plan." },
   "price": { "amount": 12255, "currency": "AUD" },
+  "list_price": { "amount": 12900, "currency": "AUD" },
   "purchase_options": [
     {
       "id": "three_months",
       "title": "3 monthly deliveries, prepaid",
       "description": { "plain": "3 monthly deliveries paid in this purchase. Does not renew." },
       "price": { "amount": 12255, "currency": "AUD" },
-      "list_price": { "amount": 12900, "currency": "AUD" },
       "savings": { "type": "percentage", "basis_points": 500 },
       "delivery_interval": "P1M",
       "delivery_count": 3
@@ -865,7 +852,6 @@ months prepaid, A$40.85 per delivery" from `delivery_interval`,
       "title": "6 monthly deliveries, prepaid",
       "description": { "plain": "6 monthly deliveries paid in this purchase. Does not renew." },
       "price": { "amount": 21414, "currency": "AUD" },
-      "list_price": { "amount": 25800, "currency": "AUD" },
       "savings": { "type": "percentage", "basis_points": 1700 },
       "delivery_interval": "P1M",
       "delivery_count": 6
@@ -875,7 +861,6 @@ months prepaid, A$40.85 per delivery" from `delivery_interval`,
       "title": "12 monthly deliveries, prepaid",
       "description": { "plain": "12 monthly deliveries paid in this purchase. Does not renew." },
       "price": { "amount": 40248, "currency": "AUD" },
-      "list_price": { "amount": 51600, "currency": "AUD" },
       "savings": { "type": "percentage", "basis_points": 2200 },
       "delivery_interval": "P1M",
       "delivery_count": 12
@@ -889,8 +874,8 @@ months prepaid, A$40.85 per delivery" from `delivery_interval`,
 A single tea delivery costs EUR 9.95. The prepaid option bills every three
 months and delivers every month: its schedule's `interval` is the cadence of
 orders, `delivery_interval` the cadence of deliveries, and `delivery_count` the
-deliveries each order covers. Its reference price is three deliveries at
-EUR 9.95, not one.
+deliveries each order covers. It compares with three deliveries at EUR 9.95,
+not one.
 
 <!-- ucp:example schema=shopping/purchase_options def=purchase_options_variant -->
 ```json
@@ -910,7 +895,6 @@ EUR 9.95, not one.
       "title": "Prepay 3 months",
       "description": { "plain": "Three monthly deliveries per payment, 5% off." },
       "price": { "amount": 2835, "currency": "EUR" },
-      "list_price": { "amount": 2985, "currency": "EUR" },
       "savings": { "type": "percentage", "basis_points": 500 },
       "delivery_interval": "P1M",
       "delivery_count": 3,
@@ -934,7 +918,7 @@ EUR 9.95, not one.
 The Business advertises EUR 25.00 off three boxes, delivered every two months.
 Its rounded delivery price is EUR 21.66, making the purchase EUR 64.98. The
 Platform displays the advertised EUR 25.00, not a percentage or the EUR 25.02
-difference between the reference and payable amounts, and does not apply the
+difference from three boxes at the ordinary EUR 30.00, and does not apply the
 saving again.
 
 <!-- ucp:example schema=shopping/types/purchase_option -->
@@ -944,7 +928,6 @@ saving again.
   "title": "3 boxes",
   "description": { "plain": "Three boxes, one every two months, EUR 25.00 off." },
   "price": { "amount": 6498, "currency": "EUR" },
-  "list_price": { "amount": 9000, "currency": "EUR" },
   "savings": {
     "type": "amount",
     "amount": { "amount": 2500, "currency": "EUR" }
@@ -979,7 +962,6 @@ $76.50 every 24 days" from structured fields.
   "title": "Every 24 days",
   "description": { "plain": "25% off your first 12 orders, then 15% off." },
   "price": { "amount": 6750, "currency": "USD" },
-  "list_price": { "amount": 9000, "currency": "USD" },
   "savings": { "type": "percentage", "basis_points": 2500 },
   "delivery_interval": "P24D",
   "schedules": [

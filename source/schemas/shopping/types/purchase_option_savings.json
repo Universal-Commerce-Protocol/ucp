@@ -19,7 +19,7 @@
           "exclusiveMinimum": 0
         }
       },
-      "description": "Advertised money saving for one unit of the current purchase. Used when type is amount; currency MUST equal the purchase option's price.currency. May differ from list_price minus price because of the Business's rounding rules. Never subtract this value from price or totals."
+      "description": "Advertised money saving for one unit of the current purchase. Used when type is amount; currency MUST equal the purchase option's price.currency. May differ from a saving computed from prices because of the Business's rounding rules. Never subtract this value from price or totals."
     },
     "basis_points": {
       "type": "integer",
