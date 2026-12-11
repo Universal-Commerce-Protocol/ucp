@@ -239,7 +239,7 @@ async def check_extension_layers(transport: str, bundle: Bundle):
 
 
 async def check_cart_conversion(transport: str, bundle: Bundle):
-  """Exercise cart precedence, conversion retries and cancellation."""
+  """Exercise reference-only cart conversion, retries and cancellation."""
   line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
   inline = {
     "line_items": [{**line, "quantity": 2}],
@@ -247,21 +247,51 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
     "context": {"address_country": "CA"},
     "discounts": {"codes": ["WELCOME10"]},
   }
+  signals = {"dev.ucp.buyer_ip": "198.51.100.1"}
+  calls = []
   async with world(transport, "discount") as platform:
-    # Empty values are authoritative too; they must not fall back to inline
-    # line items, Buyer, context or discount codes.
-    for items in ([line], []):
+    for index, items in enumerate(([line], []), 1):
       cart = await platform.send("create_cart", {"line_items": items})
-      body = {"cart_id": cart["id"], **inline}
+
+      # Recognized checkout-state inputs (base and negotiated extensions) are
+      # rejected alongside cart_id without creating a checkout.
+      disallowed = [
+        {"line_items": inline["line_items"]},
+        {"line_items": []},
+        {"buyer": BUYER},
+        {"context": inline["context"]},
+        {"attribution": {"utm_source": "test"}},
+        {"payment": {}},
+        {"discounts": inline["discounts"]},
+      ]
+      for extra in disallowed:
+        await rejected(
+          platform,
+          400,
+          None,
+          "create_checkout",
+          {"cart_id": cart["id"], **extra},
+        )
+
+      # Request-scoped signals and unknown properties may accompany cart_id.
+      body = {
+        "cart_id": cart["id"],
+        "signals": signals,
+        "com.example.extra": "ignored",
+      }
       key = str(uuid.uuid5(uuid.NAMESPACE_URL, cart["id"]))
       once = await platform.send("create_checkout", body, key=key)
+      expect(
+        once["id"] == f"chk_{index}",
+        "conversion: rejected create_checkout created a checkout",
+      )
       for field in ("buyer", "context", "discounts"):
-        expect(field not in once, f"conversion: inline {field} leaked")
+        expect(field not in once, f"conversion: unexpected {field} in checkout")
       expect(
         once["line_items"] == cart["line_items"],
-        "conversion: inline line items replaced cart contents",
+        "conversion: checkout items differ from cart contents",
       )
-      expect(once["status"] == "incomplete", "conversion: Buyer leaked")
+      expect(once["status"] == "incomplete", "conversion: unexpected status")
 
       # Distinct requests still resolve to the same active checkout.
       twice = await platform.send("create_checkout", {"cart_id": cart["id"]})
@@ -301,7 +331,24 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
       checkout["status"] == "ready_for_complete", "inline checkout: status"
     )
     for index, call in enumerate(platform.calls, 1):
-      label = f"{transport}/cart-conversion #{index} {call['operation']}"
-      bundle.check_call(call, label)
-      bundle.check_models(call, label)
-    return platform.calls
+      if "reply" in call:
+        label = f"{transport}/cart-conversion #{index} {call['operation']}"
+        bundle.check_call(call, label)
+        bundle.check_models(call, label)
+    calls.extend(platform.calls)
+
+  # Without the discount extension, `discounts` is an unknown property and
+  # remains tolerated alongside cart_id under open-schema rules.
+  async with world(transport, "core") as platform:
+    cart = await platform.send("create_cart", {"line_items": [line]})
+    checkout = await platform.send(
+      "create_checkout",
+      {"cart_id": cart["id"], "discounts": inline["discounts"]},
+    )
+    expect("discounts" not in checkout, "core: discounts without the extension")
+    expect(
+      checkout["line_items"] == cart["line_items"],
+      "core: cart items changed",
+    )
+    calls.extend(platform.calls)
+  return calls

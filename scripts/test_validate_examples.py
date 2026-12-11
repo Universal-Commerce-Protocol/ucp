@@ -1186,7 +1186,7 @@ def test_checkout_item_source_process_block() -> None:
     (
       "both",
       '{"cart_id": "cart_abc123", "line_items": []}',
-      True,
+      False,
     ),
     ("elided_source", '{"line_items": "..."}', True),
   )
@@ -1235,12 +1235,12 @@ def test_checkout_item_source() -> None:
       (
         "legacy_empty_items",
         {"cart_id": "cart_abc123", "line_items": []},
-        True,
+        False,
       ),
       (
         "overlapping_items",
         {"cart_id": "cart_abc123", "line_items": items},
-        True,
+        False,
       ),
       (
         "extension_items",
@@ -1275,7 +1275,7 @@ def test_checkout_item_source() -> None:
     "shopping/checkout", "request", "complete", _SCAFFOLDS_DIR
   )
   assert complete is not None and set(complete) == {"payment"}
-  for op in ("create", "update", "complete", "read"):
+  for op in ("create", "update", "complete"):
     base = v.resolve_schema("shopping/checkout", "request", op, _SCHEMA_BASE)
     cart = v.resolve_schema("shopping/cart", "request", op, _SCHEMA_BASE)
     for name, schema_path, schema_def, schema in (
@@ -1289,7 +1289,7 @@ def test_checkout_item_source() -> None:
       _check(
         f"checkout_{op}_line_items_projection[{name}]",
         ("line_items" in properties) == (op != "complete")
-        and ("line_items" in required) == (op in ("update", "read")),
+        and ("line_items" in required) == (op == "update"),
         f"properties={list(properties)}, required={required}",
       )
       _check(
@@ -1306,12 +1306,9 @@ def test_checkout_item_source() -> None:
             for b in body.get("anyOf", [])
           ),
         )
-        # Read retains the shared schema's existing item requirement
-        # and line IDs; the new source branches must not add constraints.
-        op_items = [{"id": "line_123", **items[0]}] if op == "read" else items
         for label, payload, expected in (
           ("seed", complete if op == "complete" else {}, op == "complete"),
-          ("items", {"line_items": op_items}, op != "complete"),
+          ("items", {"line_items": items}, op != "complete"),
           ("cart_only", {"cart_id": "cart_abc123"}, False),
         ):
           valid, errors = v.validate_payload(

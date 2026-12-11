@@ -151,9 +151,27 @@ class Business:
   ) -> None:
     """Validate against base plus every negotiated extension of `capability`."""
     self._check_layer("base", type_name, payload)
+    recognized = set(
+      self.layers["base"].get(type_name, {}).get("properties", ())
+    )
     for ext, parents in self.extension_parents.items():
       if ext in active and capability in parents:
         self._check_layer(ext, type_name, payload)
+        recognized.update(
+          self.layers[ext].get(type_name, {}).get("properties", ())
+        )
+    if (
+      type_name == "CheckoutCreateRequest"
+      and isinstance(payload, dict)
+      and "cart_id" in payload
+    ):
+      extra = sorted((recognized - {"cart_id", "signals"}) & payload.keys())
+      if extra:
+        raise ProtocolError(
+          f"{extra[0]}: cannot be combined with cart_id",
+          status=400,
+          rpc=-32602,
+        )
 
   async def call(
     self,

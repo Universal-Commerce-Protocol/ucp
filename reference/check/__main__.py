@@ -73,7 +73,9 @@ async def main(update: bool) -> None:
     calls[f"{transport}-conversion"] = await check_cart_conversion(
       transport, bundles["discount"]
     )
-    print(f"ok  {transport}-conversion: cart precedence and lifecycle")
+    print(
+      f"ok  {transport}-conversion: reference-only conversion and lifecycle"
+    )
 
   for name in ("core", "discount", "errors", "payment", "empty", "conversion"):
     same = calls[f"rest-{name}"] == calls[f"mcp-{name}"]
