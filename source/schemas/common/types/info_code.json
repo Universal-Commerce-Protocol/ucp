@@ -14,6 +14,9 @@
     "unsupported_combination",
     "batch_limit_applied",
     "account_pending",
-    "account_ineligible"
+    "account_ineligible",
+    "credit_application_required",
+    "credit_application_available",
+    "credit_application_pending"
   ]
 }
