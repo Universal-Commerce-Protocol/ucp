@@ -228,14 +228,35 @@ behavior:
 ## Surface Rendering and Notifications
 
 Returning a Payment Authentication Action asks the Platform to render its
-`config.url`. The payment handler specification names the origins its Action
-surfaces load from; those are the occurrence's **allowed origins**. They may be
-provider-operated, Business-operated, or both, so this specification does not
-choose which party holds that trust, only that the expectation exists before the
-Action is emitted. The Platform **MUST** decline an occurrence whose
-`config.url` origin is not among them, and **MUST** install its message receiver
-before navigating so an immediately completing surface cannot race
-initialization.
+`config.url`. The payment handler specification **MUST** define how the
+Platform establishes the origins an Action occurrence's surfaces may load from
+before that occurrence is emitted; those are the occurrence's **allowed
+origins**. They may include provider-operated origins and Business-operated
+origins approved through a trust arrangement between the Platform and the
+Business that was established independently of the profile. This specification
+does not choose which party holds that trust, only that the expectation exists
+before the Action is emitted.
+
+A handler **MAY** define Business profile configuration that selects or narrows
+origins within that previously accepted policy. Publication in a Business
+profile **MUST NOT**, by itself, authorize additional origins, and the origin
+the Business profile is served from is not automatically allowed. When such
+configuration is required, the Platform **MUST** obtain it from the selected
+Business profile using the profile fetch and validation rules, and
+unambiguously associate it with the Business and with the runtime payment
+handler's registry name, `id`, and `version`. If the required configuration or
+association is unavailable or ambiguous, the Platform **MUST** decline the
+occurrence.
+
+An Action occurrence **MUST NOT** authorize its own origin. Neither an Action
+occurrence nor runtime handler configuration may widen the previously accepted
+origin policy. Origin comparisons **MUST** use the parsed scheme, host, and
+effective port, not hostname suffix matching. See
+[Allowed Origin Examples](#allowed-origin-examples).
+
+The Platform **MUST** decline an occurrence whose `config.url` origin is not
+among its allowed origins, and **MUST** install its message receiver before
+navigating so an immediately completing surface cannot race initialization.
 
 The `postMessage` and native-webview mechanics follow
 [Embedded Protocol — Communication Channels](../../embedded-protocol.md#communication-channels).
@@ -351,3 +372,23 @@ In addition, Platforms **MUST**:
   **MUST** document any deviation from the shared sandbox baseline;
 - avoid logging session URLs or leaking them through referrers; and
 - treat all completion and diagnostic notifications as advisory.
+
+### Allowed Origin Examples
+
+These examples are illustrative. Assume the Platform has independently approved
+only `https://pay.shop.example` for this Business and payment handler, and the
+Business profile is at `https://shop.example/.well-known/ucp`.
+
+| Action `config.url` or situation | Outcome |
+| :------------------------------- | :------ |
+| Matching profile configuration names `https://pay.shop.example`, and the Action opens `https://pay.shop.example/3ds/session_1`. | Allowed by the origin policy, subject to the remaining rendering and security checks. |
+| `https://pay.shop.example:443/3ds/session_1` | Same HTTPS origin; the same checks apply. |
+| `https://PAY.Shop.Example/3ds/session_1` | The parsed origin is `https://pay.shop.example`. Same origin; the same checks apply. |
+| Port `8443`, a sibling subdomain, or `https://pay.shop.example.evil.example` | Reject unless that exact origin has been independently approved too. |
+| `https://pay.shop.example./3ds/session_1` (trailing dot) | The parsed origin is `https://pay.shop.example.`, a different origin. Reject; do not normalize it away. |
+| `http://pay.shop.example/3ds/session_1` | Different scheme. Reject. |
+| `https://user:pw@pay.shop.example/3ds/session_1` | The origin matches, but the URL carries userinfo. Reject under the userinfo rule above, which is a separate check from origin comparison. |
+| The Action points to `https://evil.example` and supplies its own claimed allowed-origin list. | Reject. An Action cannot grant itself permission. |
+| A changed Business profile adds `https://evil.example` without independent approval. | Reject that origin. A profile update does not expand trust automatically. |
+| The Action points to `https://shop.example`, where the profile itself is hosted. | Reject under this example's policy; hosting the profile does not automatically authorize authentication surfaces. |
+| The occurrence depends on profile configuration that is missing or cannot be matched unambiguously to the Business and handler. | Decline the occurrence. |
