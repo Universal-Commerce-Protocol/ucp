@@ -92,6 +92,11 @@ checkout operations — cart `create` / `update`, and checkout `create` / `updat
 / `complete`. Platforms MAY submit captured consent on `complete_checkout`
 alongside payment.
 
+Reopening `buyer` at `complete_checkout` admits only `consent`. The identity
+fields (`first_name`, `last_name`, `email`, `phone_number`) remain locked at
+completion — this extension does not loosen that lock. See [Normative
+requirement 8](#normative-requirements).
+
 ## Schema Definition
 
 ### Consent Object
@@ -403,3 +408,14 @@ Handling](../checkout/index.md#error-handling) flow.
    business and MAY suppress re-presentation of unchanged values. Where
    preferences are persisted, platforms SHOULD give the buyer the ability
    to change them.
+
+8. **Identity fields stay locked at completion.** Core checkout locks `buyer`
+   entirely on `complete_checkout`. This extension reopens `buyer` at that
+   operation for `consent` only — it MUST NOT be read as reopening
+   `first_name`, `last_name`, `email`, `phone_number`, or any other field.
+   Platforms MUST NOT submit anything other than `consent` under `buyer` on
+   `complete_checkout`. Businesses MUST ignore any other field if received,
+   and MUST NOT treat its presence as an update to the buyer's stored
+   identity data. `types/buyer.json`'s `additionalProperties: true` supports
+   forward-compatible field additions on `create`/`update`; it does not
+   except `complete_checkout` from this requirement.
