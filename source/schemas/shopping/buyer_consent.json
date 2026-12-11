@@ -3,11 +3,11 @@
   "$id": "https://ucp.dev/schemas/shopping/buyer_consent.json",
   "name": "dev.ucp.shopping.buyer_consent",
   "title": "Buyer Consent Extension",
-  "description": "Extends the buyer object with per-purpose consent. Each purpose is keyed by a reverse-DNS identifier and carries the current `granted` state, the `source` of that state (business default or platform-captured buyer decision), a `description`, optional `links`, and optional `segments` for finer-grained channel, vendor, or program decisions scoped to that purpose.",
+  "description": "Extends the buyer object with per-purpose consent. Each purpose is keyed by a reverse-DNS identifier and carries the current `granted` state, the `source` of that state (business default or platform-captured buyer decision), a `description`, optional `links`, and optional `segments` for finer-grained channel, vendor, program, or policy decisions scoped to that purpose. A purpose keyed by a published `policies[].type` records the buyer's agreement to that policy.",
   "$defs": {
     "consent_purpose": {
       "type": "object",
-      "description": "A buyer's consent decision for a purpose (e.g., marketing, analytics). Carries the current binary state, its source (business default or platform-captured buyer decision), human-readable context, and optional refinements scoping the decision to specific channels, vendors, or programs.",
+      "description": "A buyer's consent decision for a purpose (e.g., marketing, analytics, or agreement to a published policy). Carries the current binary state, its source (business default or platform-captured buyer decision), human-readable context, and optional refinements scoping the decision to specific channels, vendors, programs, or policies.",
       "required": ["granted", "source", "description"],
       "properties": {
         "granted": {
@@ -33,7 +33,7 @@
         },
         "segments": {
           "type": "object",
-          "description": "Optional refinements scoping this purpose to specific channels, vendors, or programs. Keys are reverse-DNS identifiers. UCP currently defines two well-known segment identifiers under `dev.ucp.consent.marketing`: `dev.ucp.consent.marketing.email`, `dev.ucp.consent.marketing.sms`. Other segments follow vendor or merchant reverse-DNS conventions.",
+          "description": "Optional refinements scoping this purpose to specific channels, vendors, programs, or policies. Keys are reverse-DNS identifiers. UCP currently defines two well-known segment identifiers under `dev.ucp.consent.marketing`: `dev.ucp.consent.marketing.email`, `dev.ucp.consent.marketing.sms`. Other segments follow vendor or merchant reverse-DNS conventions.",
           "propertyNames": { "$ref": "../common/types/reverse_domain_name.json" },
           "additionalProperties": { "$ref": "#/$defs/consent_segment" }
         }
@@ -69,7 +69,7 @@
     },
     "consent": {
       "type": "object",
-      "description": "Per-purpose consent. Keys are reverse-DNS purpose identifiers. UCP defines four well-known purposes: `dev.ucp.consent.marketing`, `dev.ucp.consent.analytics`, `dev.ucp.consent.preferences`, `dev.ucp.consent.sale_or_sharing`. Vendors and merchants may define additional purposes under their own reverse-DNS namespace.",
+      "description": "Per-purpose consent. Keys are reverse-DNS purpose identifiers. UCP defines four well-known purposes: `dev.ucp.consent.marketing`, `dev.ucp.consent.analytics`, `dev.ucp.consent.preferences`, `dev.ucp.consent.sale_or_sharing`. A purpose MAY use a published policy's `type` as its key to record agreement to that policy. Notice-only policies use disclosures rather than consent inputs. Vendors and merchants may define additional purposes under their own reverse-DNS namespace.",
       "propertyNames": { "$ref": "../common/types/reverse_domain_name.json" },
       "additionalProperties": { "$ref": "#/$defs/consent_purpose" }
     },
@@ -119,7 +119,7 @@
           "properties": {
             "buyer": {
               "$ref": "#/$defs/buyer",
-              "description": "Buyer with consent tracking.",
+              "description": "Buyer with consent tracking. Previously captured policy agreements need not be resent on completion; omitting consent leaves recorded decisions unchanged.",
               "ucp_request": {
                 "create": "optional",
                 "update": "optional",

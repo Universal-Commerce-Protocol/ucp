@@ -3247,6 +3247,12 @@ not model its `type` — a Business **MUST** provide a `description`, a
 human-readable summary a Platform **MAY** surface to the Buyer. Presenting a
 policy is optional.
 
+Displaying a policy does not record buyer agreement. When affirmative agreement
+is required, a [Buyer Consent](../shopping/extensions/buyer-consent.md#policy-agreements)
+purpose can use the policy's `type` as its key, linking the buyer's decision to
+the published terms. Outstanding agreements use the checkout error/status
+lifecycle; notice-only policies use disclosures as described below.
+
 When a Business **requires** a policy to be shown to the Buyer — a final-sale
 item, a regulatory notice — it **MUST** emit a `messages[]` warning that:
 
