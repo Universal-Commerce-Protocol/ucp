@@ -445,14 +445,38 @@ by the profile.
 To validate payloads, implementations resolve extension schemas as follows:
 
 1. Determine the root capability from the operation (e.g., checkout operations
-    use `dev.ucp.shopping.checkout`)
+    use `dev.ucp.shopping.checkout`).
 2. For each active extension, resolve and apply its `$defs[{root_capability}]`
+    entry when present.
+3. If `$defs[{root_capability}]` is absent (for example, an extension of
+    another extension), check the extension's declared parents (`extends`) that
+    are active in the current capability set and have a matching `$defs` entry;
+    inactive parents are ignored:
+    - If **exactly one** active declared parent has a `$defs` entry, apply that
+        entry.
+    - If **two or more** active declared parents have `$defs` entries, the
+        extension **MUST** include a `$defs[{root_capability}]` entry, and
+        implementations **MUST** reject an extension without one rather than
+        choosing by declaration order.
+    - If **no** active declared parent has a `$defs` entry, implementations
+        **MUST** reject the extension.
 
-**Example:** A checkout response includes the discount extension.
+The applied entry composes onto the root capability, so for container
+capabilities it uses the root's shapes (for feeds: `record` and `manifest`).
+
+**Example (Checkout):** A checkout response includes the discount extension.
 
 - Root capability: `dev.ucp.shopping.checkout`
 - Extension schema: `discount.json`
 - Resolve: `discount.json#/$defs/dev.ucp.shopping.checkout`
+
+**Example (Catalog Feed):** A catalog feed includes an ads extension that
+declares `extends: "dev.ucp.shopping.catalog.feed"`.
+
+- Root capability: `dev.ucp.common.feed`
+- Extension schema: `ads.json`
+- Resolve: `ads.json#/$defs/dev.ucp.shopping.catalog.feed` (whose `record` shape
+    composes onto the Catalog Feed record)
 
 #### Resolution Flow
 
