@@ -101,6 +101,31 @@ bindings. A feed record and a Search result for the same Product can therefore
 carry different extension fields. Extensions for non-Product record types
 extend Common directly.
 
+To add the same Product field to both feed records and live Search results,
+declare both parents in the extension's profile entry:
+
+<!-- ucp:example schema=profile def=business_schema target=$.ucp.capabilities -->
+```json
+{
+  "com.example.marketplace.compliance": [{
+    "version": "2026-06-01",
+    "extends": [
+      "dev.ucp.shopping.catalog.feed",
+      "dev.ucp.shopping.catalog.search"
+    ],
+    "spec": "https://marketplace.example.com/ucp/compliance",
+    "schema": "https://marketplace.example.com/ucp/compliance.json"
+  }]
+}
+```
+
+In the extension schema, key the feed `record` shape under
+`dev.ucp.shopping.catalog.feed` and the `search_response` shape under
+`dev.ucp.shopping.catalog.search`. The feed shape adds the field to the
+record; the Search shape adds it to items in `products`. Both can reference
+one shared definition for the field. See
+[Extend More Than One Capability](../../extension-authoring.md#extend-more-than-one-capability).
+
 Catalog Feed defines two representation profiles:
 
 * `dev.ucp.shopping.catalog.jsonl`: One Product encoded as JavaScript
