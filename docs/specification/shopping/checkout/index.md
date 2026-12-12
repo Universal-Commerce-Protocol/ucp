@@ -1287,18 +1287,21 @@ Because `line_items[]` is flat, JSONPath targets (`messages[].path`,
 `policies[].applies_to`) address only the specific line they select; targeting
 a parent line does not automatically cover its components.
 
-In fulfillment and Order references (`fulfillment.methods[].line_item_ids`,
-`groups[].line_item_ids`, `available_methods[].line_item_ids`, and Order
-`expectations`, `events`, and `adjustments`), a Business **MAY** reference
-either parent or component IDs (for example, component IDs for split
-shipments). Within any single `methods[]`, `groups[]`, or `available_methods[]`
-entry, across sibling `methods[]` or sibling `groups[]` of the same method, or
-within a single Order expectation, event, or adjustment, a Business **MUST NOT**
-reference both a parent and its components. A `methods[]` entry **MAY**
-reference the parent while its nested `groups[]` reference components. On
-Checkout updates, Platforms **SHOULD** preserve Business-assigned
-`fulfillment.methods[].line_item_ids` unless intentionally reassigning
-fulfillment.
+In fulfillment and Order references, a Business **MAY** reference either parent
+or component IDs (for example, component IDs for split shipments), and
+**MUST NOT** double-count a bundle:
+
+* In `fulfillment.methods[]`, a method's `groups[]`, and Order
+  `fulfillment.expectations[]` (which partition current fulfillment), a Business
+  **MUST NOT** mix a parent with its components anywhere in the array.
+* In `available_methods[]`, Order `fulfillment.events[]`, and Order
+  `adjustments[]` (independent entries), a Business **MUST NOT** mix a parent
+  with its components within the same entry.
+
+A `methods[]` entry **MAY** reference the parent while its nested `groups[]`
+reference components. On Checkout updates, Platforms **SHOULD** preserve
+Business-assigned `fulfillment.methods[].line_item_ids` unless intentionally
+reassigning fulfillment.
 
 ##### Submission
 

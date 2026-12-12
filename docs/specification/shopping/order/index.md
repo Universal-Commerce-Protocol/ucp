@@ -84,10 +84,10 @@ Businesses **MUST** exclude line items carrying `parent_id` from Order
 from aggregate verification sums. In `fulfillment.expectations[]`,
 `fulfillment.events[]`, and `adjustments[]`, a Business **MAY** reference
 either parent or component line item IDs (for example, component IDs for split
-shipments), and **MUST NOT** reference both a parent and its components for the
-same expectation, event, or adjustment. Post-order derivation of a parent line's
-`quantity.fulfilled` and `status` from component fulfillment is outside the
-scope of this contract.
+shipments), and **MUST NOT** reference both a parent and its components across
+`fulfillment.expectations[]` or within a single event or adjustment. Post-order
+derivation of a parent line's `quantity.fulfilled` and `status` from component
+fulfillment is outside the scope of this contract.
 
 ### Fulfillment
 
