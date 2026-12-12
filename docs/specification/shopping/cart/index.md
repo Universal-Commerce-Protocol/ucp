@@ -213,9 +213,10 @@ does not exist, has expired, or was canceled.
 
 ### Update Cart
 
-Performs a full replacement of the cart session. The platform **MUST** send
+Performs a full replacement of the cart session. The Platform **MUST** send
 the entire cart resource. The provided resource replaces the existing cart
-state on the business side.
+state on the Business side. For `line_items`, Cart follows
+[Checkout's nested line item submission rules](../checkout/index.md#submission).
 
 * [REST Binding](rest.md#update-cart)
 * [MCP Binding](mcp.md#update_cart)
@@ -238,6 +239,9 @@ consistent data structures when converting a cart to a checkout session.
 {{ extension_schema_fields('ucp.json#/$defs/response_cart_schema', 'shopping/cart') }}
 
 ### Line Item
+
+The same nesting contract applies to cart and checkout. See
+[Nested Line Items](../checkout/index.md#nested-line-items) for bundle semantics.
 
 #### Line Item Create Request
 

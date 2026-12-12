@@ -76,6 +76,19 @@ Checkout's [`item.list_price`](../../overview/index.md#list-price) on Order
 lines. This is the value captured at Checkout, not recomputed from live
 Catalog; a Business that did not retain it omits it.
 
+**Nested line items.** Order `line_items[]` follows the `parent_id` containment
+and aggregate-exclusion contract in
+[Checkout Nested Line Items](../checkout/index.md#nested-line-items):
+Businesses **MUST** exclude line items carrying `parent_id` from Order
+`totals[]` (`subtotal`, `items_discount`), and Platforms **MUST** exclude them
+from aggregate verification sums. In `fulfillment.expectations[]`,
+`fulfillment.events[]`, and `adjustments[]`, a Business **MAY** reference
+either parent or component line item IDs (for example, component IDs for split
+shipments), and **MUST NOT** reference both a parent and its components across
+`fulfillment.expectations[]` or within a single event or adjustment. Post-order
+derivation of a parent line's `quantity.fulfilled` and `status` from component
+fulfillment is outside the scope of this contract.
+
 ### Fulfillment
 
 Fulfillment tracks how items are delivered to the buyer.
