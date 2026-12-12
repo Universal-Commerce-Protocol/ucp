@@ -316,6 +316,14 @@ Mandate claim of that name, and the input to the `checkout_hash` and
 `transaction_id` computation — the UCP Checkout JWT is that value. UCP does not
 define those claims; it defines only the value they are computed over.
 
+The value covers what the business signed before `complete`. Where
+[Payment Terms](terms.md) are in use that includes `selected_term_id` and the
+selected term's schedules, because selecting a term is a checkout update and
+the business signs the recomputed checkout. It does not cover the instruments
+submitted on `complete`, or each instrument's `amount` under
+[Split Payments](split-payments.md), so every payment mandate in one `complete`
+carries the same `transaction_id`.
+
 The Checkout JWT is a **derived representation, not a transmitted field** of
 the checkout. The checkout response continues to carry the checkout as plain
 JSON alongside the detached `ap2.merchant_authorization`, and nothing in this
@@ -515,6 +523,13 @@ embedded checkout and its `ap2.merchant_authorization`.
 
 This is the value used as the input to the `checkout_hash`
 computation defined by AP2 and Verifiable Intent.
+
+The reconstruction uses the `ap2.merchant_authorization` carried in the
+embedded checkout, not one the business signs again for the same terms.
+`ES256` signatures usually differ each time the same bytes are signed, so a
+second signature over an identical checkout gives a different signature
+segment, a different Checkout JWT and a different `checkout_hash` — and a
+mandate that is in fact valid would fail the comparison.
 
 **UCP Verification:**
 
