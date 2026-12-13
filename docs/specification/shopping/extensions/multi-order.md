@@ -125,22 +125,29 @@ All three are response-only. A Platform never sends them.
     * each group becomes one order, and one charge on each instrument that
         funds it.
 2. Complete Checkout **MUST** produce exactly the partition the Business last
-    returned. If the order set would differ in membership, quantities or group
-    totals, the Business **MUST NOT** accept the Complete Checkout. It returns
-    the current checkout with the new `order_groups` and a `recoverable` error
-    whose `path` is `$.order_groups`. The Buyer is never charged in a shape the
-    Platform did not show.
-3. After such a rejection, the error at `$.order_groups` **MUST** remain on the
-    checkout until the Platform's next Update Checkout. That Update is how the
-    Platform confirms it has shown the new groups to the Buyer; only then can
-    the checkout return to `ready_for_complete`.
+    returned. The Business **MUST NOT** complete a checkout at a partition that
+    differs in membership, quantities or group totals without first returning
+    that partition. The Buyer is never charged in a shape the Platform did not
+    show.
+3. When Complete Checkout would produce a partition different from the last
+    one returned, the Business **MUST NOT** complete. It returns the current
+    checkout with the recomputed `order_groups` and an `order_groups_changed`
+    warning with `presentation: "disclosure"` and `path: "$.order_groups"`. No
+    orders are created and nothing is charged. The checkout stays
+    `ready_for_complete` unless something else blocks it. The Platform renders
+    the disclosure and **MAY** then send a new Complete Checkout with a fresh
+    idempotency key, as
+    [Complete Checkout](../checkout/index.md#complete-checkout) requires for a
+    new operation. Rule 2 checks that request against the groups just returned.
 
 Rule 2 compares a Complete Checkout with what the Business last returned. It
 does not detect another write that lands between the Platform's last read and
 its Complete Checkout. This extension does not add a partition fingerprint to
 Complete Checkout: conditional writes on the checkout (`If-Match`, proposed in
 [#628](https://github.com/Universal-Commerce-Protocol/ucp/pull/628)) cover the
-whole checkout, groups included.
+whole checkout, groups included. #628 binds conditional writes for REST only
+and is planned for the `2027-03-30` milestone. On other transports, and on REST
+until #628 lands, rule 2 is the only guard.
 
 ### Completion and Payment
 
@@ -184,9 +191,13 @@ whole checkout, groups included.
     charges before Complete Checkout **SHOULD** say so in a warning with
     `presentation: "disclosure"` and `path: "$.order_groups"`, so the Platform
     renders it next to the groups. The `code` is the Business's choice.
-* **Partition changed.** The rejection in rule 2 of [Partition](#partition)
-    uses a `recoverable` error at `$.order_groups`. This extension does not yet
-    standardize its `code`; the examples below use `order_groups_changed`.
+* **Partition changed** (`order_groups_changed`): the partition changed after
+    the Platform last saw it. Rule 3 of [Partition](#partition) defines when
+    the Business returns it: a warning with `presentation: "disclosure"` and
+    `path: "$.order_groups"`, returned with the recomputed `order_groups`. As
+    with `totals_changed` in
+    [Food Checkout](../../food/checkout/index.md#warning-presentation), it is a
+    disclosure, not an error.
 
 ## Guidelines
 
@@ -196,8 +207,9 @@ whole checkout, groups included.
     Checkout whenever there is more than one group.
 * **MUST** map `orders[]` to groups by `group_id`, not by array position.
 * **MUST NOT** require `basis` or depend on its value.
-* After a rejected Complete Checkout, **MUST** show the new groups and send an
-    Update Checkout before completing again.
+* **MUST** render an `order_groups_changed` disclosure prominently, next to
+    the groups, and **MUST NOT** auto-dismiss it. A new Complete Checkout after
+    it uses a fresh idempotency key.
 
 ### Business
 
@@ -483,13 +495,14 @@ The update moves `li_2` from the $50 gift item to the $100 gift item. Only
     }
     ```
 
-### Complete rejected: the partition changed
+### Complete not taken: the partition changed
 
 The Platform last saw the groups in the update above, with a $4.50 fee. Before
 its Complete Checkout arrived, the Business changed the ticketing fee to $5.00,
-which changes `grp_sale`'s totals. The Business rejects the Complete Checkout,
-creates no orders, and returns the new groups. The Platform shows them and
-sends an Update Checkout before completing again.
+which changes `grp_sale`'s totals. The Business does not complete, creates no
+orders, and returns the new groups with an `order_groups_changed` disclosure.
+The checkout stays `ready_for_complete`: once the Platform has shown the
+disclosure, it can send a new Complete Checkout with a fresh idempotency key.
 
 === "Request"
 
@@ -523,7 +536,7 @@ sends an Update Checkout before completing again.
     {
       "ucp": { ... },
       "id": "chk_gala_1",
-      "status": "incomplete",
+      "status": "ready_for_complete",
       "currency": "USD",
       "line_items": [ ... ],
       "totals": [
@@ -562,11 +575,11 @@ sends an Update Checkout before completing again.
       ],
       "messages": [
         {
-          "type": "error",
+          "type": "warning",
           "code": "order_groups_changed",
           "path": "$.order_groups",
           "content": "The ticketing fee changed, so the ticket charge is now $155.00. Nothing was charged. Review both charges and confirm again.",
-          "severity": "recoverable"
+          "presentation": "disclosure"
         },
         {
           "type": "warning",
