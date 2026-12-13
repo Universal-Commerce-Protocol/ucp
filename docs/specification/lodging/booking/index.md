@@ -540,7 +540,10 @@ on terms other than those in the booking session it last returned to the
 Platform. The terms are each stay (dates, accommodation type, rate plan with its
 title and description, occupancy and totals), the root totals, the selected
 payment term with its schedules, and the policies. An extension that adds
-booked terms states which of its fields count.
+booked terms states which of its fields count. A field that only reports the
+current state of an unchanged term is not a change: a cancellation policy's
+`refundability` that reads `partially_refundable` because its free window has
+passed, with the same terms, is the same policy.
 
 If any of the terms changed, the Business returns the booking session with
 `status: requires_escalation`, the current terms, an error Message with
