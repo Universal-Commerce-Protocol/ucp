@@ -55,7 +55,7 @@ Capabilities operate at three access levels:
 | Level | Authentication | Example |
 | :---- | :------------- | :------ |
 | **Public** | None | Browse a public catalog |
-| **Agent-authenticated** | Platform credentials (`client_id` / `client_secret`) | Guest checkout, create a cart |
+| **Agent-authenticated** | Platform credentials | Guest checkout, create a cart |
 | **User-authenticated** | Platform credentials + user identity token | Saved addresses, full order history, personalized pricing |
 
 Identity linking bridges agent-authenticated to user-authenticated access: the
@@ -93,6 +93,17 @@ When the request is user-authenticated, a business **MAY** return the
 user's loyalty membership in `loyalty` (see [Loyalty](../extensions/loyalty.md)), saved
 payment instruments in `payment.instruments[]` (see [Checkout](../../shopping/checkout/index.md)), or
 buyer profile data in `buyer`, subject to the limits below.
+
+Scalar profile fields connected to the authenticated user, such as
+`buyer.email`, `buyer.phone_number`, `buyer.first_name`, and `buyer.last_name`,
+use their normal schema-defined values; the base buyer schema does not define
+separate selectable ids for email addresses or phone numbers. Fulfillment
+destination selection remains governed by the
+[Fulfillment](../../shopping/extensions/fulfillment.md) contract. Identity linking
+alone neither authorizes nor prohibits proactive disclosure of the precise address
+nor recipient-contact fields of an unselected saved fulfillment destination. Any
+such disclosure remains subject to the applicable response contract and the
+data-minimization guidance in this section.
 
 Businesses **MUST NOT** return stored user-specific state unless the request is
 user-authenticated and authorized for the operation. They **MUST** only return
@@ -341,11 +352,24 @@ Platforms evaluate each candidate entry from Step 1 through Steps 2
 and 3. An entry that fails either step (for example, because its metadata
 reports a different `issuer`) **MUST** be discarded and **MUST NOT**
 by itself cause discovery to fail. Platforms **MAY** also exclude entries
-for authorization servers at which they cannot act as a client (for
-example, because they hold no client registration there). Among the
-remaining entries, platforms **SHOULD** prefer array order, which
-expresses the business's preference. Discovery fails only when no entry
-remains.
+for authorization servers at which they cannot act as a client (see
+[Client Identity](#client-identity)). Among the remaining entries,
+platforms **SHOULD** prefer array order, which expresses the business's
+preference. Discovery fails only when no entry remains.
+
+### Client Identity
+
+This specification does not define client registration. A platform
+acts as an OAuth client of the business's authorization server using a
+client identity it has either registered out of band with that server
+or established through a client identification method the server
+advertises in its metadata — for example, Client ID Metadata Documents
+([draft-ietf-oauth-client-id-metadata-document](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document){ target="_blank" }),
+where `client_id` is an HTTPS URL at which the platform publishes its
+redirect URIs and public keys. Either way, the platform authenticates
+at the token endpoint with a method the server lists in
+`token_endpoint_auth_methods_supported` (see
+[For Platforms](#for-platforms)).
 
 ## Account Linking Flow
 
@@ -642,8 +666,31 @@ providers, IdPs **SHOULD** include relevant
 grant when available and the user has consented. Businesses
 **SHOULD NOT** auto-link accounts across IdPs by matching email or any
 other claim, and **SHOULD** require user-mediated linking (the user
-authenticating to the existing account) before merging identities. See
+authenticating to the existing account) before merging identities,
+except as permitted below. See
 [Security Considerations](#security-considerations).
+
+Businesses **MAY** resolve a grant to an existing account by matching
+`email` when all of the following hold: the business has independently
+established that the grant's issuer is the mailbox authority for the
+email's domain (for example, a consumer mailbox provider's own domain,
+where every account is a hosted mailbox); the grant asserts
+`email_verified` as the JSON boolean `true`; the existing account's
+address was verified by the business itself, not imported from an IdP
+claim; and neither the grant's `(iss, sub)` nor the account is already
+linked to a conflicting counterpart (for example, the account is
+already linked to a different `sub` from the same `iss`, or the grant's
+`(iss, sub)` is already linked to a different account). Once linked,
+the business **MUST** resolve that account by `(iss, sub)` and
+**MUST NOT** re-target the link on a later change to `email`.
+Businesses **SHOULD** notify the account holder when a link is created
+this way. The cross-IdP risks in
+[Security Considerations](#security-considerations) remain the
+business's to assess per domain, including the provider's
+address-recycling policy. DNS delegation per
+[draft-hardt-email-verification §3](https://www.ietf.org/archive/id/draft-hardt-email-verification-02.html#section-3){ target="_blank" }
+is one signal a business **MAY** consult when establishing authority;
+this specification does not define its evaluation.
 
 ### Chaining Errors at the Token Endpoint
 
@@ -1066,6 +1113,12 @@ field conveys the business's value prompt to the platform (e.g.,
   Businesses **SHOULD** require user-mediated linking — the user
   demonstrating control of the existing account via current-session
   authentication or equivalent — before merging accounts across IdPs.
+  The one exception is email matching as permitted in
+  [Business Token Issuance](#business-token-issuance), where the business
+  has independently established that the grant's issuer is the mailbox
+  authority for the email's domain. That exception narrows these risks
+  but does not remove them: address recycling or reassignment by the
+  mailbox provider remains the business's to assess per domain.
 
 ## Future Extensibility
 
@@ -1269,18 +1322,26 @@ https://agent.example.com/callback
 
 Platform validates `state` matches and `iss` equals the discovered `issuer`.
 
-**Step 5 — Token exchange.** Platform calls token endpoint:
+**Step 5 — Token exchange.** Platform calls the token endpoint,
+authenticating with `private_key_jwt`
+([RFC 7523 §2.2](https://datatracker.ietf.org/doc/html/rfc7523#section-2.2){ target="_blank" }):
 
 ```http
 POST https://merchant.example.com/oauth2/token
-Authorization: Basic <base64(client_id:client_secret)>
 Content-Type: application/x-www-form-urlencoded
 
 grant_type=authorization_code
 &code=<auth-code>
 &redirect_uri=https://agent.example.com/callback
 &code_verifier=<verifier>
+&client_id=platform-client-id
+&client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer
+&client_assertion=<signed-jwt>
 ```
+
+A public client would instead identify itself with `client_id` alone
+(no client assertion) and rely on PKCE as proof of possession of the
+authorization code (see [For Platforms](#for-platforms)).
 
 Business validates `code_verifier` against stored `code_challenge`, returns:
 

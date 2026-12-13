@@ -22,8 +22,7 @@
       "description": "Additional code provided for secure access of the booking. SHOULD be used alongside the unique identifier or confirmation number."
     },
     "permalink_url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "../../common/types/https_url.json",
       "description": "Permalink to access the booking directly on business's website."
     }
   }
