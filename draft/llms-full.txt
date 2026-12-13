@@ -12607,7 +12607,7 @@ Service-level discovery declares that a business supports ECP, but does not guar
 ```json
 {
     "id": "checkout_abc123",
-    "status": "open",
+    "status": "incomplete",
     "continue_url": "https://merchant.example.com/checkout/abc123",
     "ucp": {
         "version": "draft",
