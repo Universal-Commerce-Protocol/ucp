@@ -534,6 +534,21 @@ Performs a full replacement of the booking session resource. The platform is
 Final booking placement call. Invoked when payment has been collected and the
 user commits to finalize the reservation.
 
+Complete Booking Session is a command, not an update. It finalizes the booking
+session without changing its terms. A Business **MUST NOT** complete a booking
+on terms other than those in the booking session it last returned to the
+Platform. The terms are each stay (dates, accommodation type, rate plan with its
+title and description, occupancy and totals), the root totals, the selected
+payment term with its schedules, and the policies. An extension that adds
+booked terms states which of its fields count.
+
+If any of the terms changed, the Business returns the booking session with
+`status: requires_escalation`, the current terms, an error Message with
+`severity: "requires_buyer_review"` whose `path` selects what changed, and no
+`confirmation`. When the session returned `policies[]` before completion, a
+`completed` response **MUST** include the `policies[]` that govern the booked
+stay.
+
 {{ method_fields('complete_booking_session', 'lodging/rest.openapi.json', 'lodging/booking') }}
 
 ### Cancel Booking Session
