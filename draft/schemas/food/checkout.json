@@ -170,8 +170,7 @@
       "ucp_request": "omit"
     },
     "continue_url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json",
       "description": "URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.",
       "ucp_request": "omit"
     },
@@ -189,5 +188,5 @@
       "ucp_request": "omit"
     }
   },
-  "version": "2026-12-11"
+  "version": "2026-12-13"
 }

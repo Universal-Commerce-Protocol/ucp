@@ -51,9 +51,9 @@ Permalinks can also open native apps. A native app can register as a link handle
 
 Business browser endpoint configuration for shopping permalinks.
 
-| Name     | Type   | Requirement  | Description                                                                                                                                                                                                                  |
-| -------- | ------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| endpoint | string | **Required** | Absolute HTTPS browser endpoint with a non-empty authority and without userinfo, query, fragment, whitespace, backslashes, or trailing slash. Optional compact item path and query parameters are appended to this endpoint. |
+| Name     | Type                                                   | Requirement  | Description                                                                                                                                                                                                                  |
+| -------- | ------------------------------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| endpoint | [Https Url](/draft/specification/reference/#https-url) | **Required** | Absolute HTTPS browser endpoint with a non-empty authority and without userinfo, query, fragment, whitespace, backslashes, or trailing slash. Optional compact item path and query parameters are appended to this endpoint. |
 
 ## URL Shape and Route Binding
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "UCP Common Service",
     "description": "Canonical MCP/JSON-RPC interface for UCP Common services, including Ask and Location discovery. Schema references are logical pointers - actual payload shape is determined by negotiated capabilities.\n\n**Endpoint Resolution:** This spec defines methods only. The endpoint URL MUST be obtained from the Business's discovery profile at `/.well-known/ucp` under `services[\"dev.ucp.common\"][transport=mcp].endpoint`. The server entry below is a placeholder for tooling compatibility.",
-    "version": "2026-12-11"
+    "version": "2026-12-13"
   },
   "servers": [
     {
@@ -66,8 +66,7 @@
             ],
             "properties": {
               "profile": {
-                "type": "string",
-                "format": "uri",
+                "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json",
                 "description": "URL to the Platform's UCP profile document."
               }
             }

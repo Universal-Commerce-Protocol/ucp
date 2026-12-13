@@ -7453,7 +7453,7 @@ using its own inline UI. This is the standard, non-delegated flow.</p>
 to send <code>ec.window.open_request</code> when the buyer activates a link. When delegated:</p>
 <p><strong>Embedded Checkout responsibilities</strong>:</p>
 <ul>
-<li><strong>MUST</strong> send <code>ec.window.open_request</code> when the buyer activates a link
+<li><strong>MUST</strong> send <code>ec.window.open_request</code> when the buyer activates an HTTPS link
     presented by the business</li>
 </ul>
 <p><strong>Host responsibilities</strong>:</p>
@@ -7482,7 +7482,7 @@ additional metadata.</p>
 <li><strong>Direction:</strong> Embedded Checkout → Host</li>
 <li><strong>Type:</strong> Request</li>
 <li><strong>Payload:</strong><ul>
-<li><code>url</code> (string, uri, <strong>REQUIRED</strong>): The URL of the resource to present.</li>
+<li><code>url</code> (string, HTTPS URL, <strong>REQUIRED</strong>): The URL of the resource to present.</li>
 </ul>
 </li>
 </ul>
@@ -7682,7 +7682,7 @@ line items, totals, and buyer information.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -7739,7 +7739,7 @@ confirmation details.</p>
 </tr>
 <tr>
 <td style="text-align: left;">permalink_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">Permalink to access the order on merchant site.</td>
 </tr>
@@ -8042,7 +8042,7 @@ account, or wallet credential) available to the buyer.</p>
 </tr>
 <tr>
 <td style="text-align: left;">card_art</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">An optional URI to a rich image representing the card (e.g., card art provided by the issuer).</td>
 </tr>
@@ -8176,13 +8176,13 @@ App).</p>
 </tr>
 <tr>
 <td style="text-align: left;">spec</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL to human-readable specification document.</td>
 </tr>
 <tr>
 <td style="text-align: left;">schema</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL to the machine-readable definition for this entity. For payment handlers, this is a JSON Schema defining handler configuration, instrument, and credential shapes.</td>
 </tr>

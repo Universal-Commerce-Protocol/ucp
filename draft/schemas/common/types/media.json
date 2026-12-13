@@ -14,8 +14,7 @@
       "description": "Media type. Well-known values: `image`, `video`, `external_video`, `model_3d`. A Platform MUST NOT reject the containing object for an unrecognized value; it MAY present the item from `preview` and `name`, or omit it."
     },
     "url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "https_url.json",
       "description": "URL of the media resource the Platform renders; interpretation is specialized per `type`."
     },
     "name": {
@@ -49,8 +48,7 @@
       ],
       "properties": {
         "url": {
-          "type": "string",
-          "format": "uri",
+          "$ref": "https_url.json",
           "description": "URL of the preview image."
         },
         "width": {

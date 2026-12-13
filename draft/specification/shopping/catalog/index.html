@@ -5464,7 +5464,7 @@ media item they present as featured.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical product page URL.</td>
 </tr>
@@ -5581,7 +5581,7 @@ item they present as featured.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical variant page URL.</td>
 </tr>
@@ -5771,8 +5771,8 @@ intrinsic pixel dimensions. The <code>width</code> and <code>height</code> on <c
 response because it does not recognize a media item's <code>type</code>. It <strong>MAY</strong>
 present such an item from <code>preview</code> and <code>name</code>, or omit it. Recognizing a
 <code>type</code> only enables type-specific presentation.</p>
-<p>A Platform <strong>MAY</strong> refuse to load or embed a media URL that does not use the
-<code>https</code> scheme.</p>
+<p>A Platform <strong>MUST NOT</strong> load or embed a media URL that does not use the <code>https</code>
+scheme.</p>
 <p>A Platform selects a rendition from <code>sources</code> by <code>mime_type</code> and dimensions. A
 Business that provides <code>sources</code> <strong>SHOULD</strong> include the rendition at <code>url</code>.</p>
 <table>
@@ -5793,7 +5793,7 @@ Business that provides <code>sources</code> <strong>SHOULD</strong> include the 
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">URL of the media resource the Platform renders; interpretation is specialized per <code>type</code>.</td>
 </tr>
@@ -5854,7 +5854,7 @@ Business that provides <code>sources</code> <strong>SHOULD</strong> include the 
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">URL of the preview image.</td>
 </tr>
@@ -5890,7 +5890,7 @@ not select from <code>sources</code> loads <code>url</code> directly.</p>
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">A directly displayable image.</td>
 </tr>
@@ -5918,7 +5918,7 @@ renditions and manifests.</p>
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">A playable rendition of the video: a progressive file or an adaptive-streaming manifest.</td>
 </tr>
@@ -5971,7 +5971,7 @@ and <a href="../../embedded-protocol/#credentialless-iframes">Credentialless Ifr
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">The third-party player the Platform embeds. A video the Business serves as files from any origin, including a CDN, is <code>video</code>, not <code>external_video</code>.</td>
 </tr>
@@ -5998,7 +5998,7 @@ alternate formats such as glTF and USDZ.</p>
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">The primary model file (e.g. GLB).</td>
 </tr>
@@ -6175,7 +6175,7 @@ relative to the response root — <code>$.products[N]</code> for search and batc
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Optional link to the full policy document.</td>
 </tr>
@@ -6365,13 +6365,13 @@ examples).</p>
 </tr>
 <tr>
 <td style="text-align: left;">image_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL to a required visual element (e.g., warning symbol, energy class label).</td>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Reference URL for more information (e.g., regulatory site, registry entry, policy page).</td>
 </tr>

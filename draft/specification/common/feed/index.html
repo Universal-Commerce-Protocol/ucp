@@ -4671,7 +4671,7 @@ and the <a href="../../shopping/catalog/feed/">Shopping Catalog Feed</a> extensi
 <tbody>
 <tr>
 <td style="text-align: left;">endpoint</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">Absolute HTTPS URL from which a Platform fetches the feed list. The operator of this endpoint acts for the Business and may be the Business, its commerce platform, or a delegated feed publisher; the Business declares it in its profile.</td>
 </tr>
@@ -4869,7 +4869,7 @@ later than that of the snapshot it holds, unless it holds none.</p>
 </tr>
 <tr>
 <td style="text-align: left;">manifest</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">Absolute HTTPS URL of the feed's current manifest. Each snapshot has its own manifest URL, and the document at a manifest URL does not change once published. It may be on any HTTPS origin; it is trusted because the feed list obtained from the Business's declared <code>config.endpoint</code> returned it.</td>
 </tr>
@@ -4949,7 +4949,7 @@ carries no UCP request headers:</p>
 </span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w">      </span><span class="nt">&quot;digest&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:&quot;</span>
 </span><span id="__span-2-26"><a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="w">    </span><span class="p">},</span>
 </span><span id="__span-2-27"><a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w">    </span><span class="p">{</span>
-</span><span id="__span-2-28"><a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="w">      </span><span class="nt">&quot;url&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;part-00001.jsonl.gz&quot;</span><span class="p">,</span>
+</span><span id="__span-2-28"><a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="w">      </span><span class="nt">&quot;url&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/part-00001.jsonl.gz&quot;</span><span class="p">,</span>
 </span><span id="__span-2-29"><a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="w">      </span><span class="nt">&quot;digest&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sha-256=:d6wYF3+kJXsB1M2Hu1c0pV3xbFVQj4Kp0M4K0Zg2XqE=:&quot;</span>
 </span><span id="__span-2-30"><a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-2-31"><a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="w">  </span><span class="p">],</span>
@@ -4962,11 +4962,6 @@ carries no UCP request headers:</p>
 </span><span id="__span-2-38"><a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a><span class="w">  </span><span class="p">]</span>
 </span><span id="__span-2-39"><a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The second file's relative <code>url</code> resolves against the manifest URL
-<code>https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/manifest.json</code>
-per <a href="https://www.rfc-editor.org/rfc/rfc3986#section-5">RFC 3986</a> to
-<code>https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/part-00001.jsonl.gz</code>;
-files placed under the snapshot's path segment are as unguessable as it is.</p>
 <p>The Business <strong>MUST</strong> set the manifest's <code>id</code> and <code>context</code> equal to those of
 the feed list entry whose <code>manifest</code> URL served it. A Platform that finds a
 mismatch in either <strong>MUST NOT</strong> consume the snapshot.</p>
@@ -5106,12 +5101,10 @@ extensions.</p>
 <h3 id="file">File<a class="headerlink" href="#file" title="Permanent link">&para;</a></h3>
 <p>One file in a snapshot, encoded per the manifest's <code>format</code>. <code>files</code> is a
 flat list; a single file is a one-element list.</p>
-<p><code>url</code> is an absolute HTTPS URL or a reference that a Platform resolves
-relative to the manifest's URL per
-<a href="https://www.rfc-editor.org/rfc/rfc3986#section-5">RFC 3986</a>. Any origin is
-permitted. The Business <strong>MUST</strong> publish every file over HTTPS; a Platform
-<strong>MUST NOT</strong> dereference a file URL that resolves to a non-HTTPS URL and
-<strong>MUST</strong> treat that snapshot as incomplete.</p>
+<p><code>url</code> is the absolute HTTPS URL of the file. The Business <strong>MAY</strong> host files on
+any HTTPS origin and <strong>MUST</strong> publish every file at an absolute HTTPS URL. A
+Platform <strong>MUST NOT</strong> dereference a file <code>url</code> that is not an absolute HTTPS
+URL and <strong>MUST</strong> treat that snapshot as incomplete.</p>
 <p><code>digest</code> is an <a href="https://www.rfc-editor.org/rfc/rfc9530">RFC 9530</a>
 <code>Content-Digest</code> dictionary value, for example <code>sha-256=:BASE64:</code>, with the
 same syntax and meaning UCP uses for <code>Content-Digest</code> in signing: it hashes
@@ -5140,9 +5133,9 @@ authenticity derives from how the manifest URL was obtained (see
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Location of the file: an absolute HTTPS URL, or a reference relative to the manifest's URL. May be on any origin. File URLs SHOULD be immutable; mutable URLs require <code>digest</code> in every referring manifest.</td>
+<td style="text-align: left;">Absolute HTTPS URL of the file. May be on any HTTPS origin. File URLs SHOULD be immutable; mutable URLs require <code>digest</code> in every referring manifest.</td>
 </tr>
 <tr>
 <td style="text-align: left;">digest</td>

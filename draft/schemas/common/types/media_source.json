@@ -9,8 +9,7 @@
   ],
   "properties": {
     "url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "https_url.json",
       "description": "URL to this rendition's file or streaming manifest."
     },
     "mime_type": {

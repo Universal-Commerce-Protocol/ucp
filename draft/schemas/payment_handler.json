@@ -19,8 +19,7 @@
           "type": "object",
           "properties": {
             "schema": {
-              "type": "string",
-              "format": "uri",
+              "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json",
               "description": "URL to the machine-readable definition for this entity. For payment handlers, this is a JSON Schema defining handler configuration, instrument, and credential shapes."
             },
             "available_instruments": {

@@ -85,13 +85,11 @@
           "description": "Entity version in YYYY-MM-DD format."
         },
         "spec": {
-          "type": "string",
-          "format": "uri",
+          "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json",
           "description": "URL to human-readable specification document."
         },
         "schema": {
-          "type": "string",
-          "format": "uri",
+          "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json",
           "description": "URL to the machine-readable definition for this entity."
         },
         "id": {
@@ -286,8 +284,7 @@
                 "$ref": "#/$defs/version"
               },
               "additionalProperties": {
-                "type": "string",
-                "format": "uri"
+                "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json"
               }
             },
             "services": {

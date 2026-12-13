@@ -52,9 +52,9 @@ The endpoint is declared once, on this capability, and serves one feed list that
 
 Business feed endpoint configuration.
 
-| Name     | Type   | Requirement  | Description                                                                                                                                                                                                                                 |
-| -------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| endpoint | string | **Required** | Absolute HTTPS URL from which a Platform fetches the feed list. The operator of this endpoint acts for the Business and may be the Business, its commerce platform, or a delegated feed publisher; the Business declares it in its profile. |
+| Name     | Type                                                   | Requirement  | Description                                                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| endpoint | [Https Url](/draft/specification/reference/#https-url) | **Required** | Absolute HTTPS URL from which a Platform fetches the feed list. The operator of this endpoint acts for the Business and may be the Business, its commerce platform, or a delegated feed publisher; the Business declares it in its profile. |
 
 The Business **MAY** place `config.endpoint` on any HTTPS origin, and **MAY** have it operated by a party other than the one serving its service endpoint (a commerce platform or a delegated feed publisher). The operator acts for the Business, and the Business controls the delegation through its profile: changing or removing `config.endpoint` changes or revokes it.
 
@@ -142,7 +142,7 @@ A feed list entry: the Business's advertisement of one feed and a pointer to its
 | format       | [Reverse Domain Name](/draft/specification/reference/#reverse-domain-name) | **Required** | Copy of the referenced manifest's namespaced format identifier. Allows Platforms to skip unsupported formats before fetching the manifest.                                                                                                                                                                                                               |
 | interval     | string                                                                     | **Required** | Expected cadence between snapshots as an ISO 8601 duration (RFC 3339 Appendix A), e.g. `P1D`, `PT2H`. A positive duration. Advisory: it states the Business's intent, not a guarantee. Platforms are expected to poll no more often than the shortest interval among the feeds they consume unless the Business agrees otherwise.                        |
 | generated_at | string                                                                     | **Required** | Copy of the current manifest's `generated_at`. Strictly increasing per feed. A Platform compares it with the value of the snapshot it holds to decide whether to fetch the manifest.                                                                                                                                                                     |
-| manifest     | string                                                                     | **Required** | Absolute HTTPS URL of the feed's current manifest. Each snapshot has its own manifest URL, and the document at a manifest URL does not change once published. It may be on any HTTPS origin; it is trusted because the feed list obtained from the Business's declared `config.endpoint` returned it.                                                    |
+| manifest     | [Https Url](/draft/specification/reference/#https-url)                     | **Required** | Absolute HTTPS URL of the feed's current manifest. Each snapshot has its own manifest URL, and the document at a manifest URL does not change once published. It may be on any HTTPS origin; it is trusted because the feed list obtained from the Business's declared `config.endpoint` returned it.                                                    |
 | extends      | OneOf\[`string`, Array[string]\]                                           | Optional     | `id` of each base feed this supplemental feed extends: one or more other entries in this feed list, each of which itself carries no `extends`. Use an array to extend more than one base feed. Present only for a supplemental feed, whose records are applied to the base records with the same `id`. Absent for a feed that stands alone.              |
 
 ## Manifest
@@ -189,7 +189,7 @@ The manifest for the first feed in the [Feed List](#feed-list) example is at `ht
       "digest": "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:"
     },
     {
-      "url": "part-00001.jsonl.gz",
+      "url": "https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/part-00001.jsonl.gz",
       "digest": "sha-256=:d6wYF3+kJXsB1M2Hu1c0pV3xbFVQj4Kp0M4K0Zg2XqE=:"
     }
   ],
@@ -202,8 +202,6 @@ The manifest for the first feed in the [Feed List](#feed-list) example is at `ht
   ]
 }
 ```
-
-The second file's relative `url` resolves against the manifest URL `https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/manifest.json` per [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-5) to `https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/part-00001.jsonl.gz`; files placed under the snapshot's path segment are as unguessable as it is.
 
 The Business **MUST** set the manifest's `id` and `context` equal to those of the feed list entry whose `manifest` URL served it. A Platform that finds a mismatch in either **MUST NOT** consume the snapshot.
 
@@ -249,7 +247,7 @@ The document at a feed entry's `manifest` URL: a complete materialization of one
 
 One file in a snapshot, encoded per the manifest's `format`. `files` is a flat list; a single file is a one-element list.
 
-`url` is an absolute HTTPS URL or a reference that a Platform resolves relative to the manifest's URL per [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-5). Any origin is permitted. The Business **MUST** publish every file over HTTPS; a Platform **MUST NOT** dereference a file URL that resolves to a non-HTTPS URL and **MUST** treat that snapshot as incomplete.
+`url` is the absolute HTTPS URL of the file. The Business **MAY** host files on any HTTPS origin and **MUST** publish every file at an absolute HTTPS URL. A Platform **MUST NOT** dereference a file `url` that is not an absolute HTTPS URL and **MUST** treat that snapshot as incomplete.
 
 `digest` is an [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530) `Content-Digest` dictionary value, for example `sha-256=:BASE64:`, with the same syntax and meaning UCP uses for `Content-Digest` in signing: it hashes the raw body bytes of the response, before any decoding. The digest binds the expected bytes regardless of URL reuse. The Business **MUST** include `digest` for every file served at a mutable URL.
 
@@ -257,10 +255,10 @@ For immutable files, the Business **SHOULD** include `digest`, unless the servin
 
 One file in a snapshot. Encoded per the manifest's `format`.
 
-| Name   | Type   | Requirement  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------ | ------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| url    | string | **Required** | Location of the file: an absolute HTTPS URL, or a reference relative to the manifest's URL. May be on any origin. File URLs SHOULD be immutable; mutable URLs require `digest` in every referring manifest.                                                                                                                                                                                                                                                                       |
-| digest | string | Optional     | RFC 9530 `Content-Digest` dictionary value for the file's bytes as served, e.g. `sha-256=:BASE64:`. Same syntax UCP uses for `Content-Digest` in signing. Optional but recommended for immutable file URLs; required for mutable ones. A Platform MUST verify provided digests, including cached bytes, before treating the snapshot as complete; an unverifiable or mismatched digest leaves it incomplete. It is not a signature and does not establish who published the file. |
+| Name   | Type                                                   | Requirement  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------ | ------------------------------------------------------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| url    | [Https Url](/draft/specification/reference/#https-url) | **Required** | Absolute HTTPS URL of the file. May be on any HTTPS origin. File URLs SHOULD be immutable; mutable URLs require `digest` in every referring manifest.                                                                                                                                                                                                                                                                                                                             |
+| digest | string                                                 | Optional     | RFC 9530 `Content-Digest` dictionary value for the file's bytes as served, e.g. `sha-256=:BASE64:`. Same syntax UCP uses for `Content-Digest` in signing. Optional but recommended for immutable file URLs; required for mutable ones. A Platform MUST verify provided digests, including cached bytes, before treating the snapshot as complete; an unverifiable or mismatched digest leaves it incomplete. It is not a signature and does not establish who published the file. |
 
 ## Contextual Feeds
 

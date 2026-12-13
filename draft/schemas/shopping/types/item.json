@@ -39,9 +39,8 @@
       "ucp_request": "omit"
     },
     "image_url": {
-      "type": "string",
+      "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json",
       "description": "Product image URI.",
-      "format": "uri",
       "ucp_request": "omit"
     }
   }

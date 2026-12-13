@@ -4445,6 +4445,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#https-url" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HTTPS URL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#info-code_1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7967,6 +7978,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#https-url" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HTTPS URL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#info-code_1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -11157,7 +11179,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional; omitted in requests</td>
 <td style="text-align: left;">URL for cart handoff and session recovery. Enables sharing and human-in-the-loop flows.</td>
 </tr>
@@ -11285,7 +11307,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional; omitted in requests</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -11341,7 +11363,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">permalink_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">Permalink to access the order on merchant site.</td>
 </tr>
@@ -11536,7 +11558,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional; omitted in requests</td>
 <td style="text-align: left;">URL for booking handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -11664,7 +11686,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional; omitted in requests</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -12060,7 +12082,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">card_art</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">An optional URI to a rich image representing the card (e.g., card art provided by the issuer).</td>
 </tr>
@@ -12314,7 +12336,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for buyer handoff or session recovery.</td>
 </tr>
@@ -12391,6 +12413,10 @@ within the UCP.</p>
 </tbody>
 </table>
 <hr />
+<h3 id="https-url">HTTPS URL<a class="headerlink" href="#https-url" title="Permanent link">&para;</a></h3>
+<p>An absolute HTTPS URL. The scheme is case-insensitive.</p>
+<p><strong>Pattern:</strong> <code>^[hH][tT][tT][pP][sS]://</code></p>
+<hr />
 <h3 id="info-code_1">Info Code<a class="headerlink" href="#info-code_1" title="Permanent link">&para;</a></h3>
 <p>Info code identifying the type of informational message. Standard codes are defined in capability specifications (see examples) and have standardized semantics; freeform codes are permitted.</p>
 <hr />
@@ -12451,7 +12477,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">The actual URL pointing to the content to be displayed.</td>
 </tr>
@@ -12768,7 +12794,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">URL of the media resource the Platform renders; interpretation is specialized per <code>type</code>.</td>
 </tr>
@@ -12829,7 +12855,7 @@ within the UCP.</p>
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">URL of the preview image.</td>
 </tr>
@@ -12861,7 +12887,7 @@ within the UCP.</p>
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">The third-party player the Platform embeds. A video the Business serves as files from any origin, including a CDN, is <code>video</code>, not <code>external_video</code>.</td>
 </tr>
@@ -12887,7 +12913,7 @@ within the UCP.</p>
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">A directly displayable image.</td>
 </tr>
@@ -12913,7 +12939,7 @@ within the UCP.</p>
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">The primary model file (e.g. GLB).</td>
 </tr>
@@ -12951,7 +12977,7 @@ within the UCP.</p>
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">URL to this rendition's file or streaming manifest.</td>
 </tr>
@@ -13001,7 +13027,7 @@ within the UCP.</p>
 <tbody>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">A playable rendition of the video: a progressive file or an adaptive-streaming manifest.</td>
 </tr>
@@ -13172,13 +13198,13 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">image_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL to a required visual element (e.g., warning symbol, energy class label).</td>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Reference URL for more information (e.g., regulatory site, registry entry, policy page).</td>
 </tr>
@@ -13523,7 +13549,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Optional link to the full policy document.</td>
 </tr>
@@ -14422,7 +14448,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">tracking_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL to track this shipment (required if type != processing).</td>
 </tr>
@@ -14717,7 +14743,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">image_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional; omitted in requests</td>
 <td style="text-align: left;">Product image URI.</td>
 </tr>
@@ -14863,7 +14889,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">permalink_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">Permalink to access the order on merchant site.</td>
 </tr>
@@ -15008,7 +15034,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical product page URL.</td>
 </tr>
@@ -15452,7 +15478,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical variant page URL.</td>
 </tr>
@@ -15712,7 +15738,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">permalink_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Permalink to access the booking directly on business's website.</td>
 </tr>
@@ -16544,7 +16570,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">tracking_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">A URL to access or track the order on the business site.</td>
 </tr>
@@ -17160,7 +17186,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for cart handoff and session recovery. Enables sharing and human-in-the-loop flows.</td>
 </tr>
@@ -17282,7 +17308,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -17458,7 +17484,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -17598,7 +17624,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for booking handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -17726,7 +17752,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -17837,7 +17863,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">URL for the invisible device data collection surface.</td>
 </tr>
@@ -17881,7 +17907,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">URL for the buyer-facing 3DS challenge surface.</td>
 </tr>
@@ -17990,7 +18016,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -18123,7 +18149,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for booking handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -18244,7 +18270,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -18456,7 +18482,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -18590,7 +18616,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for booking handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -18798,7 +18824,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -18854,7 +18880,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">permalink_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">Permalink to access the order on merchant site.</td>
 </tr>
@@ -19055,7 +19081,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for booking handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -19295,7 +19321,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for cart handoff and session recovery. Enables sharing and human-in-the-loop flows.</td>
 </tr>
@@ -19411,7 +19437,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -19643,7 +19669,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for cart handoff and session recovery. Enables sharing and human-in-the-loop flows.</td>
 </tr>
@@ -19765,7 +19791,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -20113,7 +20139,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical variant page URL.</td>
 </tr>
@@ -20285,7 +20311,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical product page URL.</td>
 </tr>
@@ -20395,7 +20421,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical variant page URL.</td>
 </tr>
@@ -20573,7 +20599,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical product page URL.</td>
 </tr>
@@ -20671,7 +20697,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical product page URL.</td>
 </tr>
@@ -21161,7 +21187,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -21345,7 +21371,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Optional link to the full policy document.</td>
 </tr>
@@ -21407,7 +21433,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Optional link to the full policy document.</td>
 </tr>
@@ -21640,7 +21666,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for cart handoff and session recovery. Enables sharing and human-in-the-loop flows.</td>
 </tr>
@@ -21756,7 +21782,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -21812,7 +21838,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">permalink_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">Permalink to access the order on merchant site.</td>
 </tr>
@@ -22007,7 +22033,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical variant page URL.</td>
 </tr>
@@ -22191,7 +22217,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical variant page URL.</td>
 </tr>
@@ -22369,7 +22395,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical product page URL.</td>
 </tr>
@@ -22467,7 +22493,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical product page URL.</td>
 </tr>
@@ -22565,7 +22591,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Canonical product page URL.</td>
 </tr>
@@ -22941,7 +22967,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Optional link to the full policy document.</td>
 </tr>
@@ -22979,7 +23005,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Optional link to the full policy document.</td>
 </tr>
@@ -23077,7 +23103,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for cart handoff and session recovery. Enables sharing and human-in-the-loop flows.</td>
 </tr>
@@ -23193,7 +23219,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -23249,7 +23275,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">permalink_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">Permalink to access the order on merchant site.</td>
 </tr>
@@ -23361,7 +23387,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Optional link to the full policy document.</td>
 </tr>
@@ -23489,7 +23515,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for booking handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -23613,7 +23639,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -23743,7 +23769,7 @@ within the UCP.</p>
 </tr>
 <tr>
 <td style="text-align: left;">continue_url</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL for checkout handoff and session recovery. MUST be provided when status is requires_escalation. See specification for format and availability requirements.</td>
 </tr>
@@ -23861,7 +23887,7 @@ and responses.</p>
 </tr>
 <tr>
 <td style="text-align: left;">supported_versions</td>
-<td style="text-align: left;">Map[string, string]</td>
+<td style="text-align: left;">Map[string, <a href="/draft/specification/reference/#https-url">Https Url</a>]</td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Previous protocol versions this business supports, mapped to profile URIs. Businesses that support older protocol versions SHOULD advertise each version and link to its profile. Each URI points to a complete, self-contained profile for that version. When omitted, only <code>version</code> is supported.</td>
 </tr>
@@ -24198,13 +24224,13 @@ different required fields in each context.</p>
 </tr>
 <tr>
 <td style="text-align: left;">spec</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">URL to human-readable specification document.</td>
 </tr>
 <tr>
 <td style="text-align: left;">schema</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
 <td style="text-align: left;">URL to the machine-readable definition for this entity. For capabilities and extensions, this is a JSON Schema defining payload and configuration types.</td>
 </tr>
@@ -24249,13 +24275,13 @@ different required fields in each context.</p>
 </tr>
 <tr>
 <td style="text-align: left;">spec</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL to human-readable specification document.</td>
 </tr>
 <tr>
 <td style="text-align: left;">schema</td>
-<td style="text-align: left;">string</td>
+<td style="text-align: left;"><a href="/draft/specification/reference/#https-url">Https Url</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">URL to the machine-readable definition for this entity. For capabilities and extensions, this is a JSON Schema defining payload and configuration types.</td>
 </tr>
