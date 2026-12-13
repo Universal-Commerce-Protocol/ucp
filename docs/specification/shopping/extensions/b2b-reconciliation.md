@@ -140,7 +140,13 @@ A receipt records one delivery from the Buyer's side. The Buyer authors it.
   line's `quantity.fulfilled`.
 - A line's **accepted quantity** is the sum of its `accepted` values. The
   Order's **accepted value** is the sum, over lines, of accepted quantity times
-  the line's `item.price`.
+  the line's `item.price`, plus the line's settlement when it counts.
+- A line's **settlement** is the `total` of each `completed` Order adjustment
+  that settles only that line's price by measurement: one `line_items[]` entry
+  for the line, with `quantity: 0` and a `measure` (catch weight, as in the
+  Order capability). It counts only once the line's accepted quantity equals
+  its `quantity.total`. Otherwise it is left out, and a Business that bills it
+  gets a hold.
 - Goods are **received in full** when, for every line with
   `quantity.total` above 0, accepted plus rejected equals `quantity.total`.
 
@@ -201,7 +207,10 @@ the other party's name opens nothing.
 All rounding is half to even, in minor units.
 
 - **Line invoice.** For each line, the billed quantity in whole units times
-  `item.price`, summed over the invoice's lines.
+  `item.price`, plus the line's settlement if no earlier non-void invoice
+  already included it, summed over the invoice's lines. One cut at a nominal
+  14 lb and $16.49/lb (`item.price` 23086) settled at 13.57 lb (adjustment
+  `-709`) expects 22377.
 - **Schedule invoice, before goods are received in full.** The schedule's
   `amount`, as accepted.
 - **`on_shipment` schedule, before goods are received in full.** The
