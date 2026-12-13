@@ -5242,9 +5242,10 @@ does not exist, has expired, or was canceled.</p>
 <li><a href="mcp/#get_cart">MCP Binding</a></li>
 </ul>
 <h3 id="update-cart">Update Cart<a class="headerlink" href="#update-cart" title="Permanent link">&para;</a></h3>
-<p>Performs a full replacement of the cart session. The platform <strong>MUST</strong> send
+<p>Performs a full replacement of the cart session. The Platform <strong>MUST</strong> send
 the entire cart resource. The provided resource replaces the existing cart
-state on the business side.</p>
+state on the Business side. For <code>line_items</code>, Cart follows
+<a href="../checkout/#submission">Checkout's nested line item submission rules</a>.</p>
 <ul>
 <li><a href="rest/#update-cart">REST Binding</a></li>
 <li><a href="mcp/#update_cart">MCP Binding</a></li>
@@ -5310,6 +5311,8 @@ consistent data structures when converting a cart to a checkout session.</p>
 </tbody>
 </table>
 <h3 id="line-item">Line Item<a class="headerlink" href="#line-item" title="Permanent link">&para;</a></h3>
+<p>The same nesting contract applies to cart and checkout. See
+<a href="../checkout/#nested-line-items">Nested Line Items</a> for bundle semantics.</p>
 <h4 id="line-item-create-request">Line Item Create Request<a class="headerlink" href="#line-item-create-request" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -5368,7 +5371,7 @@ consistent data structures when converting a cart to a checkout session.</p>
 <td style="text-align: left;">parent_id</td>
 <td style="text-align: left;">string</td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Parent line item identifier for any nested structures.</td>
+<td style="text-align: left;">Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying <code>parent_id</code> are ignored in update requests.</td>
 </tr>
 </tbody>
 </table>
@@ -5411,7 +5414,7 @@ consistent data structures when converting a cart to a checkout session.</p>
 <td style="text-align: left;">parent_id</td>
 <td style="text-align: left;">string</td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Parent line item identifier for any nested structures.</td>
+<td style="text-align: left;">Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying <code>parent_id</code> are ignored in update requests.</td>
 </tr>
 </tbody>
 </table>

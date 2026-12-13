@@ -5342,6 +5342,18 @@ ordering increment does not prevent recording an actual picked weight of
 Checkout's <a href="../../overview/#list-price"><code>item.list_price</code></a> on Order
 lines. This is the value captured at Checkout, not recomputed from live
 Catalog; a Business that did not retain it omits it.</p>
+<p><strong>Nested line items.</strong> Order <code>line_items[]</code> follows the <code>parent_id</code> containment
+and aggregate-exclusion contract in
+<a href="../checkout/#nested-line-items">Checkout Nested Line Items</a>:
+Businesses <strong>MUST</strong> exclude line items carrying <code>parent_id</code> from Order
+<code>totals[]</code> (<code>subtotal</code>, <code>items_discount</code>), and Platforms <strong>MUST</strong> exclude them
+from aggregate verification sums. In <code>fulfillment.expectations[]</code>,
+<code>fulfillment.events[]</code>, and <code>adjustments[]</code>, a Business <strong>MAY</strong> reference
+either parent or component line item IDs (for example, component IDs for split
+shipments), and <strong>MUST NOT</strong> reference both a parent and its components across
+<code>fulfillment.expectations[]</code> or within a single event or adjustment. Post-order
+derivation of a parent line's <code>quantity.fulfilled</code> and <code>status</code> from component
+fulfillment is outside the scope of this contract.</p>
 <h3 id="fulfillment">Fulfillment<a class="headerlink" href="#fulfillment" title="Permanent link">&para;</a></h3>
 <p>Fulfillment tracks how items are delivered to the buyer.</p>
 <h4 id="expectations">Expectations<a class="headerlink" href="#expectations" title="Permanent link">&para;</a></h4>
@@ -5552,7 +5564,7 @@ fulfillment:</p>
 <td style="text-align: left;">parent_id</td>
 <td style="text-align: left;">string</td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Parent line item identifier for any nested structures.</td>
+<td style="text-align: left;">Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from order aggregate totals.</td>
 </tr>
 </tbody>
 </table>

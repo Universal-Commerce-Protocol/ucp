@@ -40,6 +40,8 @@ All order lifecycle arithmetic over quantities operates on sale-basis step count
 
 **List price.** Businesses **MAY** surface a snapshot of the originating Checkout's [`item.list_price`](https://ucp.dev/draft/specification/overview/#list-price) on Order lines. This is the value captured at Checkout, not recomputed from live Catalog; a Business that did not retain it omits it.
 
+**Nested line items.** Order `line_items[]` follows the `parent_id` containment and aggregate-exclusion contract in [Checkout Nested Line Items](https://ucp.dev/draft/specification/shopping/checkout/#nested-line-items): Businesses **MUST** exclude line items carrying `parent_id` from Order `totals[]` (`subtotal`, `items_discount`), and Platforms **MUST** exclude them from aggregate verification sums. In `fulfillment.expectations[]`, `fulfillment.events[]`, and `adjustments[]`, a Business **MAY** reference either parent or component line item IDs (for example, component IDs for split shipments), and **MUST NOT** reference both a parent and its components across `fulfillment.expectations[]` or within a single event or adjustment. Post-order derivation of a parent line's `quantity.fulfilled` and `status` from component fulfillment is outside the scope of this contract.
+
 ### Fulfillment
 
 Fulfillment tracks how items are delivered to the buyer.
@@ -124,7 +126,7 @@ Line items reflect what was purchased at checkout and their current state.
 | quantity  | [Order Line Item Quantity](#order-line-item-quantity)            | **Required** | Tracks the line item's original, current active, and fulfilled quantities. All three values use the same inherited `item.quantity_unit`. When `item.quantity_unit` is absent on an authoritative order response, each step is one whole item (`each`) under the shared default. |
 | totals    | Array\[[Total Response](/draft/specification/reference/#total)\] | **Required** | Line item totals breakdown.                                                                                                                                                                                                                                                     |
 | status    | string                                                           | **Required** | Derived status: removed if quantity.total == 0, fulfilled if quantity.total > 0 and quantity.fulfilled == quantity.total, partial if quantity.total > 0 and quantity.fulfilled > 0, otherwise processing. **Enum:** `processing`, `partial`, `fulfilled`, `removed`             |
-| parent_id | string                                                           | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                          |
+| parent_id | string                                                           | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from order aggregate totals.                                                                                                                             |
 
 #### Order Line Item Quantity
 

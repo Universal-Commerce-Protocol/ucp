@@ -5111,7 +5111,7 @@ distinct total types:</p>
 <tbody>
 <tr>
 <td><code>items_discount</code></td>
-<td>Discounts allocated to line items (<code>$.line_items[*]</code>)</td>
+<td>Discounts allocated to top-level line items (<code>$.line_items[*]</code>, without <code>parent_id</code>)</td>
 </tr>
 <tr>
 <td><code>discount</code></td>
@@ -5119,9 +5119,16 @@ distinct total types:</p>
 </tr>
 </tbody>
 </table>
-<p><strong>Determining the type:</strong> If a discount has <code>allocations</code> pointing to line
-items, it contributes to <code>items_discount</code>. Discounts without allocations, or
-with allocations to shipping/fees, contribute to <code>discount</code>.</p>
+<p><strong>Determining the type:</strong> If a discount has <code>allocations</code> pointing to top-level
+line items, it contributes to <code>items_discount</code>. Discounts without allocations,
+or with allocations to shipping/fees, contribute to <code>discount</code>.</p>
+<p><code>discounts.applied[]</code> reflects discounts accounted for in top-level <code>totals[]</code>.
+Businesses <strong>MUST</strong> target <code>discounts.applied[].allocations</code> to top-level line
+items (lines without <code>parent_id</code>) or order-level totals only, and <strong>MUST NOT</strong>
+include component-level discounts from a component's <code>totals[]</code> in
+<code>discounts.applied[]</code> (those are already reflected in the parent's <code>subtotal</code>;
+any checkout discount or code applying to a bundle allocates to the parent line
+item).</p>
 <table>
 <thead>
 <tr>
@@ -5141,7 +5148,11 @@ with allocations to shipping/fees, contribute to <code>discount</code>.</p>
 </tbody>
 </table>
 <p><strong>Invariant:</strong> <code>totals[type=items_discount].amount</code> equals
-<code>sum(line_items[].totals[type=items_discount].amount)</code>.</p>
+<code>sum(line_items[].totals[type=items_discount].amount)</code>, summed over top-level
+lines (lines without <code>parent_id</code>) only — because line items carrying
+<code>parent_id</code> are a breakdown of their parent, Businesses and Platforms
+<strong>MUST NOT</strong> count them in <code>totals[type=items_discount]</code> (see
+<a href="../../checkout/#nested-line-items">Nested Line Items</a>).</p>
 <p>The <code>discounts.applied</code> array shows <strong>what</strong> was applied. The <code>totals[]</code> and
 <code>line_items[].totals[]</code> show <strong>where</strong> and <strong>how much</strong>.</p>
 <p><strong>Amount convention:</strong> Discount amounts in <code>discounts.applied</code> are positive

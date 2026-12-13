@@ -9094,6 +9094,8 @@ This object MUST be one of the following types: [Checkout](/draft/specification/
 
 Performs a full replacement of the checkout resource. The platform is **REQUIRED** to send the entire checkout resource containing any data updates to write-only data fields. The resource provided in the request will replace the existing checkout session state on the business side. This general replacement rule does not apply during `complete_in_progress` because Update Checkout is not permitted; see [Accepted completion](#accepted-completion) for the frozen operation contract.
 
+For `line_items`, see [Nested Line Items — Submission](#submission).
+
 **Inputs**
 
 | Name        | Type                                                                    | Requirement  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -9257,7 +9259,7 @@ Platform-emitted referral and conversion-event context — campaign identifiers,
 | id        | string                                               | Optional     |                                                                                                                                                                                                                                                                                                                                                          |
 | item      | [Item](/draft/specification/shopping/checkout/#item) | **Required** |                                                                                                                                                                                                                                                                                                                                                          |
 | quantity  | integer                                              | **Required** | Always an integer step count. On Platform requests, steps use the item's Business-authoritative sale basis; omitting `item.quantity_unit` makes no assertion and does not imply `each`. On Business responses, `item.quantity_unit` describes the basis; if absent, it encodes the `each` machine identity (`C62`, 0) and `quantity` counts whole items. |
-| parent_id | string                                               | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                                                                   |
+| parent_id | string                                               | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.                                                                                                                                            |
 
 #### Line Item
 
@@ -9267,7 +9269,163 @@ Platform-emitted referral and conversion-event context — campaign identifiers,
 | item      | [Item](/draft/specification/shopping/checkout/#item)             | **Required** |                                                                                                                                                                                                                                                                                                                                                          |
 | quantity  | integer                                                          | **Required** | Always an integer step count. On Platform requests, steps use the item's Business-authoritative sale basis; omitting `item.quantity_unit` makes no assertion and does not imply `each`. On Business responses, `item.quantity_unit` describes the basis; if absent, it encodes the `each` machine identity (`C62`, 0) and `quantity` counts whole items. |
 | totals    | Array\[[Total Response](/draft/specification/reference/#total)\] | **Required** | Line item totals breakdown.                                                                                                                                                                                                                                                                                                                              |
-| parent_id | string                                                           | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                                                                   |
+| parent_id | string                                                           | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.                                                                                                                                            |
+
+#### Nested Line Items
+
+`line_items[]` is flat. A line item carrying `parent_id` is a component of the line item with that `id`; the parent and its components together form a bundle — one purchasable unit, priced as a whole, composed of individually identifiable products. `parent_id` denotes Business-composed, non-additive bundle containment; Buyer-selectable additive add-ons (such as warranties or optional accessories) are out of scope for `parent_id`.
+
+In a Business response, the Business **MUST** set `parent_id` to reference the `id` of a different top-level line item in the same `line_items[]` array, and **MUST NOT** nest deeper than one level (a line item carrying `parent_id` **MUST NOT** be referenced as another line item's `parent_id`). If a Platform receives a Business response with an invalid nesting graph (an unresolvable `parent_id`, a self-reference, or nesting deeper than one level), the Platform **MUST NOT** treat that line as an additive top-level charge and **MUST NOT** autonomously complete the checkout; the Platform **SHOULD** reject the checkout or escalate to the Buyer via `continue_url` unless the session is canceled or abandoned.
+
+When displaying components, Platforms **SHOULD** group them under their parent unless the display surface does not support grouping, in which case Platforms **MUST NOT** present component totals as separate additive charges alongside the parent.
+
+A component's `quantity` is the total quantity across all units of the parent bundle.
+
+Components describe what the Buyer receives, not what the Buyer additionally pays. Component `totals[]` are an informational breakdown of the parent's `totals[]`, never additive to them — the same containment contract that governs [sub-lines](#sub-lines-lines) within a totals entry.
+
+A Business **MAY** leave component `totals[]` empty or zero (`item.price` `0`) for unpriced components (such as opaque fixed-price kits or `$0` included items; standalone comparison values **MAY** use `item.list_price`). When a Business populates non-zero component totals, component `totals[type=total].amount` values **SHOULD** sum to the bundle parent's `totals[type=subtotal].amount` unless rounding or unallocated pricing prevents an exact partition. Platforms **MUST NOT** treat component `totals[]` as additive or substitute them for parent or checkout `totals[]`.
+
+For example, a Business may discount an individual component and apply an additional discount to the bundle. The component's discounted total contributes to the bundle subtotal; the bundle discount then reduces that subtotal.
+
+Aggregation over `line_items[]` counts top-level lines (lines without `parent_id`) only. Businesses **MUST** exclude line items carrying `parent_id` from checkout `subtotal` and `items_discount`; Platforms **MUST** exclude them from any verification sum over `line_items[]`.
+
+##### Referencing
+
+Because `line_items[]` is flat, JSONPath targets (`messages[].path`, `policies[].applies_to`) address only the specific line they select; targeting a parent line does not automatically cover its components.
+
+In fulfillment and Order references, a Business **MAY** reference either parent or component IDs (for example, component IDs for split shipments), and **MUST NOT** double-count a bundle:
+
+- A Business **MUST NOT** mix a parent with its components anywhere across `fulfillment.methods[]` and `available_methods[]` together, anywhere within a method's `groups[]`, or anywhere within Order `fulfillment.expectations[]`. `methods[]` and `available_methods[]` share one granularity so Platforms can reassign `line_item_ids` from `available_methods[]` into `methods[]`.
+- Within a single Order `fulfillment.events[]` or `adjustments[]` entry, a Business **MUST NOT** mix a parent with its components.
+
+A `methods[]` entry **MAY** reference the parent while its nested `groups[]` reference components. On Checkout updates, Platforms **SHOULD** preserve Business-assigned `fulfillment.methods[].line_item_ids` unless intentionally reassigning fulfillment.
+
+##### Submission
+
+Update operations perform a full replacement of `line_items[]`. Platforms **SHOULD** send top-level line items (lines without `parent_id`) only, unless echoing `line_items[]` from a prior response. Businesses **MUST** ignore schema-valid line items carrying `parent_id` on update and **MUST NOT** reject an otherwise valid request solely because they appear. The Business is authoritative for bundle composition and returns the resulting component structure in every response.
+
+Bundles are formed in one of two directions, both converging on the same steady state:
+
+| Formation | Platform sends                         | Business returns                               |
+| --------- | -------------------------------------- | ---------------------------------------------- |
+| Expand    | The bundle product as one line item    | The parent plus its components                 |
+| Merge     | The constituent products as line items | A parent whose components are those line items |
+
+After the first response, subsequent requests address the parent: its `id` and `quantity` are the handle for the bundle. Platforms **SHOULD** preserve the parent's `id` on updates unless replacing or removing the bundle, and Businesses **MUST** accept a returned parent's `id` and `item.id` on subsequent updates (including for dynamically merged bundles). Multiple top-level parent lines (with distinct `id`s) **MAY** share the same `item.id` (for example, when a promotion splits a quantity across paid and discounted lines), each with its own components; the Business remains authoritative for splitting or coalescing lines on every response. Sending a returned parent `id` is an update handle, not a guarantee that line `id`s remain stable across responses — in particular, a Business **MAY** reassign component `id`s whenever it recomposes a bundle, so Platforms **SHOULD NOT** key cross-request state off component `id`s.
+
+##### Example
+
+A two-component bundle. Components break down the parent's amounts; the checkout-level `subtotal` counts the parent only.
+
+```json
+{
+  "ucp": { "version": "draft", "status": "success", "payment_handlers": {} },
+  "id": "chk_abc123",
+  "status": "incomplete",
+  "currency": "USD",
+  "line_items": [
+    {
+      "id": "li_kit",
+      "item": { "id": "prod_starter_kit", "title": "Coffee Starter Kit", "price": 5300 },
+      "quantity": 1,
+      "totals": [
+        { "type": "subtotal", "amount": 5300 },
+        { "type": "items_discount", "display_text": "Bundle Savings", "amount": -500 },
+        { "type": "total", "amount": 4800 }
+      ]
+    },
+    {
+      "id": "li_mug",
+      "parent_id": "li_kit",
+      "item": { "id": "prod_mug", "title": "Ceramic Mug", "price": 2000 },
+      "quantity": 1,
+      "totals": [
+        { "type": "subtotal", "amount": 2000 },
+        { "type": "items_discount", "amount": -200 },
+        { "type": "total", "amount": 1800 }
+      ]
+    },
+    {
+      "id": "li_beans",
+      "parent_id": "li_kit",
+      "item": { "id": "prod_beans", "title": "House Blend, 1kg", "price": 3500 },
+      "quantity": 1,
+      "totals": [
+        { "type": "subtotal", "amount": 3500 },
+        { "type": "total", "amount": 3500 }
+      ]
+    }
+  ],
+  "totals": [
+    { "type": "subtotal", "display_text": "Subtotal", "amount": 5300 },
+    { "type": "items_discount", "display_text": "Item Discounts", "amount": -500 },
+    { "type": "total", "display_text": "Total", "amount": 4800 }
+  ],
+  "links": []
+}
+```
+
+Component totals sum to the bundle subtotal: `1800 + 3500 == 5300`. The mug's `200` discount is already reflected in that subtotal. The additional bundle discount gives `5300 - 500 == 4800`; the checkout counts the parent only. When the [Discount extension](https://ucp.dev/draft/specification/shopping/extensions/discount/index.md) is active, `discounts.applied[]` attributes the `500` bundle discount on `li_kit` (shown as `-500` in `totals[]`); the mug's `200` discount is a component breakdown already reflected in `li_kit`'s `subtotal` and does not appear in `discounts.applied[]`.
+
+Raising the bundle quantity. The Platform sends the parent only:
+
+```json
+{
+  "line_items": [
+    { "id": "li_kit", "item": { "id": "prod_starter_kit" }, "quantity": 2 }
+  ]
+}
+```
+
+The Business returns the recomposed bundle:
+
+```json
+{
+  "ucp": { "version": "draft", "status": "success", "payment_handlers": {} },
+  "id": "chk_abc123",
+  "status": "incomplete",
+  "currency": "USD",
+  "line_items": [
+    {
+      "id": "li_kit",
+      "item": { "id": "prod_starter_kit", "title": "Coffee Starter Kit", "price": 5300 },
+      "quantity": 2,
+      "totals": [
+        { "type": "subtotal", "amount": 10600 },
+        { "type": "items_discount", "display_text": "Bundle Savings", "amount": -1000 },
+        { "type": "total", "amount": 9600 }
+      ]
+    },
+    {
+      "id": "li_mug",
+      "parent_id": "li_kit",
+      "item": { "id": "prod_mug", "title": "Ceramic Mug", "price": 2000 },
+      "quantity": 2,
+      "totals": [
+        { "type": "subtotal", "amount": 4000 },
+        { "type": "items_discount", "amount": -400 },
+        { "type": "total", "amount": 3600 }
+      ]
+    },
+    {
+      "id": "li_beans",
+      "parent_id": "li_kit",
+      "item": { "id": "prod_beans", "title": "House Blend, 1kg", "price": 3500 },
+      "quantity": 2,
+      "totals": [
+        { "type": "subtotal", "amount": 7000 },
+        { "type": "total", "amount": 7000 }
+      ]
+    }
+  ],
+  "totals": [
+    { "type": "subtotal", "display_text": "Subtotal", "amount": 10600 },
+    { "type": "items_discount", "display_text": "Item Discounts", "amount": -1000 },
+    { "type": "total", "display_text": "Total", "amount": 9600 }
+  ],
+  "links": []
+}
+```
 
 ### Link
 
@@ -9464,19 +9622,21 @@ If the computed sum does not match the `type: "total"` entry, the platform MUST 
 
 #### Well-Known Types
 
-| Type             | Sign | Default label  | Meaning                                 |
-| ---------------- | ---- | -------------- | --------------------------------------- |
-| `subtotal`       | +    | Subtotal       | Sum of line item prices                 |
-| `discount`       | −    | Discount       | Order or line-item level discount       |
-| `items_discount` | −    | Item Discounts | Rollup of line-item discounts           |
-| `fulfillment`    | +    | Shipping       | Shipping, delivery, or pickup charges   |
-| `tax`            | +    | Tax            | Tax charges                             |
-| `fee`            | +    | Fee            | Fees and surcharges                     |
-| `total`          | =    | Total          | Authoritative grand total (exactly one) |
+| Type             | Sign | Default label  | Meaning                                                   |
+| ---------------- | ---- | -------------- | --------------------------------------------------------- |
+| `subtotal`       | +    | Subtotal       | Sum of line item prices; nested components excluded       |
+| `discount`       | −    | Discount       | Order or line-item level discount                         |
+| `items_discount` | −    | Item Discounts | Rollup of line-item discounts; nested components excluded |
+| `fulfillment`    | +    | Shipping       | Shipping, delivery, or pickup charges                     |
+| `tax`            | +    | Tax            | Tax charges                                               |
+| `fee`            | +    | Fee            | Fees and surcharges                                       |
+| `total`          | =    | Total          | Authoritative grand total (exactly one)                   |
 
 When `display_text` is provided, platforms MUST use it. When omitted on a well-known type, platforms SHOULD use the default label above. The sign convention for well-known types is schema-enforced: subtractive types (discount, items_discount) MUST have negative amounts; additive types (subtotal, fulfillment, tax, fee) MUST have non-negative amounts.
 
 The `type` field is an open string — businesses MAY use values beyond the well-known set. Unknown types MUST include `display_text` (schema-enforced) and the sign on the amount is self-describing.
+
+Sums over `line_items[]` count top-level lines (lines without `parent_id`) only. Because lines carrying `parent_id` are a breakdown of their parent, Businesses **MUST NOT** include them in `subtotal` or `items_discount`, and Platforms **MUST NOT** include them in verification sums over `line_items[]` (see [Nested Line Items](#nested-line-items)).
 
 #### Repeating Types
 
@@ -14102,7 +14262,7 @@ Retrieves the latest state of a cart session. Returns `not_found` if the cart do
 
 ### Update Cart
 
-Performs a full replacement of the cart session. The platform **MUST** send the entire cart resource. The provided resource replaces the existing cart state on the business side.
+Performs a full replacement of the cart session. The Platform **MUST** send the entire cart resource. The provided resource replaces the existing cart state on the Business side. For `line_items`, Cart follows [Checkout's nested line item submission rules](https://ucp.dev/draft/specification/shopping/checkout/#submission).
 
 - [REST Binding](https://ucp.dev/draft/specification/shopping/cart/rest/#update-cart)
 - [MCP Binding](https://ucp.dev/draft/specification/shopping/cart/mcp/#update_cart)
@@ -14133,6 +14293,8 @@ UCP metadata for cart responses. No payment handlers needed pre-checkout.
 
 ### Line Item
 
+The same nesting contract applies to cart and checkout. See [Nested Line Items](https://ucp.dev/draft/specification/shopping/checkout/#nested-line-items) for bundle semantics.
+
 #### Line Item Create Request
 
 | Name     | Type                                                 | Requirement  | Description                                                                                                                                                                                                                                                                                                                                              |
@@ -14147,7 +14309,7 @@ UCP metadata for cart responses. No payment handlers needed pre-checkout.
 | id        | string                                               | Optional     |                                                                                                                                                                                                                                                                                                                                                          |
 | item      | [Item](/draft/specification/shopping/checkout/#item) | **Required** |                                                                                                                                                                                                                                                                                                                                                          |
 | quantity  | integer                                              | **Required** | Always an integer step count. On Platform requests, steps use the item's Business-authoritative sale basis; omitting `item.quantity_unit` makes no assertion and does not imply `each`. On Business responses, `item.quantity_unit` describes the basis; if absent, it encodes the `each` machine identity (`C62`, 0) and `quantity` counts whole items. |
-| parent_id | string                                               | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                                                                   |
+| parent_id | string                                               | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.                                                                                                                                            |
 
 #### Line Item
 
@@ -14157,7 +14319,7 @@ UCP metadata for cart responses. No payment handlers needed pre-checkout.
 | item      | [Item](/draft/specification/shopping/cart/#item)                 | **Required** |                                                                                                                                                                                                                                                                                                                                                          |
 | quantity  | integer                                                          | **Required** | Always an integer step count. On Platform requests, steps use the item's Business-authoritative sale basis; omitting `item.quantity_unit` makes no assertion and does not imply `each`. On Business responses, `item.quantity_unit` describes the basis; if absent, it encodes the `each` machine identity (`C62`, 0) and `quantity` counts whole items. |
 | totals    | Array\[[Total Response](/draft/specification/reference/#total)\] | **Required** | Line item totals breakdown.                                                                                                                                                                                                                                                                                                                              |
-| parent_id | string                                                           | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                                                                   |
+| parent_id | string                                                           | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.                                                                                                                                            |
 
 #### Item
 
@@ -19829,6 +19991,8 @@ All order lifecycle arithmetic over quantities operates on sale-basis step count
 
 **List price.** Businesses **MAY** surface a snapshot of the originating Checkout's [`item.list_price`](https://ucp.dev/draft/specification/overview/#list-price) on Order lines. This is the value captured at Checkout, not recomputed from live Catalog; a Business that did not retain it omits it.
 
+**Nested line items.** Order `line_items[]` follows the `parent_id` containment and aggregate-exclusion contract in [Checkout Nested Line Items](https://ucp.dev/draft/specification/shopping/checkout/#nested-line-items): Businesses **MUST** exclude line items carrying `parent_id` from Order `totals[]` (`subtotal`, `items_discount`), and Platforms **MUST** exclude them from aggregate verification sums. In `fulfillment.expectations[]`, `fulfillment.events[]`, and `adjustments[]`, a Business **MAY** reference either parent or component line item IDs (for example, component IDs for split shipments), and **MUST NOT** reference both a parent and its components across `fulfillment.expectations[]` or within a single event or adjustment. Post-order derivation of a parent line's `quantity.fulfilled` and `status` from component fulfillment is outside the scope of this contract.
+
 ### Fulfillment
 
 Fulfillment tracks how items are delivered to the buyer.
@@ -19913,7 +20077,7 @@ Line items reflect what was purchased at checkout and their current state.
 | quantity  | [Order Line Item Quantity](#order-line-item-quantity)            | **Required** | Tracks the line item's original, current active, and fulfilled quantities. All three values use the same inherited `item.quantity_unit`. When `item.quantity_unit` is absent on an authoritative order response, each step is one whole item (`each`) under the shared default. |
 | totals    | Array\[[Total Response](/draft/specification/reference/#total)\] | **Required** | Line item totals breakdown.                                                                                                                                                                                                                                                     |
 | status    | string                                                           | **Required** | Derived status: removed if quantity.total == 0, fulfilled if quantity.total > 0 and quantity.fulfilled == quantity.total, partial if quantity.total > 0 and quantity.fulfilled > 0, otherwise processing. **Enum:** `processing`, `partial`, `fulfilled`, `removed`             |
-| parent_id | string                                                           | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                          |
+| parent_id | string                                                           | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from order aggregate totals.                                                                                                                             |
 
 #### Order Line Item Quantity
 
@@ -22432,19 +22596,21 @@ The Platform can now render: "Store Card 5% Off: -$2.50 *(verified at purchase)*
 
 Applied discounts are reflected in the core cart or checkout fields using two distinct total types:
 
-| Total Type       | When to Use                                               |
-| ---------------- | --------------------------------------------------------- |
-| `items_discount` | Discounts allocated to line items (`$.line_items[*]`)     |
-| `discount`       | Order-level discounts (shipping, fees, flat order amount) |
+| Total Type       | When to Use                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `items_discount` | Discounts allocated to top-level line items (`$.line_items[*]`, without `parent_id`) |
+| `discount`       | Order-level discounts (shipping, fees, flat order amount)                            |
 
-**Determining the type:** If a discount has `allocations` pointing to line items, it contributes to `items_discount`. Discounts without allocations, or with allocations to shipping/fees, contribute to `discount`.
+**Determining the type:** If a discount has `allocations` pointing to top-level line items, it contributes to `items_discount`. Discounts without allocations, or with allocations to shipping/fees, contribute to `discount`.
+
+`discounts.applied[]` reflects discounts accounted for in top-level `totals[]`. Businesses **MUST** target `discounts.applied[].allocations` to top-level line items (lines without `parent_id`) or order-level totals only, and **MUST NOT** include component-level discounts from a component's `totals[]` in `discounts.applied[]` (those are already reflected in the parent's `subtotal`; any checkout discount or code applying to a bundle allocates to the parent line item).
 
 | Discount Type        | Where Reflected                            |
 | -------------------- | ------------------------------------------ |
 | Line-item discount   | `line_items[].totals[type=items_discount]` |
 | Order-level discount | `totals[type=discount]`                    |
 
-**Invariant:** `totals[type=items_discount].amount` equals `sum(line_items[].totals[type=items_discount].amount)`.
+**Invariant:** `totals[type=items_discount].amount` equals `sum(line_items[].totals[type=items_discount].amount)`, summed over top-level lines (lines without `parent_id`) only — because line items carrying `parent_id` are a breakdown of their parent, Businesses and Platforms **MUST NOT** count them in `totals[type=items_discount]` (see [Nested Line Items](https://ucp.dev/draft/specification/shopping/checkout/#nested-line-items)).
 
 The `discounts.applied` array shows **what** was applied. The `totals[]` and `line_items[].totals[]` show **where** and **how much**.
 
@@ -23455,7 +23621,7 @@ Line item extended with the options its variant can be bought through and the on
 | item                        | [Item](/draft/specification/shopping/checkout/#item)                                                   | **Required** |                                                                                                                                                                                                                                                                                                                                                          |
 | quantity                    | integer                                                                                                | **Required** | Always an integer step count. On Platform requests, steps use the item's Business-authoritative sale basis; omitting `item.quantity_unit` makes no assertion and does not imply `each`. On Business responses, `item.quantity_unit` describes the basis; if absent, it encodes the `each` machine identity (`C62`, 0) and `quantity` counts whole items. |
 | totals                      | Array\[[Total](/draft/specification/reference/#total)\]                                                | **Required** | Line item totals breakdown.                                                                                                                                                                                                                                                                                                                              |
-| parent_id                   | string                                                                                                 | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                                                                   |
+| parent_id                   | string                                                                                                 | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.                                                                                                                                            |
 | purchase_options            | Array\[[Purchase Option](/draft/specification/shopping/extensions/purchase-options/#purchase-option)\] | Optional     | The ways this line's variant can be bought, priced for this cart or checkout. The selected option's price is the line's `item.price`; the others are indicative.                                                                                                                                                                                         |
 | selected_purchase_option_id | string                                                                                                 | Optional     | ID of the selected purchase option, one of `purchase_options[].id`. The Business selects the default where the Platform made no choice, and reports any change it makes with a `purchase_option_changed` warning.                                                                                                                                        |
 
@@ -37747,7 +37913,7 @@ ______________________________________________________________________
 | item      | [Item](/draft/specification/reference/#shopping-types-item) | **Required**                                        |                                                                                                                                                                                                                                                                                                                                                          |
 | quantity  | integer                                                     | **Required**                                        | Always an integer step count. On Platform requests, steps use the item's Business-authoritative sale basis; omitting `item.quantity_unit` makes no assertion and does not imply `each`. On Business responses, `item.quantity_unit` describes the basis; if absent, it encodes the `each` machine identity (`C62`, 0) and `quantity` counts whole items. |
 | totals    | Array\[[Total](/draft/specification/reference/#total)\]     | **Required**; omitted in requests                   | Line item totals breakdown.                                                                                                                                                                                                                                                                                                                              |
-| parent_id | string                                                      | Optional; omitted on create                         | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                                                                   |
+| parent_id | string                                                      | Optional; omitted on create                         | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.                                                                                                                                            |
 
 ______________________________________________________________________
 
@@ -37791,7 +37957,7 @@ ______________________________________________________________________
 | quantity  | [Order Line Item Quantity](#order-line-item-quantity)       | **Required** | Tracks the line item's original, current active, and fulfilled quantities. All three values use the same inherited `item.quantity_unit`. When `item.quantity_unit` is absent on an authoritative order response, each step is one whole item (`each`) under the shared default. |
 | totals    | Array\[[Total](/draft/specification/reference/#total)\]     | **Required** | Line item totals breakdown.                                                                                                                                                                                                                                                     |
 | status    | string                                                      | **Required** | Derived status: removed if quantity.total == 0, fulfilled if quantity.total > 0 and quantity.fulfilled == quantity.total, partial if quantity.total > 0 and quantity.fulfilled > 0, otherwise processing. **Enum:** `processing`, `partial`, `fulfilled`, `removed`             |
-| parent_id | string                                                      | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                          |
+| parent_id | string                                                      | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from order aggregate totals.                                                                                                                             |
 
 #### Order Line Item Quantity
 
@@ -39776,7 +39942,7 @@ Line item extended with the options its variant can be bought through and the on
 | item                        | [Item](/draft/specification/reference/#shopping-types-item)                                | **Required** |                                                                                                                                                                                                                                                                                                                                                          |
 | quantity                    | integer                                                                                    | **Required** | Always an integer step count. On Platform requests, steps use the item's Business-authoritative sale basis; omitting `item.quantity_unit` makes no assertion and does not imply `each`. On Business responses, `item.quantity_unit` describes the basis; if absent, it encodes the `each` machine identity (`C62`, 0) and `quantity` counts whole items. |
 | totals                      | Array\[[Total](/draft/specification/reference/#total)\]                                    | **Required** | Line item totals breakdown.                                                                                                                                                                                                                                                                                                                              |
-| parent_id                   | string                                                                                     | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                                                                   |
+| parent_id                   | string                                                                                     | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.                                                                                                                                            |
 | purchase_options            | Array\[[Purchase Option](/draft/specification/reference/#shopping-types-purchase-option)\] | Optional     | The ways this line's variant can be bought, priced for this cart or checkout. The selected option's price is the line's `item.price`; the others are indicative.                                                                                                                                                                                         |
 | selected_purchase_option_id | string                                                                                     | Optional     | ID of the selected purchase option, one of `purchase_options[].id`. The Business selects the default where the Platform made no choice, and reports any change it makes with a `purchase_option_changed` warning.                                                                                                                                        |
 
@@ -39791,7 +39957,7 @@ Order line extended with the purchase option it was bought through.
 | quantity        | [Order Line Item with Purchase Option Quantity](#order-line-item-with-purchase-option-quantity) | **Required** | Tracks the line item's original, current active, and fulfilled quantities. All three values use the same inherited `item.quantity_unit`. When `item.quantity_unit` is absent on an authoritative order response, each step is one whole item (`each`) under the shared default.                               |
 | totals          | Array\[[Total](/draft/specification/reference/#total)\]                                         | **Required** | Line item totals breakdown.                                                                                                                                                                                                                                                                                   |
 | status          | string                                                                                          | **Required** | Derived status: removed if quantity.total == 0, fulfilled if quantity.total > 0 and quantity.fulfilled == quantity.total, partial if quantity.total > 0 and quantity.fulfilled > 0, otherwise processing. **Enum:** `processing`, `partial`, `fulfilled`, `removed`                                           |
-| parent_id       | string                                                                                          | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                        |
+| parent_id       | string                                                                                          | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from order aggregate totals.                                                                                                                                                           |
 | purchase_option | [Purchase Option](/draft/specification/reference/#shopping-types-purchase-option)               | Optional     | The purchase option selected for this line, as it stood at checkout: a historical record, unchanged if the catalog option later changes, whose `id` need not still resolve. Its `price` is the line's `item.price`; its `schedules` are the recurring orders agreed to. Absent when the variant carried none. |
 
 #### Order Line Item with Purchase Option Quantity

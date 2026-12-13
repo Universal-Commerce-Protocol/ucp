@@ -161,7 +161,7 @@ Retrieves the latest state of a cart session. Returns `not_found` if the cart do
 
 ### Update Cart
 
-Performs a full replacement of the cart session. The platform **MUST** send the entire cart resource. The provided resource replaces the existing cart state on the business side.
+Performs a full replacement of the cart session. The Platform **MUST** send the entire cart resource. The provided resource replaces the existing cart state on the Business side. For `line_items`, Cart follows [Checkout's nested line item submission rules](https://ucp.dev/draft/specification/shopping/checkout/#submission).
 
 - [REST Binding](https://ucp.dev/draft/specification/shopping/cart/rest/#update-cart)
 - [MCP Binding](https://ucp.dev/draft/specification/shopping/cart/mcp/#update_cart)
@@ -192,6 +192,8 @@ UCP metadata for cart responses. No payment handlers needed pre-checkout.
 
 ### Line Item
 
+The same nesting contract applies to cart and checkout. See [Nested Line Items](https://ucp.dev/draft/specification/shopping/checkout/#nested-line-items) for bundle semantics.
+
 #### Line Item Create Request
 
 | Name     | Type                                                 | Requirement  | Description                                                                                                                                                                                                                                                                                                                                              |
@@ -206,7 +208,7 @@ UCP metadata for cart responses. No payment handlers needed pre-checkout.
 | id        | string                                               | Optional     |                                                                                                                                                                                                                                                                                                                                                          |
 | item      | [Item](/draft/specification/shopping/checkout/#item) | **Required** |                                                                                                                                                                                                                                                                                                                                                          |
 | quantity  | integer                                              | **Required** | Always an integer step count. On Platform requests, steps use the item's Business-authoritative sale basis; omitting `item.quantity_unit` makes no assertion and does not imply `each`. On Business responses, `item.quantity_unit` describes the basis; if absent, it encodes the `each` machine identity (`C62`, 0) and `quantity` counts whole items. |
-| parent_id | string                                               | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                                                                   |
+| parent_id | string                                               | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.                                                                                                                                            |
 
 #### Line Item
 
@@ -216,7 +218,7 @@ UCP metadata for cart responses. No payment handlers needed pre-checkout.
 | item      | [Item](/draft/specification/shopping/cart/#item)                 | **Required** |                                                                                                                                                                                                                                                                                                                                                          |
 | quantity  | integer                                                          | **Required** | Always an integer step count. On Platform requests, steps use the item's Business-authoritative sale basis; omitting `item.quantity_unit` makes no assertion and does not imply `each`. On Business responses, `item.quantity_unit` describes the basis; if absent, it encodes the `each` machine identity (`C62`, 0) and `quantity` counts whole items. |
 | totals    | Array\[[Total Response](/draft/specification/reference/#total)\] | **Required** | Line item totals breakdown.                                                                                                                                                                                                                                                                                                                              |
-| parent_id | string                                                           | Optional     | Parent line item identifier for any nested structures.                                                                                                                                                                                                                                                                                                   |
+| parent_id | string                                                           | Optional     | Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.                                                                                                                                            |
 
 #### Item
 
