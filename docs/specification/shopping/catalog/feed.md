@@ -199,7 +199,7 @@ restricted to footwear. It declares both `dev.ucp.common.feed` and
   "expires_at": "2026-09-29T06:10:00Z",
   "files": [
     {
-      "url": "part-00000.jsonl.gz",
+      "url": "https://merchant.example.com/feeds/ca-fr-cad/20260922T061000Z/part-00000.jsonl.gz",
       "digest": "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:"
     }
   ]
@@ -300,7 +300,7 @@ The supplemental manifest repeats `extends`, `context`, and
   "expires_at": "2026-09-23T10:00:00Z",
   "files": [
     {
-      "url": "part-00000.jsonl.gz",
+      "url": "https://merchant.example.com/feeds/ca-en-cad/20260922T100000Z/part-00000.jsonl.gz",
       "digest": "sha-256=:AvfSa2lpX4dC8ex6Favv/LqBMclrorhzofoWCswgQ/w=:"
     }
   ]
@@ -473,7 +473,7 @@ follow:
   "expires_at": "2026-10-05T00:00:00Z",
   "files": [
     {
-      "url": "part-00000.jsonl.gz",
+      "url": "https://merchant.example.com/feeds/us-en-usd-compliance/3f9c2a7e-5b41-4d8e-9c0a-1e6f7b2d8a54/part-00000.jsonl.gz",
       "digest": "sha-256=:kP3xg2v7R6Yq1uHt9cLm4nBw8sDf0aJe5oZi2yXr7Vc=:"
     }
   ]
