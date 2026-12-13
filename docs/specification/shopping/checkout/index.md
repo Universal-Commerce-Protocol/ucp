@@ -1107,6 +1107,20 @@ without changing its purchase terms. Changes to those terms **MUST** happen
 through Update Checkout before completion. This invariant ensures that the act
 of placing an order cannot also change what the Buyer authorized.
 
+A Business **MUST NOT** start a payment in response to a Complete Checkout
+request unless the Checkout is `ready_for_complete` when the request is
+received. A request that repeats an earlier Complete Checkout with its
+original idempotency key is a retry of that operation, not a new request,
+and returns the original response. For a new Complete Checkout request
+received when the Checkout is not `ready_for_complete`, the Business
+**MUST** leave the Checkout unchanged and return the current Checkout with
+an error Message that names what blocks completion.
+
+A Business **MUST NOT** report a Checkout as `ready_for_complete` while a
+payment started by an earlier Complete Checkout request for that Checkout
+is pending or of unknown outcome, or has succeeded and has not been voided
+or reversed.
+
 The response is the checkout object:
 
 * When completion finishes synchronously, `status` is `completed` and the
