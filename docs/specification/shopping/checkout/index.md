@@ -1291,12 +1291,13 @@ In fulfillment and Order references, a Business **MAY** reference either parent
 or component IDs (for example, component IDs for split shipments), and
 **MUST NOT** double-count a bundle:
 
-* In `fulfillment.methods[]`, a method's `groups[]`, and Order
-  `fulfillment.expectations[]` (which partition current fulfillment), a Business
-  **MUST NOT** mix a parent with its components anywhere in the array.
-* In `available_methods[]`, Order `fulfillment.events[]`, and Order
-  `adjustments[]` (independent entries), a Business **MUST NOT** mix a parent
-  with its components within the same entry.
+* A Business **MUST NOT** mix a parent with its components anywhere across
+  `fulfillment.methods[]` and `available_methods[]` together, anywhere within a
+  method's `groups[]`, or anywhere within Order `fulfillment.expectations[]`.
+  `methods[]` and `available_methods[]` share one granularity so Platforms can
+  reassign `line_item_ids` from `available_methods[]` into `methods[]`.
+* Within a single Order `fulfillment.events[]` or `adjustments[]` entry, a
+  Business **MUST NOT** mix a parent with its components.
 
 A `methods[]` entry **MAY** reference the parent while its nested `groups[]`
 reference components. On Checkout updates, Platforms **SHOULD** preserve
