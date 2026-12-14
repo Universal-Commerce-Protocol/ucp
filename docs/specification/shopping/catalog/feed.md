@@ -93,10 +93,13 @@ conforming to the schemas of the capabilities declared in the manifest's
 `ucp.capabilities`.
 
 Extensions can add record fields, manifest fields, or both; a manifest-only
-extension does not need to declare a record schema. Record enrichment
-preserves the shape and identity of Product and its nested Variants.
-Applicability to Catalog Feed does not automatically make added fields
-applicable to live Search or Lookup; those capabilities need explicit
+extension does not need to declare a record schema. An extension of Catalog
+Feed keys its schema additions on `dev.ucp.shopping.catalog.feed`, using the
+`record` and `manifest` shapes (see
+[Schema Resolution Convention](../../overview/index.md#schema-resolution-convention)).
+Record enrichment preserves the shape and identity of Product and its nested
+Variants. Applicability to Catalog Feed does not automatically make added
+fields applicable to live Search or Lookup; those capabilities need explicit
 bindings. A feed record and a Search result for the same Product can therefore
 carry different extension fields. Extensions for non-Product record types
 extend Common directly.
