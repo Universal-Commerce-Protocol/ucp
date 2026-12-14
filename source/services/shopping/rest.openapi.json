@@ -655,16 +655,10 @@
             "$ref": "#/components/parameters/ucp_agent"
           },
           {
-            "$ref": "#/components/parameters/accept"
-          },
-          {
             "$ref": "#/components/parameters/accept_language"
           },
           {
             "$ref": "#/components/parameters/accept_encoding"
-          },
-          {
-            "$ref": "#/components/parameters/content_type"
           }
         ],
         "requestBody": {
@@ -701,7 +695,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "../../schemas/shopping/order_modification.json#/$defs/create_response"
+                  "oneOf": [
+                    {
+                      "$ref": "../../schemas/shopping/order_modification.json#/$defs/create_response"
+                    },
+                    {
+                      "$ref": "../../schemas/common/types/error_response.json"
+                    }
+                  ]
                 }
               }
             }
@@ -823,16 +824,10 @@
             "$ref": "#/components/parameters/ucp_agent"
           },
           {
-            "$ref": "#/components/parameters/accept"
-          },
-          {
             "$ref": "#/components/parameters/accept_language"
           },
           {
             "$ref": "#/components/parameters/accept_encoding"
-          },
-          {
-            "$ref": "#/components/parameters/content_type"
           }
         ],
         "responses": {
@@ -947,9 +942,6 @@
             "$ref": "#/components/parameters/ucp_agent"
           },
           {
-            "$ref": "#/components/parameters/accept"
-          },
-          {
             "$ref": "#/components/parameters/accept_language"
           },
           {
@@ -960,9 +952,6 @@
           },
           {
             "$ref": "#/components/parameters/original_idempotency_key"
-          },
-          {
-            "$ref": "#/components/parameters/content_type"
           }
         ],
         "responses": {
@@ -1083,16 +1072,10 @@
             "$ref": "#/components/parameters/ucp_agent"
           },
           {
-            "$ref": "#/components/parameters/accept"
-          },
-          {
             "$ref": "#/components/parameters/accept_language"
           },
           {
             "$ref": "#/components/parameters/accept_encoding"
-          },
-          {
-            "$ref": "#/components/parameters/content_type"
           }
         ],
         "requestBody": {
