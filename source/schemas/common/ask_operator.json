@@ -5,7 +5,7 @@
   "title": "Operator Extension",
   "description": "Extends Common Ask with Business operator support and conversation state. Operator work requires separate authorization and consent.",
   "$defs": {
-    "escalation": {
+    "escalation_request": {
       "title": "Escalation Request",
       "description": "Requests operator support, not permission to act.",
       "type": "object",
@@ -18,7 +18,7 @@
         }
       }
     },
-    "context": {
+    "operator_context": {
       "title": "Operator Context",
       "description": "Optional, provisional Platform-provided hints. Absence means unknown or not provided. Hints are not consent or authority.",
       "allOf": [
@@ -43,11 +43,11 @@
           "type": "object",
           "properties": {
             "escalate": {
-              "$ref": "#/$defs/escalation",
+              "$ref": "#/$defs/escalation_request",
               "description": "Requests operator support, with or without a query or conversation id."
             },
             "context": {
-              "$ref": "#/$defs/context"
+              "$ref": "#/$defs/operator_context"
             }
           }
         }

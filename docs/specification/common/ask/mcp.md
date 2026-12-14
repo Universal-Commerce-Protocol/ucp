@@ -89,9 +89,20 @@ counterpart of the HTTP `Idempotency-Key` header. A Platform **SHOULD** include
 a fresh `meta["idempotency-key"]` on each logical submission, including a
 first turn without `id`, and reuse it only to retry that identical request; a
 read needs no key, and a read that reuses one can return a stale cached
-result. A cached result is returned only to the extent the current request is
-authorized to access it; see [Conversation](index.md#conversation) for the
-retry contract.
+result (see [Conversation](index.md#conversation)). When present, the Business
+**MUST**:
+
+1. Store the key with the result for at least 24 hours.
+2. Return the cached result for a duplicate key whose request payload matches
+   the original, without appending a second turn or starting a second
+   conversation, and only to the extent the current request is authorized to
+   access it.
+3. Return JSON-RPC error `-32000` if the key is reused with a mismatched
+   request payload.
+
+See
+[Message Signatures - Replay Protection](../../signatures.md#replay-protection)
+for the full payload-matching contract.
 
 ## Tools
 
@@ -242,6 +253,7 @@ Turn 1, response — the Business issues a conversation identifier:
         }
       },
       "id": "conv_9a3f2e7b",
+      "query_id": "ent_01",
       "expires_at": "2026-06-22T18:30:00Z",
       "entries": [
         {
@@ -301,6 +313,7 @@ Turn 2, response:
         }
       },
       "id": "conv_9a3f2e7b",
+      "query_id": "ent_03",
       "expires_at": "2026-06-22T18:30:00Z",
       "entries": [
         {
@@ -351,8 +364,9 @@ earlier read. The read appends nothing, so it needs no idempotency key.
 
 === "Response"
 
-    Response — both sides of turn 2, with the answer's entry `id` unchanged from
-    the turn 2 response; nothing newer is recorded yet:
+    Response - both sides of turn 2, with the query and answer entry `id`s
+    matching the turn 2 response (`query_id` and `entries[0].id`); nothing newer
+    is recorded yet:
 
     <!-- ucp:example schema=common/ask def=ask_response op=read direction=response extract=$.result.structuredContent -->
     ```json

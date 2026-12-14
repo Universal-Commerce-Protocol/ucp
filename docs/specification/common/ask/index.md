@@ -85,8 +85,8 @@ they select what an `ask` call does:
   [Conversation](#conversation)). A nonempty `query` always selects a
   submission, even when `pagination` is also present; the Business ignores
   `pagination` on a submission.
-* **Read** - a nonempty `id` without `query` reads the conversation's retained
-  history; `id` with `pagination.cursor` resumes a read from a cursor (see
+* **Read** - `id` without `query` reads the conversation's retained history;
+  `id` with `pagination.cursor` resumes a read from a cursor (see
   [History](#history)).
 
 A Business **MUST** reject a request that matches neither form unless a
@@ -270,9 +270,15 @@ For an authorized read of an existing conversation:
 
 If the Business makes history readable for a conversation, it **MUST** include
 an `id` on every entry it returns, including answers returned directly to a
-`query`. The `id` is unique within the conversation and stays the same whenever
-that entry is returned. If the Business does not make history readable, entry
-IDs are optional.
+`query`. When a submission carries a `query` that the Business records in
+readable history, the Business **MUST** also return `query_id` on that
+submission response (including deferred responses with empty `entries`),
+matching the `id` assigned to that `query` entry in history; the Business
+**MUST** omit `query_id` on history reads and on submissions without a `query`.
+Each entry `id` is unique within the conversation and stays the same whenever
+that entry is returned, allowing Platforms to deduplicate both queries and
+answers uniformly by `id`. If the Business does not make history readable,
+entry IDs and `query_id` are optional.
 
 An entry's `type` identifies its kind. The two well-known types are `query`
 (a question from the Platform) and `answer` (a reply from the Business). The

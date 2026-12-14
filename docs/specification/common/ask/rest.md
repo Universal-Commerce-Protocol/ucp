@@ -161,6 +161,7 @@ Turn 1, response — the Business issues a conversation identifier:
     }
   },
   "id": "conv_9a3f2e7b",
+  "query_id": "ent_01",
   "expires_at": "2026-06-22T18:30:00Z",
   "entries": [
     {
@@ -203,6 +204,7 @@ Turn 2, response:
     }
   },
   "id": "conv_9a3f2e7b",
+  "query_id": "ent_03",
   "expires_at": "2026-06-22T18:30:00Z",
   "entries": [
     {
@@ -241,8 +243,9 @@ time. The read appends nothing, so it needs no idempotency key.
 
 === "Response"
 
-    Response — both sides of turn 1, with the answer's entry `id` unchanged from
-    the turn 1 response; `cursor` reads turn 2:
+    Response - both sides of turn 1, with the query and answer entry `id`s
+    matching the turn 1 response (`query_id` and `entries[0].id`); `cursor`
+    reads turn 2:
 
     <!-- ucp:example schema=common/ask def=ask_response op=read -->
     ```json

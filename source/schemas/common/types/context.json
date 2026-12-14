@@ -31,7 +31,7 @@
         },
         "timezone": {
           "type": "string",
-          "description": "Buyer's IANA Time Zone Database identifier (e.g., 'America/New_York'), supplied by the Platform as a provisional localization hint."
+          "description": "Buyer's IANA Time Zone Database identifier (e.g., 'America/New_York'), supplied by the Platform as a provisional localization hint. Businesses MUST ignore unrecognized values without error."
         },
         "eligibility": {
           "type": "array",

@@ -87,7 +87,7 @@ shared `Context`. These additions apply only to requests.
 
 ### Escalation Request
 
-{{ extension_schema_fields('ask_operator.json#/$defs/escalation', 'common/extensions/ask-operator') }}
+{{ extension_schema_fields('ask_operator.json#/$defs/escalation_request', 'common/extensions/ask-operator') }}
 
 ### Operator Context
 
@@ -102,7 +102,7 @@ answer. Availability is not permission to contact the Buyer. Use
 `context.timezone` from shared `Context` for the Buyer's IANA time zone
 identifier.
 
-{{ extension_schema_fields('ask_operator.json#/$defs/context', 'common/extensions/ask-operator') }}
+{{ extension_schema_fields('ask_operator.json#/$defs/operator_context', 'common/extensions/ask-operator') }}
 
 ### Response
 
@@ -114,9 +114,10 @@ follow [Error model](#error-model), not absence defaults.
 ## Escalation
 
 `escalate` selects a [submission](../ask/index.md#operation), never a history
-read, even with `pagination.cursor`. Without `id`, it starts a conversation;
-with `id`, it continues that conversation. A Platform can request a handoff
-without asking a question: `{"escalate":{"reason":"Damaged delivery"}}`.
+read, even when `pagination` is also present; the Business ignores `pagination`
+on a submission. Without `id`, it starts a conversation; with `id`, it
+continues that conversation. A Platform can request a handoff without asking a
+question: `{"escalate":{"reason":"Damaged delivery"}}`.
 
 `escalate` requires a nonempty `reason` string. The Business **MUST** reject
 a missing or empty reason as malformed input. The reason is the Platform's
@@ -255,10 +256,11 @@ out-of-band link) or at a bounded low-frequency cadence capped by `expires_at`.
 The Business **SHOULD** return a `pagination.cursor` even when `has_next_page`
 is `false` so the Platform can resume without rescanning history. If a resumed
 read returns no `cursor`, the Platform **SHOULD** retain its previously held
-cursor rather than restarting from `{"id": ...}`. If no prior cursor exists (or
-the Business reports `invalid_cursor`), the Platform can check again with just
-the conversation `id` and recognize entries it has already seen by their stable
-`id`. Stopping these checks does not cancel the operator's work.
+cursor rather than restarting from `{"id": ...}`. When the Business reports
+`invalid_cursor`, the Platform uses any fresh `pagination.cursor` returned on
+that response; otherwise, or when no prior cursor exists, it can check again
+with just the conversation `id` and recognize entries it has already seen by
+their stable `id`. Stopping these checks does not cancel the operator's work.
 
 ## Inviting the Buyer
 
@@ -289,7 +291,9 @@ history.
 
 Handoff acceptance and unavailability, deferred replies, and Buyer
 invitations are business outcomes in successful Ask results, not failures. The
-Platform **MUST** surface handoff notices to the Buyer.
+Platform **MUST** surface handoff notices to the Buyer. Replaying an entry `id`
+the Platform has already processed does not require re-surfacing a
+path-anchored `escalation_unavailable` notice tied to that entry.
 
 | Type | Code | Meaning |
 | :--- | :--- | :--- |
@@ -392,6 +396,7 @@ first send retry-safe:
             }
           },
           "id": "cnv_8f3Kd2",
+          "query_id": "ent_01",
           "expires_at": "2026-11-13T18:00:00Z",
           "entries": [],
           "status": "waiting_for_operator",
@@ -484,6 +489,7 @@ Buyer’s own words:
         }
       },
       "id": "cnv_8f3Kd2",
+      "query_id": "ent_04",
       "expires_at": "2026-11-13T18:00:00Z",
       "entries": [
         {

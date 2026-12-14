@@ -93,7 +93,10 @@
     "ask_response": {
       "type": "object",
       "required": ["ucp", "entries"],
-      "dependentRequired": { "expires_at": ["id"] },
+      "dependentRequired": {
+        "expires_at": ["id"],
+        "query_id": ["id"]
+      },
       "properties": {
         "ucp": {
           "$ref": "../ucp.json#/$defs/response_ask_schema"
@@ -101,6 +104,10 @@
         "id": {
           "type": "string",
           "description": "Opaque, Business-issued conversation identifier."
+        },
+        "query_id": {
+          "type": "string",
+          "description": "Stable Business-issued entry identifier assigned to the submitted `query`, matching the `id` of that `query` entry in readable conversation history. If the Business records the `query` in readable history, it MUST include `query_id` on the submission response (including deferred responses with empty `entries`). MUST be omitted on history reads and submissions without a `query`."
         },
         "expires_at": {
           "type": "string",
