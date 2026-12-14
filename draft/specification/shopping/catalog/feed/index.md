@@ -54,7 +54,7 @@ A shopping Business that publishes catalog feeds declares two entries in its pro
 
 In this capability a record is a catalog [Product](https://ucp.dev/draft/specification/shopping/catalog/#product) with its nested `variants`, using the same Product shape as Catalog Search and conforming to the schemas of the capabilities declared in the manifest's `ucp.capabilities`.
 
-Extensions can add record fields, manifest fields, or both; a manifest-only extension does not need to declare a record schema. Record enrichment preserves the shape and identity of Product and its nested Variants. Applicability to Catalog Feed does not automatically make added fields applicable to live Search or Lookup; those capabilities need explicit bindings. A feed record and a Search result for the same Product can therefore carry different extension fields. Extensions for non-Product record types extend Common directly.
+Extensions can add record fields, manifest fields, or both; a manifest-only extension does not need to declare a record schema. An extension of Catalog Feed keys its schema additions on `dev.ucp.shopping.catalog.feed`, using the `record` and `manifest` shapes (see [Schema Resolution Convention](https://ucp.dev/draft/specification/overview/#schema-resolution-convention)). Record enrichment preserves the shape and identity of Product and its nested Variants. Applicability to Catalog Feed does not automatically make added fields applicable to live Search or Lookup; those capabilities need explicit bindings. A feed record and a Search result for the same Product can therefore carry different extension fields. Extensions for non-Product record types extend Common directly.
 
 Catalog Feed defines two representation profiles:
 

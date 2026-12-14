@@ -8132,14 +8132,39 @@ by the profile.</p>
 <p>To validate payloads, implementations resolve extension schemas as follows:</p>
 <ol>
 <li>Determine the root capability from the operation (e.g., checkout operations
-    use <code>dev.ucp.shopping.checkout</code>)</li>
-<li>For each active extension, resolve and apply its <code>$defs[{root_capability}]</code></li>
+    use <code>dev.ucp.shopping.checkout</code>).</li>
+<li>For each active extension, resolve and apply its <code>$defs[{root_capability}]</code>
+    entry when present.</li>
+<li>If <code>$defs[{root_capability}]</code> is absent (for example, an extension of
+    another extension), check the extension's declared parents (<code>extends</code>) that
+    are active in the current capability set and have a matching <code>$defs</code> entry;
+    inactive parents are ignored:<ul>
+<li>If <strong>exactly one</strong> active declared parent has a <code>$defs</code> entry, apply that
+    entry.</li>
+<li>If <strong>two or more</strong> active declared parents have <code>$defs</code> entries, the
+    extension <strong>MUST</strong> include a <code>$defs[{root_capability}]</code> entry, and
+    implementations <strong>MUST</strong> reject an extension without one rather than
+    choosing by declaration order.</li>
+<li>If <strong>no</strong> active declared parent has a <code>$defs</code> entry, implementations
+    <strong>MUST</strong> reject the extension.</li>
+</ul>
+</li>
 </ol>
-<p><strong>Example:</strong> A checkout response includes the discount extension.</p>
+<p>The applied entry composes onto the root capability, so for container
+capabilities it uses the root's shapes (for feeds: <code>record</code> and <code>manifest</code>).</p>
+<p><strong>Example (Checkout):</strong> A checkout response includes the discount extension.</p>
 <ul>
 <li>Root capability: <code>dev.ucp.shopping.checkout</code></li>
 <li>Extension schema: <code>discount.json</code></li>
 <li>Resolve: <code>discount.json#/$defs/dev.ucp.shopping.checkout</code></li>
+</ul>
+<p><strong>Example (Catalog Feed):</strong> A catalog feed includes an ads extension that
+declares <code>extends: "dev.ucp.shopping.catalog.feed"</code>.</p>
+<ul>
+<li>Root capability: <code>dev.ucp.common.feed</code></li>
+<li>Extension schema: <code>ads.json</code></li>
+<li>Resolve: <code>ads.json#/$defs/dev.ucp.shopping.catalog.feed</code> (whose <code>record</code> shape
+    composes onto the Catalog Feed record)</li>
 </ul>
 <h4 id="resolution-flow">Resolution Flow<a class="headerlink" href="#resolution-flow" title="Permanent link">&para;</a></h4>
 <p>Platforms <strong>MUST</strong> resolve schemas following this sequence:</p>
