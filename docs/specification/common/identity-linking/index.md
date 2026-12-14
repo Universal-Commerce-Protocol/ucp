@@ -421,7 +421,7 @@ the token string can present it. A platform's client identity is
 typically shared by every user of the platform, so client authentication
 and `client_id` / `azp` checks bind a token to the platform, not to the
 user who linked the account. Businesses **MAY** bind user identity tokens
-to a key the platform holds for that user, using DPoP
+to a key the platform holds, using DPoP
 ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449){ target="_blank" }).
 A DPoP-bound token carries the SHA-256 JWK thumbprint of that key in its
 `cnf.jkt` confirmation claim, so a copied token is unusable without a
@@ -445,10 +445,9 @@ rules specific to UCP.
     ([RFC 9449 §5.1](https://datatracker.ietf.org/doc/html/rfc9449#section-5.1){ target="_blank" })
     and in the protected resource metadata of each resource that
     accepts them
-    ([RFC 9728 §2](https://datatracker.ietf.org/doc/html/rfc9728#section-2){ target="_blank" }),
-    and **MUST** include `ES256` in both. The resource's listing is
-    what tells a platform that the resource verifies proofs; the
-    authorization server's listing alone does not.
+    ([RFC 9728 §2](https://datatracker.ietf.org/doc/html/rfc9728#section-2){ target="_blank" }).
+    The resource's listing is what tells a platform that the resource
+    verifies proofs; the authorization server's listing alone does not.
 * A business that requires DPoP-bound tokens at a protected resource
     **MUST** set `dpop_bound_access_tokens_required` to `true` in that
     resource's protected resource metadata
@@ -463,28 +462,21 @@ rules specific to UCP.
 ### Platform Requirements
 
 * When the business's RFC 8414 metadata and the protected resource
-    metadata both list `dpop_signing_alg_values_supported`, platforms
-    **SHOULD** send a DPoP proof with every token request
-    (authorization code, refresh token, and JWT bearer grants) and
-    **SHOULD** bind the authorization code to the key with `dpop_jkt`
+    metadata both list `dpop_signing_alg_values_supported` and share an
+    algorithm the platform supports, platforms **SHOULD** send a DPoP
+    proof with every token request (authorization code, refresh token,
+    and JWT bearer grants) and **SHOULD** bind the authorization code to
+    the key with `dpop_jkt`
     ([RFC 9449 §10](https://datatracker.ietf.org/doc/html/rfc9449#section-10){ target="_blank" }).
     Platforms **MUST** send proofs when the protected resource metadata
     sets `dpop_bound_access_tokens_required` to `true`. A platform that
-    does not support DPoP cannot present access tokens to such a
-    resource and **SHOULD NOT** start account linking for it.
-* Platforms **MUST** use each DPoP key for one user's account link at one
-    business. One key per user keeps a token copied from one user from
-    being presented with another user's proof. One key per business keeps
-    businesses from correlating a user by key thumbprint.
-* Platforms **MUST** select the DPoP key from the authenticated user
-    context of the task being performed, never from the token being
-    presented, and **MUST NOT** let any other user cause a proof to be
-    signed with that key. Platforms **SHOULD** keep DPoP private keys
-    non-exportable.
-* Platforms **MUST** send proofs from the same key with every refresh of
-    a refresh token obtained with that key, and of the refresh tokens that
-    replace it. A platform that no longer holds the key recovers by
-    running the [Account Linking Flow](#account-linking-flow) again.
+    does not support DPoP, or supports no algorithm that both documents
+    list, cannot present access tokens to such a resource and
+    **SHOULD NOT** start account linking for it.
+* Platforms **SHOULD** store DPoP private keys so that application code
+    cannot read the key material, for example in a hardware or software
+    security module
+    ([RFC 9449 §11.4](https://datatracker.ietf.org/doc/html/rfc9449#section-11.4){ target="_blank" }).
 
 ### Business Requirements
 
@@ -492,14 +484,6 @@ rules specific to UCP.
     convey the bound key in the `cnf.jkt` claim, in the JWT access token
     or in its introspection response
     ([RFC 9449 §6](https://datatracker.ietf.org/doc/html/rfc9449#section-6){ target="_blank" }).
-* A business that binds an access token **MUST** bind any refresh token
-    it issues with that access token to the same key, for confidential
-    and public clients alike, and **MUST** reject a refresh whose proof is
-    missing or uses another key with `invalid_grant`.
-    [RFC 9449 §5](https://datatracker.ietf.org/doc/html/rfc9449#section-5){ target="_blank" }
-    leaves a confidential client's refresh tokens unbound because client
-    authentication constrains the sender. That does not hold for a client
-    identity shared by every user of a platform.
 * On every request that presents a DPoP-bound token, businesses **MUST**
     verify the proof
     ([RFC 9449 §4.3](https://datatracker.ietf.org/doc/html/rfc9449#section-4.3){ target="_blank" }),
@@ -511,15 +495,31 @@ rules specific to UCP.
 * Businesses **MUST** accept a proof only for a short time after its
     `iat`
     ([RFC 9449 §11.1](https://datatracker.ietf.org/doc/html/rfc9449#section-11.1){ target="_blank" });
-    the window **SHOULD** be no longer than 60 seconds. Businesses
+    the window **SHOULD** be no longer than 60 seconds.
+* On a state-changing operation, on any transport, businesses
     **SHOULD** reject a proof whose `jti` was already used with the same
-    key within that window.
-* On a transport where every operation of a service uses one method and
-    URL, such as MCP, `htm` and `htu` do not distinguish operations and
-    a captured proof could authorize a different operation. Businesses
-    **MUST** reject a reused `jti` there.
-* Businesses **MAY** reject, with `invalid_dpop_proof`, a token request
-    whose DPoP key is already bound to another user's account link.
+    key within that window. A proof does not cover the request body, so
+    without this check a captured proof can be replayed with a different
+    body. Requiring message signatures on those requests is an
+    alternative: the signature covers the body and the `DPoP` header,
+    which ties the body to one proof (see
+    [Signed Requests](#signed-requests)).
+
+### Signed Requests
+
+A DPoP proof covers the method, the URL without its query, and the
+access token, but not the request body. On a request that carries both
+a DPoP proof and a message signature
+([Message Signatures](../../signatures.md#rest-request-signing)), the
+`DPoP` header is a required covered component, in addition to the
+headers listed in step 5 of the
+[Identity Resolution Algorithm](../../overview/index.md#identity-resolution-algorithm).
+
+* Platforms **MUST** cover the `DPoP` header in the signature, and sign
+    the request again whenever they replace the proof, for example
+    after a `use_dpop_nonce` challenge.
+* Businesses **MUST** skip a signature that does not cover it, as for
+    any other required component.
 
 ### Proof Errors
 
@@ -609,10 +609,10 @@ The decoded DPoP proof for that request. Header:
 ```json
 {
   "typ": "dpop+jwt",
-  "alg": "ES256",
+  "alg": "<signing-algorithm>",
   "jwk": {
     "kty": "EC",
-    "crv": "P-256",
+    "crv": "<curve>",
     "x": "<base64url-x-coordinate>",
     "y": "<base64url-y-coordinate>"
   }
@@ -1317,18 +1317,35 @@ field conveys the business's value prompt to the platform (e.g.,
   replayed by any party that obtains it, including another user of the
   same platform, because client authentication identifies the platform
   rather than the user. DPoP-bound tokens narrow this exposure; they do
-  not remove it. The binding holds only while each DPoP key is used for
-  one user's account link, no other user can obtain proofs signed with
-  it, and refresh tokens are bound to the same key (see
-  [Sender-Constrained Tokens](#sender-constrained-tokens)). A proof does
-  not cover the request body, and an `Idempotency-Key` does not stop a
-  captured proof from being replayed with a different body, so
-  businesses limit how long and how often a proof is accepted. In the
+  not remove it (see
+  [Sender-Constrained Tokens](#sender-constrained-tokens)). In the
   [Accelerated IdP Flow](#accelerated-idp-flow), the JWT authorization
   grant remains a bearer credential: binding begins with the token the
   business issues. Businesses **SHOULD** consider requiring DPoP-bound
   tokens at resources that expose personal data or allow changes that
   cannot be undone.
+* **DPoP key scope.** A token bound to a key that a platform uses for
+  all of its users is protected only against use outside that platform.
+  Platforms **SHOULD** use a separate DPoP key for each user's account
+  link, **SHOULD** select the key from the authenticated user context
+  of the task being performed, never from the token being presented,
+  and **SHOULD NOT** let another user cause a proof to be signed with
+  that key. Refresh tokens issued to confidential clients are not bound
+  to the DPoP key
+  ([RFC 9449 §5](https://datatracker.ietf.org/doc/html/rfc9449#section-5){ target="_blank" }),
+  so on a platform whose users share one client identity, a refresh
+  token that reaches another user's context can be redeemed with a
+  proof from any key.
+* **DPoP proof replay.** A proof does not cover the request body, and
+  an `Idempotency-Key` does not stop a captured proof from being
+  replayed with a different body. Rejecting a reused `jti`, or
+  requiring message signatures, closes this (see
+  [Sender-Constrained Tokens](#sender-constrained-tokens)). A business
+  that does neither accepts a captured token and proof until the
+  proof's window ends. On a transport where every operation of a
+  service uses one method and URL, such as MCP, `htm` and `htu` do not
+  distinguish operations, so the captured proof can authorize any of
+  them.
 * **JWT grant lifetime.** JWT authorization grants **MUST** be short-lived;
   the `exp` claim **SHOULD** be no more than 60 seconds after `iat`. Short
   lifetimes limit the window for grant theft and replay.
@@ -1405,7 +1422,7 @@ Example metadata hosted at `/.well-known/oauth-authorization-server` per
     "none"
   ],
   "authorization_response_iss_parameter_supported": true,
-  "dpop_signing_alg_values_supported": ["ES256"],
+  "dpop_signing_alg_values_supported": ["<signing-algorithm>"],
   "service_documentation": "https://merchant.example.com/docs/oauth2"
 }
 ```
