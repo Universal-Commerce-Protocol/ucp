@@ -29,8 +29,7 @@
       "description": "Product description in one or more formats."
     },
     "url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "../../common/types/https_url.json",
       "description": "Canonical product page URL."
     },
     "categories": {

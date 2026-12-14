@@ -19,8 +19,7 @@
       "description": "Array of messages describing why the operation failed."
     },
     "continue_url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "https_url.json",
       "description": "URL for buyer handoff or session recovery."
     }
   }
