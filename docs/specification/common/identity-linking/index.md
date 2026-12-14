@@ -498,11 +498,12 @@ rules specific to UCP.
     the window **SHOULD** be no longer than 60 seconds.
 * On a state-changing operation, on any transport, businesses
     **SHOULD** reject a proof whose `jti` was already used with the same
-    key within that window. A proof does not cover the request body, so
-    without this check a captured proof can be replayed with a different
-    body. Requiring message signatures on those requests is an
-    alternative: the signature covers the body and the `DPoP` header,
-    which ties the body to one proof (see
+    key within that window. Where operations share one method and URL,
+    as on MCP, a proof first used on a read counts as used. A proof does
+    not cover the request body, so without this check a captured proof
+    can be replayed with a different body. Requiring message signatures
+    on those requests is an alternative: the signature covers the body
+    and the `DPoP` header, which ties the body to one proof (see
     [Signed Requests](#signed-requests)).
 
 ### Signed Requests
