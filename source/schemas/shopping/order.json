@@ -14,8 +14,7 @@
       ],
       "properties": {
         "webhook_url": {
-          "type": "string",
-          "format": "uri",
+          "$ref": "../common/types/https_url.json",
           "description": "URL where merchant sends order lifecycle events (webhooks)."
         }
       }
@@ -49,8 +48,7 @@
       "description": "Associated checkout ID for reconciliation."
     },
     "permalink_url": {
-      "type": "string",
-      "format": "uri",
+      "$ref": "../common/types/https_url.json",
       "description": "Permalink to access the order on merchant site."
     },
     "line_items": {

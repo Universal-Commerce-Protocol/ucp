@@ -148,11 +148,16 @@ from pathlib import Path
 UCP_VERSION_PLACEHOLDER = "2026-08-25"
 
 ANNOTATION_RE = re.compile(r"^(\s*)<!--\s*ucp:example\s+(.*?)\s*-->")
-FENCE_OPEN_RE = re.compile(r"^(\s*)```json\s*$")
+# The language is the first word of the info string. Anything after it
+# (for example the attribute list in ```json {.yaml .no-copy}) does not
+# change what the block is, so it must not hide the fence.
+FENCE_OPEN_RE = re.compile(r"^(\s*)```json(?:\s+[^`]*)?$")
 FENCE_CLOSE_RE = re.compile(r"^(\s*)```\s*$")
 # Any fenced code block (json or otherwise). Annotations inside such
-# blocks are documentation of the contract, not real annotations.
-FENCE_ANY_OPEN_RE = re.compile(r"^(\s*)```(\S*)\s*$")
+# blocks are documentation of the contract, not real annotations. An info
+# string cannot contain a backtick, so a line that starts with an inline
+# code span (```x``` and then prose) does not open a fence.
+FENCE_ANY_OPEN_RE = re.compile(r"^(\s*)```([^\s`]*)(?:\s+[^`]*)?$")
 
 # Recognized annotation attribute keys. Unknown keys are rejected at
 # parse time to catch typos like `shema=` or `directon=`.
