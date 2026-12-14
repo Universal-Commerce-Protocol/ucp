@@ -3062,6 +3062,10 @@ scaffold.</p>
 <p>The first example validates the nested checkout request. The second extracts a
 <code>totals</code> fragment from a displayed envelope, inserts it into <code>$.totals</code> of the
 checkout scaffold, and validates the merged checkout.</p>
+<p>When <code>extract=</code> ends with the same path as <code>target=</code> (for example
+<code>extract=$.ucp.services target=$.ucp.services</code>), the values shown next to the
+target are validated too. Anything omitted or elided still comes from the
+scaffold, and coverage still applies only to the extracted subtree.</p>
 <h4 id="elision-markers">Elision markers<a class="headerlink" href="#elision-markers" title="Permanent link">&para;</a></h4>
 <p>The validator understands shapes that mean <strong>"this required field is present;
 its value is not asserted."</strong> Coverage check still verifies the field is
