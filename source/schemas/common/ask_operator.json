@@ -29,10 +29,6 @@
             "user_available": {
               "type": "boolean",
               "description": "Whether the Buyer is currently available for conversation, as observed by the Platform."
-            },
-            "time_zone": {
-              "type": "string",
-              "description": "Buyer's IANA time zone identifier, supplied by the Platform."
             }
           }
         }
@@ -84,11 +80,7 @@
       ]
     },
     "dev.ucp.common.ask": {
-      "title": "Ask with Operator",
       "description": "Common Ask composed with Operator, inheriting the parent operations and bindings.",
-      "allOf": [
-        { "$ref": "ask.json" }
-      ],
       "$defs": {
         "ask_request": { "$ref": "#/$defs/ask_request" },
         "ask_response": { "$ref": "#/$defs/ask_response" }

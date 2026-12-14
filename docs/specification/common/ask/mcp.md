@@ -440,13 +440,16 @@ complete error code registry and JSON-RPC error code mappings.
 
 Ask business outcomes return a successful JSON-RPC result with the UCP envelope
 and `entries`. See [Answer](index.md#answer) for submission requirements.
-Per-answer warnings or info notes, and history warnings, ride in the optional
-`messages` array. See
-[Ask Overview](index.md#messages-and-error-handling) for message semantics.
+Per-answer warnings or info notes, including history-read `info` codes
+(`history_unavailable`, `invalid_cursor`), ride in the optional `messages`
+array. See [Ask Overview](index.md#messages-and-error-handling) for message
+semantics.
 
-Capability-negotiation failures instead return the core UCP error result without
+Capability-negotiation failures and unresolved history reads (`not_found`)
+instead return the core UCP `ErrorResponse` (`ucp.status: "error"`) without
 `entries`, still using a successful JSON-RPC result; see
-[Error Handling](../../overview/index.md#error-handling).
+[Error Handling](../../overview/index.md#error-handling) and
+[Conversation](index.md#conversation).
 
 #### Example: Answer with a Disclosure Warning
 
@@ -507,6 +510,18 @@ defers to the binding source.
 
 {{ extension_schema_fields('ucp.json#/$defs/response_ask_schema', 'common/ask/mcp') }}
 
+### Ask Entry {: #ask-entry }
+
+{{ extension_schema_fields('ask.json#/$defs/entry', 'common/ask/mcp') }}
+
+### Content {: #content }
+
+{{ extension_schema_fields('ask.json#/$defs/content', 'common/ask/mcp') }}
+
+### Author {: #author }
+
+{{ extension_schema_fields('ask.json#/$defs/author', 'common/ask/mcp') }}
+
 ### Error Response {: #error-response }
 
 {{ schema_fields('types/error_response', 'common/ask/mcp') }}
@@ -523,8 +538,9 @@ A conforming MCP transport implementation **MUST**:
    in-limits request; convey Ask business outcomes through `entries` and the
    optional `messages` array, and use JSON-RPC errors only for transport-level
    issues (authentication, rate limiting, unavailability, malformed input).
-   Capability-negotiation failures return a successful JSON-RPC result carrying
-   the core UCP error result without `entries`.
+   Capability-negotiation failures and unresolved history reads return a
+   successful JSON-RPC result carrying the core UCP `ErrorResponse` without
+   `entries`.
 5. Follow [Answer](index.md#answer) for submissions. A "can't answer" outcome
    is an `answer` entry that states the limitation, not an error code or a
    JSON-RPC error. A history read may return empty `entries`.

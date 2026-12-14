@@ -340,19 +340,25 @@ Use HTTP status codes for protocol-level issues that prevent request processing:
 | :--- | :--- |
 | 400 | Bad Request - Malformed JSON or missing required parameters, including a request that carries no active selector (see [Operation](index.md#operation)) |
 | 401 | Unauthorized - Missing or invalid authentication |
-| 429 | Too Many Requests - Rate limited |
+| 403 | Forbidden - Authenticated caller lacks the required scope or access to the requested resource |
+| 409 | Conflict - `Idempotency-Key` reused with a mismatched request body |
+| 429 | Too Many Requests - Rate limited; honor `Retry-After` when present |
 | 500 | Internal Server Error |
+| 503 | Service Unavailable - Temporary unavailability; honor `Retry-After` when present |
 
 ### Business Outcomes
 
 Ask business outcomes return HTTP 200 with the UCP envelope and `entries`.
 See [Answer](index.md#answer) for submission requirements. Per-answer warnings
-or info notes, and history warnings, ride in the optional `messages` array. See
+or info notes, including history-read `info` codes (`history_unavailable`,
+`invalid_cursor`), ride in the optional `messages` array. See
 [Ask Overview](index.md#messages-and-error-handling) for message semantics.
 
-Capability-negotiation failures instead return the core UCP error result without
+Capability-negotiation failures and unresolved history reads (`not_found`)
+instead return the core UCP `ErrorResponse` (`ucp.status: "error"`) without
 `entries`, still using HTTP 200; see
-[Error Handling](../../overview/index.md#error-handling).
+[Error Handling](../../overview/index.md#error-handling) and
+[Conversation](index.md#conversation).
 
 #### Example: Answer with a Disclosure Warning
 
@@ -401,6 +407,35 @@ defers to the binding source.
 }
 ```
 
+#### Example: Unresolved History Read
+
+When a history read (`id` without `query`) targets an expired or unknown
+conversation identifier, the Business does not start a new conversation and
+returns HTTP 200 with `ErrorResponse` (`ucp.status: "error"`):
+
+<!-- ucp:example schema=common/types/error_response op=read -->
+```json
+{
+  "ucp": {
+    "version": "{{ ucp_version }}",
+    "status": "error",
+    "capabilities": {
+      "dev.ucp.common.ask": [
+        {"version": "{{ ucp_version }}"}
+      ]
+    }
+  },
+  "messages": [
+    {
+      "type": "error",
+      "code": "not_found",
+      "severity": "unrecoverable",
+      "content": "Conversation conv_9a3f2e7b was not found or has expired."
+    }
+  ]
+}
+```
+
 ## Entities
 
 ### UCP Response Ask {: #ucp-response-ask-schema }
@@ -410,6 +445,14 @@ defers to the binding source.
 ### Ask Entry {: #ask-entry }
 
 {{ extension_schema_fields('ask.json#/$defs/entry', 'common/ask/rest') }}
+
+### Content {: #content }
+
+{{ extension_schema_fields('ask.json#/$defs/content', 'common/ask/rest') }}
+
+### Author {: #author }
+
+{{ extension_schema_fields('ask.json#/$defs/author', 'common/ask/rest') }}
 
 ### Error Response {: #error-response }
 
@@ -426,8 +469,8 @@ A conforming REST transport implementation **MUST**:
    Ask business outcomes through `entries` and the optional `messages` array,
    and use HTTP error status codes only for transport-level issues
    (authentication, rate limiting, unavailability, malformed input).
-   Capability-negotiation failures return HTTP 200 with the core UCP error
-   result without `entries`.
+   Capability-negotiation failures and unresolved history reads return HTTP 200
+   with the core UCP `ErrorResponse` without `entries`.
 4. Follow [Answer](index.md#answer) for submissions. A "can't answer" outcome
    is an `answer` entry that states the limitation, not an error code or a
    non-2xx status. A history read may return empty `entries`.
