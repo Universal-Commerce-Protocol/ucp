@@ -78,7 +78,8 @@ def _local(schema: dict) -> dict:
 def tools(business) -> dict[str, tuple[types.Tool, str | None]]:
   """Build one tool per operation: name to (tool, payload argument name)."""
   openrpc = json.loads(OPENRPC.read_text())
-  defs = {**business.types, "meta": openrpc["components"]["schemas"]["meta"]}
+  meta = json.loads((build.OUT / "full" / "mcp-meta.json").read_text())
+  defs = {**business.types, "meta": meta}
   built = {}
   for method in openrpc["methods"]:
     route = business.routes.get(method["name"])
@@ -141,6 +142,10 @@ def app(business, rest_routes: list[Route]):
         )
       fault = best_match(envelopes[params.name].iter_errors(arguments))
       if fault:
+        if list(fault.absolute_path) == ["meta", "ucp-agent", "profile"]:
+          raise ProtocolError(
+            f"Profile URL must use https: {profile}", "invalid_profile_url"
+          )
         raise ProtocolError(
           f"Invalid arguments: {fault.message}", status=400, rpc=-32602
         )
