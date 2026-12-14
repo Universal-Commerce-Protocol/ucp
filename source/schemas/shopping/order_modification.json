@@ -162,6 +162,10 @@
         "estimated_refund_amount": {
           "$ref": "../common/types/amount.json",
           "description": "Non-negative estimated refund for cancelling the unit. Omitted means unknown, not zero; not a guarantee and distinct from the final adjustment."
+        },
+        "pending_cancellation": {
+          "$ref": "#/$defs/pending_cancellation",
+          "description": "Present if and only if a cancellation request for this unit is pending the Business's decision. A unit has at most one pending cancellation request."
         }
       },
       "allOf": [
@@ -173,6 +177,26 @@
           "then": { "required": ["processing_mode"] }
         }
       ]
+    },
+    "pending_cancellation": {
+      "type": "object",
+      "description": "A cancellation request for the unit that the Business has not yet decided. The unit itself identifies the request; no request identifier is assigned while it is pending. A cancellation identifier exists only once the Business accepts, as the resulting modification record. A refusal is reported against the unit, since a refused request never gets an identifier.",
+      "required": ["requested_at"],
+      "properties": {
+        "requested_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the cancellation request was submitted."
+        },
+        "reason_code": {
+          "type": "string",
+          "description": "Machine-readable reason given for the request. Open vocabulary; clients MUST tolerate unknown values."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Human-readable reason given for the request."
+        }
+      }
     },
     "modification_declaration": {
       "type": "object",

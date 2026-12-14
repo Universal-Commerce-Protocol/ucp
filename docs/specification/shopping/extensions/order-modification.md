@@ -226,6 +226,28 @@ Rules:
   array index, a line item ID, or a payment identifier. A single pooled
   payment does **not** make line-level cancellation structurally impossible;
   the Business decides actual modifiability.
+* Reading the Order is the required way for a Platform to find its pending
+  cancellation request: while a cancellation request for a unit is pending
+  the Business's decision, the Business **MUST** return `pending_cancellation`
+  on that unit, with the request date (`requested_at`) and the reason given
+  for it. This proposal allows at most one pending cancellation request per
+  unit, so the unit itself identifies the request and no request identifier
+  is assigned while it is pending; a repeat submission for the same unit
+  does not create a second request. (One pending request per unit is a
+  proposed invariant of this draft, reported as matching Cafe24's merchant
+  flows in #943; it is not yet confirmed for all merchant implementations
+  and remains subject to merchant and Technical Council feedback.) A
+  cancellation identifier (`modification_id`) is required only once the
+  Business accepts: acceptance creates the modification record that carries
+  it. A refusal is reported against the unit on the Order read, since a
+  refused request never gets an identifier.
+* The absence of `pending_cancellation` on an Order read does **not** by
+  itself establish that an earlier cancellation request did not commit: the
+  read may predate admission, fall outside the retention window, or omit the
+  field. A Platform that cannot see its pending request **MUST** treat the
+  earlier attempt as unresolved and follow
+  [Lost-response recovery](#lost-response-recovery); it **MUST NOT**
+  redispatch a new request with a new key on the basis of that read alone.
 * `reversible_amount` and `estimated_refund_amount` are non-negative minor
   units of the Order's own `currency`. An omitted `estimated_refund_amount`
   means **unknown**, not zero and not a guarantee. It is distinct from the
@@ -569,7 +591,12 @@ immediate; `unit_goods_2` needs merchant review.
         ],
         "processing_mode": "merchant_review",
         "reversible_amount": 2000,
-        "estimated_refund_amount": 1900
+        "estimated_refund_amount": 1900,
+        "pending_cancellation": {
+          "requested_at": "2026-10-13T09:15:02Z",
+          "reason_code": "ordered_by_mistake",
+          "reason": "Buyer ordered the wrong size."
+        }
       }
     ]
   }
@@ -1416,8 +1443,13 @@ replayed cached create response is not a substitute for this read.
 
 ### Lookup by Original Key
 
-Used when the response to `create_modification` never arrived and the
-Platform has no `modification_id`. **Strictly read-only**: it answers `found`
+Optional. Reading the Order is the required way to find a pending request
+(see [Units](#units)); a Platform **MAY** use this lookup as a fallback for
+when the response to `create_modification` never arrived and the Platform
+has no `modification_id`. Making the lookup optional does not change its
+semantics or weaken reconciliation: it never answers an authoritative
+negative, so an empty or absent lookup result never authorizes a new-key
+retry. **Strictly read-only**: it answers `found`
 or `unresolved` and never changes admission state.
 
 **Scope.** The Business **MUST** resolve the lookup within the tuple
@@ -2240,8 +2272,11 @@ A failed or missing transport response is **not** proof that cancellation
 failed.
 
 1. If the Platform has `modification_id`, call `get_modification`.
-2. Otherwise call the read-only scoped lookup with the original key. It may
-   repeat freely.
+2. Otherwise read the Order: a pending request appears as
+   `pending_cancellation` on its unit. If the read does not show the
+   request, the attempt stays unresolved — the read alone never establishes
+   that the request did not commit — and the Platform **MAY** call the
+   read-only scoped lookup with the original key. It may repeat freely.
 3. If it stays `unresolved`, either replay the original request (same key,
    identical bytes), or decide to abandon it and call `fence_modification`.
 4. In every case then call `get_order` for current Order and adjustment state.
@@ -3073,6 +3108,11 @@ These are visible review points, not blockers to this draft.
    permanent tombstones are acceptable operational cost for small Businesses
    (the alternative is that they reject fencing and Platforms stay unresolved).
 6. Notification representation for merchant-reviewed requests.
+7. At most one pending cancellation request per unit, discovered on the
+   Order read with no identifier until acceptance: reported as matching
+   Cafe24's merchant flows in #943, with explicit confirmation of the
+   one-per-unit invariant still outstanding and Technical Council review
+   pending.
 7. Whether `dev.ucp.shopping.order:manage` suffices for all mutation and read
    operations.
 8. Whether pre-admission failures should use HTTP 200 plus an error envelope
