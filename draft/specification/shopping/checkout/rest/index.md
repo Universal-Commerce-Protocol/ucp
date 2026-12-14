@@ -434,12 +434,17 @@ Content-Type: application/json
       "amount": 5000
     },
     {
+      "type": "fulfillment",
+      "display_text": "Shipping",
+      "amount": 500
+    },
+    {
       "type": "tax",
       "amount": 400
     },
     {
       "type": "total",
-      "amount": 5400
+      "amount": 5900
     }
   ],
   "links": [
@@ -627,12 +632,17 @@ Content-Type: application/json
       "amount": 5000
     },
     {
+      "type": "fulfillment",
+      "display_text": "Shipping",
+      "amount": 1000
+    },
+    {
       "type": "tax",
       "amount": 400
     },
     {
       "type": "total",
-      "amount": 5400
+      "amount": 6400
     }
   ],
   "links": [
@@ -819,12 +829,17 @@ Content-Type: application/json
       "amount": 5000
     },
     {
+      "type": "fulfillment",
+      "display_text": "Shipping",
+      "amount": 1000
+    },
+    {
       "type": "tax",
       "amount": 400
     },
     {
       "type": "total",
-      "amount": 5400
+      "amount": 6400
     }
   ],
   "links": [
@@ -973,12 +988,17 @@ Content-Type: application/json
       "amount": 5000
     },
     {
+      "type": "fulfillment",
+      "display_text": "Shipping",
+      "amount": 1000
+    },
+    {
       "type": "tax",
       "amount": 400
     },
     {
       "type": "total",
-      "amount": 5400
+      "amount": 6400
     }
   ],
   "links": [
@@ -1125,12 +1145,17 @@ Content-Type: application/json
       "amount": 5000
     },
     {
+      "type": "fulfillment",
+      "display_text": "Shipping",
+      "amount": 1000
+    },
+    {
       "type": "tax",
       "amount": 400
     },
     {
       "type": "total",
-      "amount": 5400
+      "amount": 6400
     }
   ],
   "links": [
