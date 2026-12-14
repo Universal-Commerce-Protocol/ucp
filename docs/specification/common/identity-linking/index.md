@@ -1326,8 +1326,8 @@ field conveys the business's value prompt to the platform (e.g.,
   cannot be undone.
 * **DPoP key scope.** A token bound to a key that a platform uses for
   all of its users is protected only against use outside that platform.
-  Platforms **SHOULD** use a separate DPoP key for each user's account
-  link, **SHOULD** select the key from the authenticated user context
+  Platforms **SHOULD** use a separate DPoP key for each user,
+  **SHOULD** select the key from the authenticated user context
   of the task being performed, never from the token being presented,
   and **SHOULD NOT** let another user cause a proof to be signed with
   that key. Refresh tokens issued to confidential clients are not bound
