@@ -37,7 +37,7 @@
     },
     "parent_id": {
       "type": "string",
-      "description": "Parent line item identifier for any nested structures.",
+      "description": "Identifier of the parent bundle line item this entry is a component of. Component totals are non-additive and excluded from aggregate totals; line items carrying `parent_id` are ignored in update requests.",
       "ucp_request": {
         "create": "omit",
         "update": "optional"

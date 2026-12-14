@@ -2515,6 +2515,8 @@ def define_env(env):
     parent_title=None,
     inline_tables=None,
     row_meta=None,
+    direction="response",
+    operation="read",
   ):
     """Render a table for a `<file>.json#/<pointer>` definition.
 
@@ -2529,6 +2531,9 @@ def define_env(env):
       parent_title: Optional. Display title of the enclosing schema table.
       inline_tables: Optional. Accumulator for inline object sub-sections.
       row_meta: Optional. Mapping populated with `_FieldTypeMeta` per field.
+      direction: 'request' or 'response'. Selects which view of the file's
+        `ucp_request` / `ucp_response` annotations the table shows.
+      operation: 'create', 'update', 'complete', or 'read'.
 
     """
     if ".json#/" not in entity_name:
@@ -2549,7 +2554,7 @@ def define_env(env):
       )
 
     # Use ucp-schema to resolve the full file with bundling.
-    bundled = _resolve_schema(full_path, bundle=True)
+    bundled = _resolve_schema(full_path, direction, operation, bundle=True)
     embedded_schema_data = _resolve_json_pointer(pointer, bundled)
     if embedded_schema_data is None:
       raise RuntimeError(
@@ -2561,7 +2566,7 @@ def define_env(env):
       embedded_schema_data, bundled
     )
     # Bundling drops cross-file $refs and $ids; restore them for links.
-    raw_root = _resolve_schema(full_path)
+    raw_root = _resolve_schema(full_path, direction, operation)
     raw_def = (
       _resolve_json_pointer(pointer, raw_root)
       if isinstance(raw_root, dict)
@@ -2753,12 +2758,23 @@ def define_env(env):
     )
 
   @env.macro
-  def extension_schema_fields(entity_name, spec_file_name, render_inline=True):
+  def extension_schema_fields(
+    entity_name,
+    spec_file_name,
+    render_inline=True,
+    direction="response",
+    operation="read",
+  ):
     """Render a table for a definition inside a JSON Schema file.
 
     Usage:
       {{ extension_schema_fields('fulfillment.json#/$defs/fulfillment_option',
                                  'shopping/extensions/fulfillment') }}
+
+    The table shows the response view by default. Pass
+    `direction='request'` (and optionally `operation`) for a definition whose
+    fields are omitted from responses, such as a payment instrument's
+    `credential`.
 
     When the embedded schema lives under `common/types/` and `render_inline` is
     False, the macro emits a link to the canonical entry on `reference.md`
@@ -2774,6 +2790,8 @@ def define_env(env):
       render_inline: A boolean that determines whether common types should be
         rendered inline or redirect to reference.md. Has a default value
         of True to always force inline rendering.
+      direction: 'request' or 'response'. Which view of the schema to render.
+      operation: 'create', 'update', 'complete', or 'read'.
 
     """
     # Redirect to reference.md only when `<file>.json` resolves to a
@@ -2787,7 +2805,9 @@ def define_env(env):
       and _resolves_to_shared_type(entity_name.split(".json#", 1)[0])
     ):
       return create_link(entity_name, spec_file_name)
-    return _read_schema_from_defs(entity_name, spec_file_name)
+    return _read_schema_from_defs(
+      entity_name, spec_file_name, direction=direction, operation=operation
+    )
 
   def _render_reference_entry(schema_file, schema_data, spec_file_name):
     """Render one auto-generated reference entry (lines), or [] to skip."""
