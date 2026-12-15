@@ -103,25 +103,25 @@ JWK, UCP signers **MUST NOT** place JOSE identifiers in `Signature-Input`'s
 **Explicit `;alg=` mode interoperability (RFC 9421 §3.2 step 6.5).** When a
 counterparty includes an explicit HTTP Signature Algorithm `;alg=`
 parameter in `Signature-Input`, verifiers **MUST** verify exact equivalence
-against the trusted JWK's resolved algorithm using the normative
-equivalence table below and **MUST** skip the signature
-(`signature_invalid` if no other signature verifies) on mismatch. Verifiers
-**MUST NOT** dispatch cryptographic verification from `Signature-Input`'s
-`;alg=` parameter.
+against the trusted JWK's resolved algorithm per the IANA HTTP Signature
+Algorithms registry (for example, the common mappings below) and **MUST**
+skip the signature (`signature_invalid` if no other signature verifies) on
+mismatch. Verifiers **MUST NOT** dispatch cryptographic verification from
+`Signature-Input`'s `;alg=` parameter.
 
-| JOSE `alg` (JWK)    | IANA HTTP Signature `alg` (`Signature-Input`) |
-| :------------------ | :-------------------------------------------- |
-| `ES256`             | `ecdsa-p256-sha256`                           |
-| `ES384`             | `ecdsa-p384-sha384`                           |
-| `Ed25519` / `EdDSA` | `ed25519`                                     |
-| `ML-DSA-44`         | `ml-dsa-44`                                   |
-| `ML-DSA-65`         | `ml-dsa-65`                                   |
-| `ML-DSA-87`         | `ml-dsa-87`                                   |
+| JOSE `alg` (JWK)               | IANA HTTP Signature `alg` (`Signature-Input`) |
+| :----------------------------- | :-------------------------------------------- |
+| `ES384`                        | `ecdsa-p384-sha384`                           |
+| `Ed25519` / `EdDSA`            | `ed25519`                                     |
+| `ML-DSA-44`                    | `ml-dsa-44`                                   |
+| `ML-DSA-65`                    | `ml-dsa-65`                                   |
+| `ML-DSA-87`                    | `ml-dsa-87`                                   |
+| `ES256` (prior releases only)  | `ecdsa-p256-sha256`                           |
 
 **Signature encoding.** Raw signature bytes carried in `Signature` follow
-each algorithm's defining specification ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421)
-§3.3.7, [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964) /
-[`c2sp.org/httpsig-pq@v1.0.1`](https://c2sp.org/httpsig-pq@v1.0.1)). In
+[RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) §3.3.7 and each
+algorithm's defining specification (for example,
+[RFC 9964](https://www.rfc-editor.org/rfc/rfc9964) for ML-DSA). In
 particular, ECDSA uses fixed-width raw `r||s`
 ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) §3.3.4–§3.3.5;
 [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518) §3.4 for P-521), **not**
@@ -255,9 +255,12 @@ A UCP integrator MAY opt their primary signature into a Web Bot Auth-
 compatible shape: a single **dual-audience** signature — one key, one
 signing operation, one signature on the wire — that both a UCP verifier
 (resolving via `UCP-Agent`) and a WBA verifier (resolving via
-`Signature-Agent`) accept. This is the RECOMMENDED path for integrators
-wanting interop with WBA-conformant verifiers; the requirements below
-apply to any signature carrying `tag="web-bot-auth"`. WBA interop is
+`Signature-Agent`) accept. When one algorithm is accepted by both the
+receiving UCP verifier and the target WBA verifier, a single dual-audience
+signature avoids sending two signatures; otherwise send two signatures per
+[RFC 9421 §4.3](https://www.rfc-editor.org/rfc/rfc9421#section-4.3). The
+requirements below apply to any signature carrying `tag="web-bot-auth"`.
+WBA interop is
 request-scoped: responses are signed with standard UCP signatures
 (covering `@status`) and do not carry `tag="web-bot-auth"`.
 
@@ -311,12 +314,17 @@ signature. Items marked **MUST** are required by
 [draft-meunier-webbotauth-httpsig-protocol-00](https://datatracker.ietf.org/doc/draft-meunier-webbotauth-httpsig-protocol/00/)
 §4.2; consult that draft for full details.
 
-1. **Use an algorithm permitted by
-   [Security — Cryptographic Policy](security.md#cryptographic-policy)
-   that target WBA verifiers accept.** WBA permits algorithms registered
-   in the IANA HTTP Message Signatures Algorithm registry (for example,
-   `ecdsa-p384-sha384`, `ml-dsa-65`, `ml-dsa-44`, or `ed25519`). Confirm
-   acceptance with your target verifiers.
+1. **Use an algorithm accepted by both the receiving UCP verifier and
+   the target WBA verifier** (and permitted by
+   [Security — Cryptographic Policy](security.md#cryptographic-policy)).
+   Every UCP verifier implements `ES384` (`ecdsa-p384-sha384`), while
+   WBA verifiers may accept a different subset of the IANA HTTP
+   Signature Algorithms registry (for example, `ed25519`, `ml-dsa-44`,
+   or `rsa-pss-sha512`). A single dual-audience signature works only
+   when both sides accept the same algorithm; otherwise send two
+   separate signatures per
+   [RFC 9421 §4.3](https://www.rfc-editor.org/rfc/rfc9421#section-4.3),
+   one per audience.
 2. **MUST send a `Signature-Agent` header** alongside `UCP-Agent`. An
    RFC 8941 Dictionary Structured Field whose member's sf-string value
    is an HTTPS URL and whose `type` parameter selects the discovery
@@ -403,8 +411,9 @@ transition or when audiences require distinct keys or conflicting
 component sets. For multi-signature OR-semantics and transition security
 properties, see
 [Security — Post-Quantum Transition](security.md#post-quantum-transition).
-For UCP + WBA interop with a single algorithm, prefer the single-signature
-shape described above.
+For UCP + WBA interop, prefer the single-signature shape described above
+when one algorithm satisfies both audiences; otherwise include one
+signature per audience.
 
 ## REST Binding
 
@@ -693,7 +702,11 @@ sig_input)` parsed from `Signature-Input` against `expected_version` — the
 negotiated `ucp.version` per
 [Protocol Version](overview/index.md#protocol-version) (the Platform's
 declared profile version on requests; the negotiated session or order
-version on responses and webhooks). `skip_signature(reason)` means the
+version on responses and webhooks). Verifiers **MUST NOT** take
+`expected_version` from an unverified message body (for webhooks on shared
+endpoints, see
+[Security — HTTP Message Signatures](security.md#http-message-signatures)).
+`skip_signature(reason)` means the
 candidate does not authenticate the message: under multi-signature handling
 ([RFC 9421 §4.3](https://www.rfc-editor.org/rfc/rfc9421#section-4.3); see
 the [Identity Resolution Algorithm](overview/index.md#identity-resolution-algorithm)),
@@ -1024,4 +1037,3 @@ Content-Type: application/json
 * [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530) — Digest Fields (`Content-Digest`)
 * [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864) — Fully-Specified Algorithms for JOSE and COSE
 * [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964) — ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)
-* [`c2sp.org/httpsig-pq@v1.0.1`](https://c2sp.org/httpsig-pq@v1.0.1) — Post-Quantum Algorithms for HTTP Message Signatures
