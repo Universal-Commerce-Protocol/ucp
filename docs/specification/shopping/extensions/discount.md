@@ -231,7 +231,7 @@ case-insensitively, is a duplicate:
   itself cause a code to be reported as inapplicable.
 - `discounts.codes` echoes the submitted array as received, duplicates
   included, so `messages[].path` indices stay valid.
-- The outcome of a distinct code is reported once, under the spelling of its
+- The outcome of a distinct code is reported once.
   first occurrence.
 - When the first occurrence was applied, businesses **SHOULD** add a
   `messages[]` entry with code `discount_code_already_applied` and `path`
