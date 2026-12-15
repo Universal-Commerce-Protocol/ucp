@@ -359,6 +359,8 @@ stateDiagram-v2
 
     complete_in_progress --> requires_escalation: continue_url
     complete_in_progress --> completed
+    complete_in_progress --> incomplete: payment failed or canceled
+    complete_in_progress --> ready_for_complete: payment failed or canceled
 
     requires_escalation --> completed: continue_url
 
@@ -1143,7 +1145,15 @@ reconcile that payment with its payment processor before it reports a
 status that permits a new Complete Checkout request, and **MUST** report
 the Checkout as `complete_in_progress` until that reconciliation
 establishes the payment's outcome. An outcome that remains unknown does
-not by itself make the Checkout ready again. A payment the Buyer completes
+not by itself make the Checkout ready again. When the payment is known to
+have failed, or has been voided, reversed or canceled, or the payment
+provider has reported it expired, the Business **MAY** move the Checkout
+from `complete_in_progress` to `incomplete` or `ready_for_complete`.
+Where more than one payment was started for the Checkout, every such
+payment must be so resolved before the Checkout leaves
+`complete_in_progress` under this rule; a payment that has succeeded and
+has not been voided or reversed, or whose outcome is still unknown, keeps
+the Checkout in `complete_in_progress`. A payment the Buyer completes
 outside the session is pending from when its instruction is issued until
 the payment provider reports it paid, canceled, or expired. A due date or
 expiry shown to the Buyer does not by itself end it. While such a payment
