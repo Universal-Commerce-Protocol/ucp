@@ -165,7 +165,9 @@ class Business:
       and isinstance(payload, dict)
       and "cart_id" in payload
     ):
-      extra = sorted((recognized - {"cart_id", "signals"}) & payload.keys())
+      extra = sorted(
+        (recognized - {"cart_id", "signals", "attribution"}) & payload.keys()
+      )
       if extra:
         raise ProtocolError(
           f"{extra[0]}: cannot be combined with cart_id",

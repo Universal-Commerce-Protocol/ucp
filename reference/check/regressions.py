@@ -260,7 +260,6 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
         {"line_items": []},
         {"buyer": BUYER},
         {"context": inline["context"]},
-        {"attribution": {"utm_source": "test"}},
         {"payment": {}},
         {"discounts": inline["discounts"]},
       ]
@@ -273,10 +272,12 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
           {"cart_id": cart["id"], **extra},
         )
 
-      # Request-scoped signals and unknown properties may accompany cart_id.
+      # Request-scoped signals, attribution and unknown properties may
+      # accompany cart_id.
       body = {
         "cart_id": cart["id"],
         "signals": signals,
+        "attribution": {"utm_source": "test"},
         "com.example.extra": "ignored",
       }
       key = str(uuid.uuid5(uuid.NAMESPACE_URL, cart["id"]))
