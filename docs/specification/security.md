@@ -14,8 +14,6 @@
    limitations under the License.
 -->
 
-<!-- cspell:ignore CNSA MLKEM -->
-
 # Security & Cryptographic Policy
 
 The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**,
@@ -25,35 +23,28 @@ Business or Platform creating or verifying a message.
 
 ## Overview
 
-Per RFC 7696 (BCP 201), upstream RFCs and IANA registries define algorithm
-syntax and wire encodings; this document sets UCP's transport minimums and
-cryptographic policy in one place so future transitions update one
-specification rather than every capability and binding.
-
-This specification aligns UCP with browser, certificate authority, and
-standards-body baselines (Commercial National Security Algorithm Suite (CNSA)
-1.0 classical strength, TLS 1.3 hybrid key agreement per RFC 10024, and
-ML-DSA): TLS 1.3 with `X25519MLKEM768` (**SHOULD**) protects recorded traffic
-against harvest-now-decrypt-later exposure, `ES384` replaces `ES256` for HTTP
-Message Signatures, and `ML-DSA-65` (**SHOULD**) stages post-quantum signing via
-RFC 9421 §3.3.7 and RFC 9964.
+Per RFC 7696 (BCP 201), upstream RFCs and IANA registries define cryptographic
+syntax, encodings, and key-agreement mechanisms; this document sets UCP's
+transport floor and signature/digest baseline in one place so transitions
+update one specification rather than every capability and binding. Open
+algorithm agility accommodates post-quantum evolution — including TLS 1.3
+hybrid key agreement (RFC 10024) and post-quantum JSON Object Signing and
+Encryption (JOSE) signatures such as ML-DSA (RFC 9964) — without baking
+fast-moving parameters into UCP normative text.
 
 ## Transport Security
 
 These requirements apply to every UCP network hop: REST, MCP, A2A, webhooks,
 profile/schema/JWKS/feed fetches,
 [Identity Linking](common/identity-linking/index.md), tokenization endpoints,
-and embedded surfaces. TLS negotiates before protocol version selection, so
-prior-release profiles govern signatures, not TLS.
+and embedded surfaces. TLS negotiates before protocol version selection.
 
-Businesses and Platforms **MUST** use HTTPS with TLS 1.3 or later (RFC 9846,
-obsoleting RFC 8446) and **MUST NOT** negotiate TLS 1.2 or earlier — stricter
-than RFC 9852 §4 (BCP 195) because post-quantum key exchange will not be
-specified for TLS 1.2 (RFC 9851 §2).
-
-Businesses and Platforms **SHOULD** support and prefer post-quantum/traditional
-(PQ/T) hybrid key agreement (`X25519MLKEM768`, RFC 10024) unless constrained by
-a TLS stack pending upgrade, and **MAY** offer `SecP384r1MLKEM1024`.
+Businesses and Platforms **MUST** use HTTPS with **TLS 1.3 or later**
+(RFC 9846, obsoleting RFC 8446) and **MUST NOT** negotiate TLS 1.2 or earlier
+— stricter than RFC 9852 §4 (BCP 195) because post-quantum key exchange will
+not be specified for TLS 1.2 (RFC 9851 §2). Key-agreement group selection —
+including hybrid post-quantum groups per RFC 10024 — is deferred to IETF TLS
+guidance and deployment stacks.
 
 Businesses and Platforms serving HTTPS endpoints **MUST** present certificate
 chains that validate in their intended clients' trust stores, and server-side
@@ -64,10 +55,10 @@ stores current unless restricted to a private-trust environment.
 
 | Use-Site | Actor | Baseline / Default | Additional / Notes |
 | :------- | :---- | :----------------- | :----------------- |
-| HTTP Message Signatures (verify) | Verifiers | **MUST** implement `ES384`; **SHOULD** implement `ML-DSA-65` (unless constrained by library rollout) | **MAY** implement `ML-DSA-44`, `Ed25519`, `ES512`, `ML-DSA-87`, or other asymmetric JSON Object Signing and Encryption (JOSE) algorithms; **MUST NOT** accept `ES256` in this release (`algorithm_unsupported`; prior releases still permit it) |
-| HTTP Message Signatures (sign) | Signers | **SHOULD** default to `ES384` (unless a counterparty requires another permitted algorithm such as `ML-DSA-65`, `ML-DSA-44`, or `Ed25519` for Web Bot Auth) | **MUST NOT** emit `ES256` in this release (prior releases still permit it); **MAY** dual-sign per RFC 9421 §4.3 |
-| HTTP `Content-Digest` | Signers & Verifiers | **MUST** support `sha-256`; Signers **MUST** include `sha-256` on signed bodies | `sha-512` **MAY** accompany `sha-256` (RFC 9530) |
-| Feed file `digest` | Businesses & Platforms | Businesses **MUST** include `sha-256`; Platforms **MUST** support `sha-256` | `sha-512` **MAY** accompany `sha-256` (RFC 9530 dictionary; unverifiable if no member is supported) |
+| HTTP Message Signatures (verify) | Verifiers | **MUST** implement `ES384` | **MAY** implement other asymmetric JOSE algorithms in the IANA registry; **MUST NOT** accept `ES256` in this release (`algorithm_unsupported`) |
+| HTTP Message Signatures (sign) | Signers | **SHOULD** default to `ES384` (unless a counterparty requires another permitted asymmetric algorithm) | **MUST NOT** emit `ES256` in this release; **MAY** include multiple signatures per RFC 9421 §4.3 |
+| HTTP `Content-Digest` | Signers & Verifiers | **MUST** support `sha-256`; Signers **MUST** include `sha-256` on signed bodies | Signers **MAY** include additional RFC 9530 digest algorithms alongside `sha-256` |
+| Feed file `digest` | Businesses & Platforms | Businesses **MUST** include `sha-256`; Platforms **MUST** support `sha-256` | Businesses **MAY** include additional RFC 9530 digest algorithms alongside `sha-256` (unverifiable if no member is supported) |
 
 ### HTTP Message Signatures
 
@@ -75,27 +66,28 @@ stores current unless restricted to a private-trust environment.
     ([Message Signatures](signatures.md)).
 - **Governing version:** Algorithm requirements apply per the negotiated
     `ucp.version` ([Protocol Version](overview/index.md#protocol-version)) —
-    the Platform's declared profile version on requests, and the negotiated
-    session or order version on responses and webhooks.
-- **Forbidden classes:** Verifiers **MUST NOT** accept `none`, IANA JOSE
-    `Prohibited` algorithms, or symmetric algorithms (`oct`, `HS*`) for
-    `keys[]` signatures (`algorithm_unsupported`).
-- **Algorithm resolution:** Verifiers **MUST** read `alg` from the matched JSON
-    Web Key (JWK) (RFC 9864, RFC 9964) and confirm consistency with `kty` and
-    its parameters (`signature_invalid` on mismatch).
-- **Legacy omitted `alg`:** If a key omits `alg`, Verifiers **MUST** infer it
-    only for `EC`/`P-384` (`ES384`), `OKP`/`Ed25519` (`Ed25519`), and — on
-    prior protocol releases — `EC`/`P-256` (`ES256`). Legacy `alg: "EdDSA"` on
-    `OKP`/`Ed25519` is accepted as `Ed25519`. A UCP profile carrying a
-    structurally malformed `EC`, `OKP`, or Algorithm Key Pair (AKP, RFC 9964)
-    key — including an `AKP` key omitting `alg` — fails profile schema
-    validation (`profile_malformed`). For any other key type (or non-profile
-    key sets), Verifiers **MUST** skip a key omitting `alg`
-    (`algorithm_unsupported`).
-
-> **Note:** `ES384` is UCP's mandatory non-quantum algorithm (aligning with
-> CNSA 1.0 P-384 strength), while `Ed25519` remains optional for Web Bot Auth
-> interoperability.
+    the Platform's declared profile version on requests, and the Verifier's
+    recorded session or order version on responses and webhooks. Verifiers
+    **MUST NOT** derive the governing version from an unverified message
+    body. Where a webhook endpoint cannot determine an order's version
+    before parsing the body, Verifiers **MUST** verify using only algorithms
+    permitted across their accepted versions and confirm after order lookup
+    that a verified signature's algorithm is permitted by that order's
+    recorded version, rejecting the delivery otherwise.
+- **Forbidden classes:** UCP HTTP Message Signatures are strictly asymmetric;
+    Verifiers **MUST NOT** accept `none`, IANA JOSE `Prohibited` algorithms, or
+    symmetric/MAC algorithms (including `oct`, `HS*`, and RFC 9421
+    `hmac-sha256`) (`algorithm_unsupported`).
+- **Algorithm resolution:** Verifiers **MUST** read `alg` from the matched
+    JSON Web Key (JWK) (RFC 7517, RFC 9864) and confirm consistency with
+    `kty` and its parameters (`signature_invalid` on mismatch), accepting
+    legacy `alg: "EdDSA"` on `OKP`/`Ed25519` as `Ed25519`. A UCP profile
+    carrying a structurally malformed `EC`, `OKP`, or Algorithm Key Pair
+    (AKP, RFC 9964) key — including an `AKP` key omitting `alg` — fails
+    profile schema validation (`profile_malformed`). After profile
+    validation, if `alg` is absent, Verifiers **MUST** infer `ES384` for
+    `EC`/`P-384` and `Ed25519` for `OKP`/`Ed25519` only, and **MUST** skip
+    any other key omitting `alg` (`algorithm_unsupported`).
 
 ### Message and Feed Digests
 
@@ -112,16 +104,15 @@ algorithm is treated as unverifiable per
 Businesses and Platforms implementing
 [Identity Linking](common/identity-linking/index.md) **MUST** follow RFC 9700
 (BCP 240) and [Transport Security](#transport-security), and **MUST NOT**
-accept JWTs whose `alg` is `none` or symmetric when verifying against
-`jwks_uri`. *(Non-normative: prefer compact or opaque Bearer tokens to avoid
-HTTP header bloat with PQ signatures.)*
+accept JSON Web Tokens (JWTs) whose `alg` is `none` or symmetric when verifying
+against `jwks_uri`.
 
 ### Sibling-Protocol Boundaries
 
 - **AP2:** AP2 governs mandate algorithms and formats
     ([AP2 Mandates](payment/extensions/ap2-mandates.md)); UCP's HTTP policy
-    does not override AP2. An AP2-only key (such as a P-256 key) may coexist
-    in `keys[]`; HTTP Verifiers skip it under open-vocabulary tolerance.
+    does not override AP2, and HTTP Verifiers skip non-HTTP keys in `keys[]`
+    under open-vocabulary tolerance.
 - **Payment Handlers:** Payment handlers govern credential encryption and
     tokenization formats ([Payment Handler Guide](payment/guide.md)).
 
@@ -129,29 +120,14 @@ HTTP header bloat with PQ signatures.)*
 
 UCP's
 [Identity Resolution Algorithm](overview/index.md#identity-resolution-algorithm)
-authenticates a message when *any one* signature verifies. Co-publishing
-classical and PQ keys in `keys[]` or dual-signing (`ML-DSA-65` + `ES384` per
-RFC 9421 §4.3) provides **migration interoperability, not hybrid security**;
-post-quantum assurance takes effect only when the Verifier no longer trusts a
-classical key for that principal (accounting for profile caching), or requires
-a PQ signature.
-
-### Prior-Version Compatibility
-
-- Businesses supporting prior protocol versions publish those versions' keys
-    (such as `ES256`) on their `supported_versions` leaf profiles
-    ([Protocol Version](overview/index.md#protocol-version)). Where
-    prior-version order webhooks resolve keys from `/.well-known/ucp`, a
-    Business **MAY** retain a prior-version key there strictly for those
-    verifiers (retaining exposure to that weaker algorithm until those versions
-    are retired).
-- Platforms supporting multiple protocol versions advertise a version-specific
-    profile URL in `UCP-Agent`.
-- Prior-version profile validators that require `alg: "EdDSA"` on `Ed25519`
-    keys reject RFC 9864 `alg: "Ed25519"`; Businesses and Platforms publishing
-    any `Ed25519` key in a profile read by prior-version validators **SHOULD**
-    omit `alg` or keep `"EdDSA"` until all target validators accept
-    `alg: "Ed25519"`.
+authenticates a message when *any one* signature verifies (OR-semantics).
+Co-publishing weaker and stronger keys in `keys[]`, dual-signing per RFC 9421
+§4.3, or continuing to accept prior protocol releases via `supported_versions`
+(or keeping prior-version profiles reachable or cached) provides **migration
+interoperability, not stronger security** — effective strength on both requests
+and webhooks remains bounded by the weakest release and key a Verifier still
+trusts (accounting for profile caching) until those releases and keys are
+retired, or Verifier policy requires a stronger algorithm.
 
 ## Security Controls Index
 
@@ -179,10 +155,10 @@ a PQ signature.
 - [RFC 9846](https://www.rfc-editor.org/rfc/rfc9846) — The Transport Layer Security (TLS) Protocol Version 1.3
 - [RFC 9852](https://www.rfc-editor.org/rfc/rfc9852) — New Protocols Using TLS Must Require TLS 1.3 (BCP 195)
 - [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864) — Fully-Specified Algorithms for JOSE and COSE
-- [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964) — ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)
-- [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024) — Post-Quantum Traditional (PQ/T) Hybrid Key Agreement Mechanisms for TLS 1.3
 
 **Informative:**
 
 - [RFC 9851](https://www.rfc-editor.org/rfc/rfc9851) — Deprecating TLS 1.2 Feature Additions (feature freeze)
+- [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964) — ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)
+- [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024) — Post-Quantum Traditional (PQ/T) Hybrid Key Agreement Mechanisms for TLS 1.3
 - [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) — Transition to Post-Quantum Cryptography Standards
