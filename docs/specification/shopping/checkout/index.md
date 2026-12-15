@@ -1109,20 +1109,49 @@ of placing an order cannot also change what the Buyer authorized.
 
 A Business **MUST NOT** start a payment in response to a Complete Checkout
 request unless the Checkout is `ready_for_complete` when the request is
-received. A duplicate request under the
+received. Starting a payment means submitting an authorization, charge, or
+capture request to a payment provider for any instrument in the Checkout,
+or issuing a payment instruction that the Buyer completes outside the
+session, such as a payment code or slip. A capture, settlement, reversal,
+or reconciliation that belongs to a payment attempt already started for
+the Checkout is part of that attempt, not the start of a new payment, and
+the multiple provider operations that one attempt legitimately requires,
+such as the per-instrument operations of a split payment, are likewise
+part of that attempt. A duplicate request under the
 [idempotency rules](../../signatures.md#replay-protection) returns the
-original response. For a new Complete Checkout request received when the
-Checkout is not `ready_for_complete`, the Business **MUST** leave the
-Checkout unchanged and return the current Checkout with an error Message
-that names what blocks completion.
+original response. A duplicate request received while the original request
+is still being processed **MUST NOT** start an additional payment. For a
+new Complete Checkout request received when the Checkout is not
+`ready_for_complete`, the Business **MUST** leave the Checkout unchanged
+and return the current Checkout with an error Message that names what
+blocks completion.
+
+If more than one new Complete Checkout request for a Checkout is received
+before the first of them has moved the Checkout out of
+`ready_for_complete`, the Business **MUST** start a payment for at most
+one of them. The Business **MUST** record the payment attempt and move the
+Checkout out of `ready_for_complete` before it performs any external
+payment side effect for that request, so that only one request can start
+the Checkout's payment. This applies however the competing requests
+differ, including in idempotency key and in payment instrument.
 
 A Business **MUST NOT** report a Checkout as `ready_for_complete` while a
 payment started by an earlier Complete Checkout request for that Checkout
 is pending or of unknown outcome, or has succeeded and has not been voided
 or reversed. While a payment's outcome is unknown, the Business **MUST**
 reconcile that payment with its payment processor before it reports a
-status that permits a new Complete Checkout request. An outcome that
-remains unknown does not by itself make the Checkout ready again.
+status that permits a new Complete Checkout request, and **MUST** report
+the Checkout as `complete_in_progress` until that reconciliation
+establishes the payment's outcome. An outcome that remains unknown does
+not by itself make the Checkout ready again. A payment the Buyer completes
+outside the session is pending from when its instruction is issued until
+the payment provider reports it paid, canceled, or expired. A due date or
+expiry shown to the Buyer does not by itself end it. While such a payment
+remains capable of producing a payment, the Business **MUST NOT** start a
+payment on another instrument; switching instruments requires the earlier
+payment to be resolved first, by provider-reported payment, cancellation,
+or expiry. Where the provider does not support cancellation, the earlier
+payment remains pending until the provider reports it paid or expired.
 
 The response is the checkout object:
 
