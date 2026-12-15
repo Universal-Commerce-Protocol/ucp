@@ -1340,7 +1340,11 @@ Invariants of `totals[]`:
 * Exactly one `type: "total"` MUST be present. Its `amount` MUST be greater
   than or equal to zero — it is the amount the buyer pays. Zero is valid
   (fully discounted or fully credit-covered). Businesses SHOULD cap discounts
-  and credits so they do not drive this amount below zero.
+  and credits so they do not drive this amount below zero. When a business
+  caps a discount or credit, it SHOULD cap the matching breakdown entries
+  (such as `discount` and `items_discount`) too, so the non-total entries
+  still sum to the reported total (see Verification). Setting only `total`
+  to zero is not enough.
 
 #### Verification
 

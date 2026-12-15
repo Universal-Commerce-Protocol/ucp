@@ -1202,6 +1202,43 @@ def test_totals_grand_total_non_negative() -> None:
   )
   _check("order_totals_negative_total_rejected", not valid, str(errors))
 
+  # totals.json is common, so every context that composes it gets the bound.
+  negative = [
+    {"type": "subtotal", "amount": 1500},
+    {"type": "discount", "amount": -2000},
+    {"type": "total", "amount": -500},
+  ]
+  zero = [
+    {"type": "subtotal", "amount": 2500},
+    {"type": "discount", "amount": -2500},
+    {"type": "total", "amount": 0},
+  ]
+  for schema, place in (
+    ("shopping/cart", "totals"),
+    ("food/checkout", "totals"),
+    ("lodging/booking", "totals"),
+    ("lodging/booking", "stays[0].totals"),
+  ):
+    scaffold = v.load_scaffold(schema, "response", "read", _SCAFFOLDS_DIR)
+    assert scaffold is not None
+    for case, totals, expected in (
+      ("negative_total_rejected", negative, False),
+      ("zero_total_valid", zero, True),
+    ):
+      payload = json.loads(json.dumps(scaffold))
+      if place == "totals":
+        payload["totals"] = totals
+      else:
+        payload["stays"][0]["totals"] = totals
+      valid, errors = v.validate_payload(
+        payload, schema, "response", "read", _SCHEMA_BASE
+      )
+      _check(
+        f"{schema}:{place}[{case}]",
+        valid == expected,
+        f"valid={valid}, errors={errors}",
+      )
+
 
 def test_resolve_schema_cache_key() -> None:
   """Resolved schemas are cached per schema root as well as schema identity."""
