@@ -732,6 +732,12 @@ Permalinks MUST NOT contain payment credentials, payment instrument tokens,
 customer access tokens, session cookies, AP2 mandates, API keys, bearer tokens,
 or one-time secrets.
 
+Platforms driving a browser can use
+[Identity Linking Browser Sessions](common/identity-linking/index.md#browser-sessions)
+when the permalink origin publishes an endpoint, passing the permalink path and
+query as `continue_to` (relying on the session only if redirect resolution stays
+on that origin).
+
 ## URL Budget
 
 Platforms and Businesses SHOULD size the fully serialized absolute URL, after
