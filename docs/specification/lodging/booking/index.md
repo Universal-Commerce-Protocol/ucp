@@ -438,7 +438,8 @@ Businesses **MUST** provide `continue_url` when returning `status` =
 * **MUST** ensure every `guest_assignments[].guest_id` references a valid `id`
   present in the root `guests[]` pool.
 * **SHOULD** send only the `guests[]` identity fields needed to identify the
-  lead guest or requested by the business via `messages[]`.
+  lead guest, `age` where the stay's capacity or age rules depend on it, or
+  fields requested by the business via `messages[]`.
 * **MAY** engage an agent to facilitate the booking session (e.g. select stay,
   dates, collect guest information). However, the agent must hand over
   the booking session to a trusted and deterministic UI for the user to review
