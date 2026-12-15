@@ -32,6 +32,7 @@ from reference.check.regressions import (
   check_empty_checkout,
   check_extension_layers,
   check_idempotency,
+  check_mcp_metadata,
   check_payment_readiness,
 )
 from reference.check.transcripts import check_readme, check_transcripts
@@ -45,6 +46,8 @@ async def main(update: bool) -> None:
   print("ok  negotiation matches the cases worked out by hand")
   check_payment_handlers()
   print("ok  payment handlers preserve both sides' instrument restrictions")
+  await check_mcp_metadata()
+  print("ok  MCP tool schemas are self-contained; metadata requires HTTPS")
 
   calls, logs = {}, {}
   for transport in ("rest", "mcp"):

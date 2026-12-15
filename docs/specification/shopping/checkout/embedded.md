@@ -133,7 +133,7 @@ indicate ECP availability and allowed delegations for a specific session.
 ```json
 {
     "id": "checkout_abc123",
-    "status": "open",
+    "status": "incomplete",
     "continue_url": "https://merchant.example.com/checkout/abc123",
     "ucp": {
         "version": "{{ ucp_version }}",
@@ -1424,7 +1424,7 @@ to send `ec.window.open_request` when the buyer activates a link. When delegated
 
 **Embedded Checkout responsibilities**:
 
-- **MUST** send `ec.window.open_request` when the buyer activates a link
+- **MUST** send `ec.window.open_request` when the buyer activates an HTTPS link
     presented by the business
 
 **Host responsibilities**:
@@ -1457,7 +1457,7 @@ Requests the host to handle a link activated by the buyer within the checkout.
 - **Direction:** Embedded Checkout → Host
 - **Type:** Request
 - **Payload:**
-    - `url` (string, uri, **REQUIRED**): The URL of the resource to present.
+    - `url` (string, HTTPS URL, **REQUIRED**): The URL of the resource to present.
 
 **Example Message:**
 
