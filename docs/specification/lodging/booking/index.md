@@ -185,6 +185,24 @@ remitted at booking, the Business **SHOULD** provide a warning message in `messa
 (e.g., `$.payment.terms[0].schedules[1]`). This disclosure notice **MUST** state the applicable local rates,
 exemptions, and payment instructions, complemented by formal policy links in `links[]`.
 
+#### Charges Collected in a Local Currency
+
+A property-collected charge is often fixed in the property's local currency rather than the
+booking `currency` (e.g., a JPY accommodation tax on a stay booked in EUR). For such a charge:
+
+* The Business **SHOULD** provide `local_amount` on the `at_property` schedule, and on the related
+  `totals[]` entries or `lines[]`, with the amount and currency the property will actually charge.
+  The Business **SHOULD** also provide `exchange_rate` with the rate and time used for the conversion.
+* `amount` stays in the booking `currency` and is indicative. The invariant
+  `sum(schedules[].amount) == totals[].type: "total"` still holds in the booking `currency`.
+* The Business **MUST** keep the local tax and fee disclosure described above and **SHOULD** state in it
+  that the converted amount is approximate.
+* Platforms that recognize `local_amount` **SHOULD** present it as the amount due for that schedule,
+  with the converted `amount` marked as approximate. Platforms that do not recognize it continue to
+  use `amount` and `description`.
+
+Paying the prepaid part of a booking in a currency other than the booking `currency` is out of scope.
+
 The following snippets illustrate how `totals[]` is structured alongside payment terms across canonical lodging pricing patterns:
 
 === "Pattern 1: Property-Collected Charges"
