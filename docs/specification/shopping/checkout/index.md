@@ -1050,8 +1050,8 @@ The Platform **MUST** provide either `line_items` inline or a
 [Cart](../cart/index.md) identified by `cart_id`, and **MUST NOT** include
 other checkout-state inputs alongside `cart_id` (the Platform **MAY** include
 request-scoped `signals` and `attribution`). The Business **MUST** reject as
-invalid, without creating a checkout, a request containing neither source or
-`cart_id` alongside recognized checkout-state inputs. See
+invalid, without creating a checkout, a request that contains neither source,
+or that contains `cart_id` alongside recognized checkout-state inputs. See
 [Cart-to-Checkout Conversion](../cart/index.md#cart-to-checkout-conversion) for
 conversion by reference or value, idempotent conversion, and the cart
 lifecycle.
