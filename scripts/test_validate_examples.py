@@ -1189,6 +1189,7 @@ def test_checkout_item_source_process_block() -> None:
       False,
     ),
     ("elided_source", '{"line_items": "..."}', True),
+    ("elided_cart_source", '{"cart_id": "..."}', True),
   )
   for annotation in annotations:
     schema_name = "cart_def" if "def=" in annotation else "base"
