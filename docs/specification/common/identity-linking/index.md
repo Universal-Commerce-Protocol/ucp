@@ -863,7 +863,7 @@ identity token, the business **MUST** return:
 * HTTP `401 Unauthorized`
 * A `WWW-Authenticate: Bearer` challenge header per
     [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3){ target="_blank" }
-* A UCP error response body containing a message with
+* A [Protocol Error](../../reference.md#protocol-error) body with
     `code: "identity_required"`
 
 The `WWW-Authenticate` header **MUST** include a `realm` parameter set to
@@ -896,14 +896,8 @@ WWW-Authenticate: Bearer realm="https://merchant.example.com",
 Content-Type: application/json
 
 {
-  "messages": [
-    {
-      "type": "error",
-      "code": "identity_required",
-      "content": "User identity is required to access order history.",
-      "severity": "requires_buyer_review"
-    }
-  ]
+  "code": "identity_required",
+  "content": "User identity is required to access order history."
 }
 ```
 
@@ -918,14 +912,8 @@ WWW-Authenticate: Bearer realm="https://merchant.example.com",
 Content-Type: application/json
 
 {
-  "messages": [
-    {
-      "type": "error",
-      "code": "identity_required",
-      "content": "User identity is required to access order history.",
-      "severity": "requires_buyer_review"
-    }
-  ]
+  "code": "identity_required",
+  "content": "User identity is required to access order history."
 }
 ```
 
@@ -937,7 +925,7 @@ such as `min_acr` or `max_token_age`), the business **MUST** return:
 
 * HTTP `403 Forbidden`
 * A `WWW-Authenticate: Bearer` challenge header per RFC 6750 §3
-* A UCP error response body containing a message with
+* A [Protocol Error](../../reference.md#protocol-error) body with
     `code: "insufficient_scope"`
 
 The `WWW-Authenticate` header **MUST** include:
@@ -965,14 +953,8 @@ WWW-Authenticate: Bearer realm="https://merchant.example.com",
 Content-Type: application/json
 
 {
-  "messages": [
-    {
-      "type": "error",
-      "code": "insufficient_scope",
-      "content": "This operation requires scopes: dev.ucp.shopping.order:read, dev.ucp.shopping.order:manage",
-      "severity": "requires_buyer_review"
-    }
-  ]
+  "code": "insufficient_scope",
+  "content": "This operation requires scopes: dev.ucp.shopping.order:read, dev.ucp.shopping.order:manage"
 }
 ```
 

@@ -797,9 +797,7 @@
                 }
               }
             }
-          },
-          "4XX": { "$ref": "#/components/responses/protocol_error" },
-          "5XX": { "$ref": "#/components/responses/protocol_error" }
+          }
         }
       }
     }

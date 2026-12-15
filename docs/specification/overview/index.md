@@ -1206,8 +1206,8 @@ task through the standard web interface.
     ```
 
     Protocol errors use standard HTTP status codes and headers. Response bodies
-    are optional; when present they **MUST** be a
-    [Protocol Error](../reference.md#protocol-error).
+    are optional; a body sent with `Content-Type: application/json` **MUST**
+    be a [Protocol Error](../reference.md#protocol-error).
 
 === "MCP"
 
