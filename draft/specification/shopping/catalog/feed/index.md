@@ -56,6 +56,24 @@ In this capability a record is a catalog [Product](https://ucp.dev/draft/specifi
 
 Extensions can add record fields, manifest fields, or both; a manifest-only extension does not need to declare a record schema. An extension of Catalog Feed keys its schema additions on `dev.ucp.shopping.catalog.feed`, using the `record` and `manifest` shapes (see [Schema Resolution Convention](https://ucp.dev/draft/specification/overview/#schema-resolution-convention)). Record enrichment preserves the shape and identity of Product and its nested Variants. Applicability to Catalog Feed does not automatically make added fields applicable to live Search or Lookup; those capabilities need explicit bindings. A feed record and a Search result for the same Product can therefore carry different extension fields. Extensions for non-Product record types extend Common directly.
 
+To add the same Product field to both feed records and live Search results, declare both parents in the extension's profile entry:
+
+```json
+{
+  "com.example.marketplace.compliance": [{
+    "version": "2026-06-01",
+    "extends": [
+      "dev.ucp.shopping.catalog.feed",
+      "dev.ucp.shopping.catalog.search"
+    ],
+    "spec": "https://marketplace.example.com/ucp/compliance",
+    "schema": "https://marketplace.example.com/ucp/compliance.json"
+  }]
+}
+```
+
+In the extension schema, key the feed `record` shape under `dev.ucp.shopping.catalog.feed` and the `search_response` shape under `dev.ucp.shopping.catalog.search`. The feed shape adds the field to the record; the Search shape adds it to items in `products`. Both can reference one shared definition for the field. See [Extend More Than One Capability](https://ucp.dev/draft/specification/extension-authoring/#extend-more-than-one-capability).
+
 Catalog Feed defines two representation profiles:
 
 - `dev.ucp.shopping.catalog.jsonl`: One Product encoded as JavaScript Object Notation (JSON) per line; files are gzip-compressed.

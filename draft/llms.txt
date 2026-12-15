@@ -31,6 +31,7 @@ specifications:
 
 - [Overview](https://ucp.dev/draft/specification/overview/index.md): Master technical specification of UCP, discovery mechanisms, secure transports, capability negotiation, and error taxonomies.
 - [Getting Started](https://ucp.dev/draft/specification/getting-started/index.md): Step-by-step developer guide for building a UCP checkout server in Python (FastAPI) or Node.js (Express).
+- [Extension Authoring](https://ucp.dev/draft/specification/extension-authoring/index.md): End-to-end guide for businesses and platforms publishing UCP extensions under their own namespace: naming and authority binding, schema composition, versioning, hosting, negotiation, and local testing.
 - [Glossary](https://ucp.dev/draft/specification/glossary/index.md): Definitions of the protocol, commerce, payment, regulatory, and standards terms and acronyms used throughout the specification, including Capability, Extension, Action, Platform, Business, and Merchant of Record.
 
 ## Common
