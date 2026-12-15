@@ -53,17 +53,36 @@
         {
           "title": "EC keys carry crv, x, y",
           "if": { "properties": { "kty": { "const": "EC" } }, "required": ["kty"] },
-          "then": { "required": ["crv", "x", "y"] }
+          "then": {
+            "required": ["crv", "x", "y"],
+            "properties": {
+              "crv": { "type": "string", "minLength": 1 },
+              "x": { "type": "string", "minLength": 1 },
+              "y": { "type": "string", "minLength": 1 }
+            }
+          }
         },
         {
           "title": "OKP keys carry crv, x",
           "if": { "properties": { "kty": { "const": "OKP" } }, "required": ["kty"] },
-          "then": { "required": ["crv", "x"] }
+          "then": {
+            "required": ["crv", "x"],
+            "properties": {
+              "crv": { "type": "string", "minLength": 1 },
+              "x": { "type": "string", "minLength": 1 }
+            }
+          }
         },
         {
           "title": "AKP keys carry alg, pub",
           "if": { "properties": { "kty": { "const": "AKP" } }, "required": ["kty"] },
-          "then": { "required": ["alg", "pub"] }
+          "then": {
+            "required": ["alg", "pub"],
+            "properties": {
+              "alg": { "type": "string", "minLength": 1 },
+              "pub": { "type": "string", "minLength": 1 }
+            }
+          }
         }
       ],
       "$comment": "unevaluatedProperties uses {} (not true) so ucp-schema --strict preserves open key-type public members alongside allOf.",
