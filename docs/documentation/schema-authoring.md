@@ -17,7 +17,9 @@
 # Schema Authoring Guide
 
 This guide documents conventions for authoring UCP JSON schemas: metadata fields,
-the registry pattern, schema variants, and versioning.
+the registry pattern, schema variants, and versioning. If you are publishing an
+extension under your own namespace rather than changing UCP itself, see the
+[Extension Authoring Guide](https://ucp.dev/draft/specification/extension-authoring/).
 
 ## Schema Metadata Fields
 
@@ -895,6 +897,11 @@ scaffold.
 The first example validates the nested checkout request. The second extracts a
 `totals` fragment from a displayed envelope, inserts it into `$.totals` of the
 checkout scaffold, and validates the merged checkout.
+
+When `extract=` ends with the same path as `target=` (for example
+`extract=$.ucp.services target=$.ucp.services`), the values shown next to the
+target are validated too. Anything omitted or elided still comes from the
+scaffold, and coverage still applies only to the extracted subtree.
 
 #### Elision markers
 
