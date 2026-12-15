@@ -150,6 +150,49 @@ occupancy taxes, or a remaining stay balance).
   the guest is presented with the complete stay liability before booking confirmation. Hidden
   fees or undisclosed property charges violate price transparency standards.
 
+#### Expected Pricing Entity (`expected_pricing`)
+
+Platforms **MAY** send `expected_pricing` on Create or Update Booking Session to provide
+the expected booking pricing from the selected upstream offer. This entity is an optional
+price-matching and offer-reconciliation hint.
+
+* `expected_pricing` is request-supplied and non-authoritative.
+* `expected_pricing` is allowed on Create and Update, and omitted on Complete.
+* Businesses **MUST NOT** return `expected_pricing` in booking responses.
+* `totals` remains the only authoritative price returned by the Business.
+* When Business pricing differs from `expected_pricing`, the Business **SHOULD** return updated
+  `totals` and a warning message (for example `code: "totals_changed"`) so the Platform can
+  re-present pricing to the buyer before completion.
+
+Example request fragment:
+
+```json
+{
+  "property": {
+    "id": "pp_grand_hotel"
+  },
+  "stays": [
+    {
+      "id": "stay_king_std"
+    }
+  ],
+  "expected_pricing": [
+    {
+      "type": "subtotal",
+      "amount": 120000
+    },
+    {
+      "type": "tax",
+      "amount": 12000
+    },
+    {
+      "type": "total",
+      "amount": 132000
+    }
+  ]
+}
+```
+
 #### Payment Timing & Terms (`dev.ucp.common.payment.terms`)
 
 * **Authoritative Stay Liability (`total`)**: In accordance with the core `totals.json`
@@ -436,6 +479,8 @@ Businesses **MUST** provide `continue_url` when returning `status` =
   `ready_for_complete` without an identified lead **MUST NOT** call Complete
   Booking Session, and **SHOULD** correct the session via Update Booking Session
   or escalate via `continue_url` if available.
+* **SHOULD** send `expected_pricing` when booking originates from an offer with known pricing,
+  so the Business can perform price matching and offer reconciliation.
 * **MUST** generate unique, stable, session-scoped string identifiers in the Platform
   namespace for each entry in the root `guests[]` array (e.g., `"gst_01"`, `"gst_02"`).
 * **MUST** ensure every `guest_assignments[].guest_id` references a valid `id`
@@ -994,3 +1039,13 @@ Platform-supplied fraud and security context.
 Authoritative itemized price components and aggregate booking total.
 
 {{ schema_fields('types/total_resp', 'lodging/booking') }}
+
+### Expected Pricing
+
+Platform-supplied expected pricing totals derived from the previously selected
+lodging offer. Businesses MAY use this request-only hint for price matching and
+offer reconciliation (Create/Update only); it is omitted on Complete and in
+responses. The authoritative booking price is always returned in `totals`.
+
+
+{{ schema_fields('types/expected_pricing', 'lodging/booking') }}
