@@ -148,10 +148,10 @@ is sold only through the options listed. There is no implicit one-time purchase
 alongside a list of options, and no separate signal is needed to say so — a
 Platform reads presence exactly as it reads `payment.terms`.
 
-An option with neither `schedules` nor `delivery_interval` is an ordinary
-one-time purchase: one delivery at that option's `price`. An option with
-`delivery_interval` but no `schedules` is a prepaid purchase of several
-deliveries that results in no recurring orders (see
+An option with neither `schedules` nor a `delivery_count` greater than `1` is
+an ordinary one-time purchase: one delivery at that option's `price`. An option
+with a `delivery_count` greater than `1` and no `schedules` is a prepaid
+purchase of several deliveries that results in no recurring orders (see
 [Deliveries](#deliveries)); it is not an ordinary one-time purchase. Where this
 specification refers to a one-time option, it means an ordinary one-time
 purchase.
@@ -187,16 +187,14 @@ On a cart or checkout line, the selected option's price is the line's
 `item.price`, and the line's `totals` and the checkout `totals` follow from it.
 Unselected options are indicative, priced by the Business for this cart or
 checkout as best it can; only the selected option is reflected in the totals.
-The option is the pricing mechanism. Where a comparable one-time option is
-listed, its `price` can be compared with the subscription option's `price` on
-the same purchase basis. A one-delivery price is not the comparison price for
-several prepaid deliveries, and a Business need not offer a one-time option.
+The option is the pricing mechanism: a "subscribe & save" option's saving is its
+lower `price`, compared on the same basis — the same number of deliveries — and
+not necessarily with a one-time option, which a Business need not offer.
 Optional [presentation fields](#presentation-fields) state an option's
-advertised saving and deliveries directly; a prepaid option compares with the
-one-time `price` multiplied by its `delivery_count`.
-Selecting a lower-priced option is not an applied discount, and the difference
-is not itemized in a line's or a schedule's `totals`; discounts remain the
-discount primitives' concern.
+reference price, advertised saving, and deliveries directly. Selecting a
+lower-priced option is not a discount, and the difference is not itemized in a
+line's or a schedule's `totals`; discounts remain the discount primitives'
+concern.
 
 A Business shapes `purchase_options`, and so `variant.price`, to the
 capabilities a Platform negotiated, so the same variant can state different
@@ -205,10 +203,10 @@ built for and is not reusable across Platforms.
 
 ### Presentation fields
 
-A Business **MAY** provide `savings`, `delivery_interval`, and
-`delivery_count` on any purchase option. They describe the **current
-purchase** for display, so that a Platform can render each price component,
-badge, and cadence from structured data rather than from `title` and
+A Business **MAY** provide `list_price`, `savings`, and `delivery_count` on any
+purchase option. They describe the **current purchase** for display, so that a
+Platform can render a comparison price, a saving badge, and the number of
+deliveries a payment covers from structured data rather than from `title` and
 `description`. They are not charges, executable pricing rules, or fulfillment
 instructions, and they change neither `price`, `totals`, nor the option
 selected. Titles and descriptions remain complete for Platforms that do not use
@@ -220,6 +218,21 @@ schedule totals, they do not follow the line's quantity. Currency agreement is
 a producer obligation, not a cross-field constraint the JSON Schema enforces.
 On an Order, the selected option's snapshot carries these fields unchanged.
 
+#### Reference price
+
+`list_price` is what this option's current purchase would cost without the
+option: the same deliveries for one unit at the variant's ordinary price. For
+an option that covers three deliveries it is three deliveries at the ordinary
+price, not one. It is never charged and never part of `totals`. The Business
+chooses and is responsible for a lawful reference.
+
+`list_price` is stated per option, because options differ in what they cover
+and a variant can be sold without a one-time option to compare against. A
+Platform **MUST NOT** infer one option's reference from another option or from
+`variant.list_price`. `variant.list_price` keeps its own meaning and need not
+equal any option's `list_price`: a variant sold only on a plan can carry the
+Business's compare-at price while its plan states the plan's own reference.
+
 #### Savings
 
 `savings` is the saving the Business advertises on one unit of the current
@@ -230,39 +243,37 @@ an unrecognized type; it can still render the option's title and description.
 The Business is responsible for the comparison basis and the accuracy of its
 claim.
 
-The advertised saving can differ from one computed from prices because of the
+`savings` describes the current purchase only. Where the saving changes for
+later orders — 20% off the first order and 10% off after that — `savings`
+states the first order's 20%, and the later price is stated in `schedules`.
+
+The advertised saving can differ from `list_price - price` because of the
 Business's rounding. Three deliveries at EUR 21.66 make a EUR 64.98 purchase,
-while the advertised amount off a EUR 90.00 reference is EUR 25.00; an
-advertised 11.5% can sit on prices whose ratio is 11.49%. A Platform **MUST
-NOT** replace the advertised saving with one it computes, or apply it again to
-`price`. An absent `savings` does not mean there is no saving.
+while the advertised amount off a EUR 90.00 reference is EUR 25.00. A Platform
+**MUST NOT** replace the advertised saving with one it computes, or apply it
+again to `price`. An absent `savings` or `list_price` does not mean there is no
+saving.
 
 #### Deliveries
 
-An option that results in more than one delivery states the time between
-deliveries in `delivery_interval` and the number of deliveries one order covers
-in `delivery_count`. Both apply to the current purchase and to every recurring
-order in `schedules`. They are independent of `schedules[].interval`, which is
-the time between **orders**: a plan billed every three months and delivered
-monthly has a schedule `interval` of `P3M`, a `delivery_interval` of `P1M`, and
-a `delivery_count` of `3`. Where every order is one delivery, `delivery_count`
-is `1` and `delivery_interval` equals the schedule's `interval`. An ordinary
-one-time purchase carries neither field.
-
-A `delivery_count` greater than `1` marks a **prepaid** option: one payment
-covers several deliveries. Where such an option renews, its `schedules` state
-the recurring orders, each covering `delivery_count` deliveries. Where it does
-not renew, it has no `schedules` and a `delivery_count` greater than `1`; the
-deliveries are already part of the current purchase, and a Business **MUST
-NOT** represent them as recurring orders. A Platform **MAY** present `price`
+`delivery_count` is the number of deliveries one order under this option
+covers: the current purchase and each recurring order in `schedules`. It is `1`
+when absent. A `delivery_count` greater than `1` marks a **prepaid** option:
+one payment covers several deliveries. A Platform **MAY** present `price`
 divided by `delivery_count`, rounded to the currency's minor unit, as the price
-of one delivery, and **MAY** compare the option with the same number of
-deliveries at the ordinary one-time price.
+of one delivery.
 
-An option whose delivery cadence or count changes from one schedule to the next
-omits both fields and states its deliveries in `description`. These fields
-state a cadence for presentation; they are not a fulfillment schedule, and the
-Business determines actual delivery dates.
+Where a prepaid option renews, its `schedules` state the recurring orders, each
+covering `delivery_count` deliveries; a schedule's `interval` remains the time
+between orders, not between deliveries. Where it does not renew, it has no
+`schedules`, and a Business **MUST NOT** represent its deliveries as recurring
+orders. How often deliveries arrive is stated in the option's `title` or
+`description`.
+
+A Business **MUST** omit `delivery_count` where one order does not cover a whole
+number of deliveries (for example, billed monthly and delivered every three
+weeks), or where the number changes from one schedule to the next, and states
+the deliveries in `description` instead.
 
 ## Recurring orders
 
@@ -291,30 +302,21 @@ A Business **MUST** make each schedule's `description` a complete buyer-facing
 statement of that run of recurring orders — what each costs, how often one is
 placed, from when, and until when — so that a Platform can render it verbatim.
 
-The Business **SHOULD** provide `starts_at`, `ends_at`, `interval`, and
-`order_count` when known and applicable. `interval` is an ISO 8601 duration,
-such as `P1M` or `P30D`, describing the expected cadence of recurring orders
-under this option. `order_count` is the number of recurring orders a schedule
-places. The Business **MUST** ensure these fields agree with the described
-terms.
-
-`order_count` is how a surface without dates, such as a catalog, states how
-long a run lasts. An option whose first 12 orders cost $67.50 each, and whose
-later orders cost $76.50, has a `price` of $67.50 — the first order is the
-current purchase — and a first schedule at $67.50 with an `order_count` of
-`11`, followed by a schedule at $76.50 with none.
+The Business **SHOULD** provide `starts_at`, `ends_at`, and `interval` when
+known and applicable. `interval` is an ISO 8601 duration, such as `P1M` or
+`P30D`, describing the expected cadence of recurring orders under this option.
+The Business **MUST** ensure these fields agree with the described terms.
 
 The Business determines actual order dates. A Platform **MAY** use the expected
 timing for comparison and presentation, but **MUST NOT** treat it as a guarantee
 of future order dates.
 
 Schedules are listed in the order they take effect. Each continues until the
-next one's `starts_at`, or for its `order_count` orders; the last continues
-until the subscription ends. Where it ends on its own, the last schedule
-carries `ends_at` or `order_count`, after which no recurring order is placed;
-where it carries neither, the recurring orders continue until the buyer
-cancels. On an earlier schedule `ends_at` is optional, because the next
-schedule bounds it.
+next one's `starts_at`; the last continues until the subscription ends. Where
+it ends on its own, the last schedule carries `ends_at`, after which no
+recurring order is placed; where it carries none, the recurring orders
+continue until the buyer cancels. On an earlier schedule `ends_at` is
+optional, because the next schedule bounds it.
 
 ### Totals
 
@@ -640,9 +642,9 @@ originate from this Order, so a buyer who can reach it can reach them.
 - **Composition.** Which lines make up a bundle, how their totals relate, and
   how they are updated are defined by the capability that defines nested
   lines. An option is selected on one line and changes only that line.
-- **Future deliveries.** `delivery_interval` and `delivery_count` state a
-  delivery cadence for presentation. Delivery dates and their execution belong
-  to a capability for scheduled fulfillment. Billing cadence does not imply
+- **Future deliveries.** `delivery_count` states how many deliveries an order
+  covers. Their cadence and dates are described in `description` until a
+  capability for scheduled fulfillment exists. Billing cadence does not imply
   delivery cadence.
 - **Calendar execution.** Actual recurring order dates and calendar resolution
   remain the Business's responsibility. The optional `interval` states a
@@ -666,8 +668,8 @@ Businesses **MUST**:
   change to prices, totals, policies, messages, payment terms, and payment
   handlers.
 - Make each schedule's `description` a complete statement of that run of
-  recurring orders, and keep its `totals`, `interval`, `starts_at`, and
-  `order_count` consistent with it.
+  recurring orders, and keep its `totals`, `interval`, and `starts_at`
+  consistent with it.
 - Emit a subscription policy and its disclosure on every line whose selected
   option carries `schedules`, stating what [the policy](#what-it-says) and
   [the disclosure](#the-disclosure) require.
@@ -718,9 +720,8 @@ A coffee that can be bought once for $10 or on a monthly plan for $8.50. The
 one-time purchase is the default and first; the variant's `price` states it.
 The monthly option's `schedules` state the recurring orders for one unit —
 indicative, with no start date yet. Its optional
-[presentation fields](#presentation-fields) give a Platform the "Save 15%"
-badge and the monthly delivery cadence without parsing text; the comparison
-price is the one-time option's `price`.
+[presentation fields](#presentation-fields) give a Platform the comparison
+price and the "Save 15%" badge without parsing text.
 
 <!-- ucp:example schema=shopping/purchase_options def=get_product_response op=get_product target=$.product.variants[0] -->
 ```json
@@ -740,8 +741,8 @@ price is the one-time option's `price`.
       "title": "Subscribe & save 15%",
       "description": { "plain": "A fresh bag delivered every month, 15% off the one-time price." },
       "price": { "amount": 850, "currency": "USD" },
+      "list_price": { "amount": 1000, "currency": "USD" },
       "savings": { "type": "percentage", "basis_points": 1500 },
-      "delivery_interval": "P1M",
       "schedules": [
         {
           "description": { "plain": "$8.50 plus applicable tax and shipping every month until you cancel." },
@@ -823,11 +824,10 @@ terms before a cart exists:
 The same variant offers three prepaid plans and no ordinary one-time purchase.
 Each plan covers several monthly deliveries in one payment and does not renew,
 so none has `schedules`: its deliveries are part of the current purchase, not
-recurring orders. With no one-time option, the variant's `list_price` is the
-reference for the default plan: three deliveries at the ordinary A$43.00. Each
-option states its advertised saving. A Platform can render "Delivers every
-month, 3 months prepaid, A$40.85 per delivery" from `delivery_interval`,
-`delivery_count`, and `price` alone.
+recurring orders. With no one-time option to compare against, each option
+states its own reference price — the same deliveries at the ordinary A$43.00 —
+and its advertised saving. A Platform can present A$40.85 per delivery as
+`price` divided by `delivery_count`; the monthly cadence is in the title.
 
 <!-- ucp:example schema=shopping/purchase_options def=purchase_options_variant -->
 ```json
@@ -836,15 +836,14 @@ month, 3 months prepaid, A$40.85 per delivery" from `delivery_interval`,
   "title": "Prepaid coffee deliveries",
   "description": { "plain": "Choose a prepaid delivery plan." },
   "price": { "amount": 12255, "currency": "AUD" },
-  "list_price": { "amount": 12900, "currency": "AUD" },
   "purchase_options": [
     {
       "id": "three_months",
       "title": "3 monthly deliveries, prepaid",
       "description": { "plain": "3 monthly deliveries paid in this purchase. Does not renew." },
       "price": { "amount": 12255, "currency": "AUD" },
+      "list_price": { "amount": 12900, "currency": "AUD" },
       "savings": { "type": "percentage", "basis_points": 500 },
-      "delivery_interval": "P1M",
       "delivery_count": 3
     },
     {
@@ -852,8 +851,8 @@ month, 3 months prepaid, A$40.85 per delivery" from `delivery_interval`,
       "title": "6 monthly deliveries, prepaid",
       "description": { "plain": "6 monthly deliveries paid in this purchase. Does not renew." },
       "price": { "amount": 21414, "currency": "AUD" },
+      "list_price": { "amount": 25800, "currency": "AUD" },
       "savings": { "type": "percentage", "basis_points": 1700 },
-      "delivery_interval": "P1M",
       "delivery_count": 6
     },
     {
@@ -861,8 +860,8 @@ month, 3 months prepaid, A$40.85 per delivery" from `delivery_interval`,
       "title": "12 monthly deliveries, prepaid",
       "description": { "plain": "12 monthly deliveries paid in this purchase. Does not renew." },
       "price": { "amount": 40248, "currency": "AUD" },
+      "list_price": { "amount": 51600, "currency": "AUD" },
       "savings": { "type": "percentage", "basis_points": 2200 },
-      "delivery_interval": "P1M",
       "delivery_count": 12
     }
   ]
@@ -872,10 +871,9 @@ month, 3 months prepaid, A$40.85 per delivery" from `delivery_interval`,
 ### Catalog: a prepaid plan that renews
 
 A single tea delivery costs EUR 9.95. The prepaid option bills every three
-months and delivers every month: its schedule's `interval` is the cadence of
-orders, `delivery_interval` the cadence of deliveries, and `delivery_count` the
-deliveries each order covers. It compares with three deliveries at EUR 9.95,
-not one.
+months for three monthly deliveries: its schedule's `interval` is the cadence
+of orders, and `delivery_count` the deliveries each order covers. Its
+reference price is three deliveries at EUR 9.95, not one.
 
 <!-- ucp:example schema=shopping/purchase_options def=purchase_options_variant -->
 ```json
@@ -892,11 +890,11 @@ not one.
     },
     {
       "id": "prepay_three_months",
-      "title": "Prepay 3 months",
+      "title": "Delivers every month, 3 months prepaid",
       "description": { "plain": "Three monthly deliveries per payment, 5% off." },
       "price": { "amount": 2835, "currency": "EUR" },
+      "list_price": { "amount": 2985, "currency": "EUR" },
       "savings": { "type": "percentage", "basis_points": 500 },
-      "delivery_interval": "P1M",
       "delivery_count": 3,
       "schedules": [
         {
@@ -915,24 +913,23 @@ not one.
 
 ### Catalog: an advertised money saving
 
-The Business advertises EUR 25.00 off three boxes, delivered every two months.
-Its rounded delivery price is EUR 21.66, making the purchase EUR 64.98. The
-Platform displays the advertised EUR 25.00, not a percentage or the EUR 25.02
-difference from three boxes at the ordinary EUR 30.00, and does not apply the
-saving again.
+The Business advertises EUR 25.00 off three boxes. Its rounded delivery price
+is EUR 21.66, making the purchase EUR 64.98. The Platform displays the
+advertised EUR 25.00, not a percentage or the EUR 25.02 difference from the
+reference, and does not apply the saving again.
 
 <!-- ucp:example schema=shopping/types/purchase_option -->
 ```json
 {
   "id": "three_box_plan",
-  "title": "3 boxes",
-  "description": { "plain": "Three boxes, one every two months, EUR 25.00 off." },
+  "title": "3 boxes, one every two months",
+  "description": { "plain": "Three boxes per payment, EUR 25.00 off." },
   "price": { "amount": 6498, "currency": "EUR" },
+  "list_price": { "amount": 9000, "currency": "EUR" },
   "savings": {
     "type": "amount",
     "amount": { "amount": 2500, "currency": "EUR" }
   },
-  "delivery_interval": "P2M",
   "delivery_count": 3,
   "schedules": [
     {
@@ -947,39 +944,28 @@ saving again.
 }
 ```
 
-### Catalog: an introductory price for several orders
+### Catalog: a saving that changes after the first order
 
-The first 12 orders are 25% off; later orders are 15% off. The first order is
-the current purchase, so the option's `price` is the introductory $67.50, and
-the first schedule's `order_count` of `11` states the remaining introductory
-orders without dates. A Platform can render "First 12 payments $67.50, then
-$76.50 every 24 days" from structured fields.
+The first order is 20% off and later orders are 10% off. `savings` states the
+first order's 20%, because it describes the current purchase; the later price
+is in the schedule.
 
 <!-- ucp:example schema=shopping/types/purchase_option -->
 ```json
 {
-  "id": "intro_24_days",
-  "title": "Every 24 days",
-  "description": { "plain": "25% off your first 12 orders, then 15% off." },
-  "price": { "amount": 6750, "currency": "USD" },
-  "savings": { "type": "percentage", "basis_points": 2500 },
-  "delivery_interval": "P24D",
+  "id": "monthly_intro",
+  "title": "Delivers every month",
+  "description": { "plain": "20% off your first order, then 10% off." },
+  "price": { "amount": 800, "currency": "USD" },
+  "list_price": { "amount": 1000, "currency": "USD" },
+  "savings": { "type": "percentage", "basis_points": 2000 },
   "schedules": [
     {
-      "description": { "plain": "$67.50 plus applicable tax and shipping every 24 days for your next 11 orders." },
-      "interval": "P24D",
-      "order_count": 11,
+      "description": { "plain": "Then $9.00 plus applicable tax and shipping every month until you cancel." },
+      "interval": "P1M",
       "totals": [
-        { "type": "subtotal", "amount": 6750 },
-        { "type": "total", "amount": 6750 }
-      ]
-    },
-    {
-      "description": { "plain": "Then $76.50 plus applicable tax and shipping every 24 days until you cancel." },
-      "interval": "P24D",
-      "totals": [
-        { "type": "subtotal", "amount": 7650 },
-        { "type": "total", "amount": 7650 }
+        { "type": "subtotal", "amount": 900 },
+        { "type": "total", "amount": 900 }
       ]
     }
   ]
@@ -1259,8 +1245,7 @@ Today's order is the first of three months at an introductory $5.00 a bag.
 Two schedules follow: the remaining two introductory months, then the
 standing subscribe-and-save rate of $8.50 a bag — not the $10.00 one-time
 price — until cancelled. The first ends where the second begins; the Business
-computed both dates, and the first schedule's `order_count` states its two
-orders.
+computed both dates.
 
 <!-- ucp:example schema=shopping/purchase_options def=dev.ucp.shopping.checkout op=read -->
 ```json
@@ -1297,8 +1282,7 @@ orders.
                 { "type": "subtotal", "amount": 1000 },
                 { "type": "total", "amount": 1000 }
               ],
-              "starts_at": "2026-11-02T00:00:00Z",
-              "order_count": 2
+              "starts_at": "2026-11-02T00:00:00Z"
             },
             {
               "description": {
@@ -1436,9 +1420,8 @@ cancels.
 
 ### Checkout: a subscription that ends
 
-A filter pack every two weeks for one year. One schedule, whose `ends_at` and
-`order_count` mark a subscription that ends on its own and whose `description`
-states it.
+A filter pack every two weeks for one year. One schedule, whose `ends_at`
+marks a subscription that ends on its own and whose `description` states it.
 
 <!-- ucp:example schema=shopping/purchase_options def=dev.ucp.shopping.checkout op=read -->
 ```json
@@ -1477,8 +1460,7 @@ states it.
                 { "type": "total", "amount": 600 }
               ],
               "starts_at": "2026-10-16T00:00:00Z",
-              "ends_at": "2027-10-01T00:00:00Z",
-              "order_count": 26
+              "ends_at": "2027-10-01T00:00:00Z"
             }
           ]
         }
