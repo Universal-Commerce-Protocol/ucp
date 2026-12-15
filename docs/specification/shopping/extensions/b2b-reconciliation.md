@@ -172,7 +172,7 @@ Checks run in this order. The first failure is reported in
 | `bill_target_exists` | `schedule_id` names no schedule of the accepted term, or a `line_items[].id` names no Order line |
 | `trigger_occurred` | the billed goods or milestone are not yet due: a line invoice bills a line with no accepted quantity, or a schedule invoice comes before its trigger is on the Order (see [Schedule triggers](#schedule-triggers)) |
 | `currency_match` | `currency` differs from the Order `currency` |
-| `invoice_id_unique` | the Business already used this invoice `id`, on any Order |
+| `invoice_id_unique` | this Order already carries a non-void invoice with the same `id`. One invoice number MAY cover several Orders of the same Buyer, each Order carrying its share |
 | `already_billed` | the schedule is already billed by an invoice that is not `void`. For an `on_shipment` schedule, only when earlier non-void invoices already add up to the schedule's `amount` |
 | `quantity_match` | on any line, quantity billed by this and earlier non-void invoices exceeds accepted quantity by more than `tolerance.quantity` |
 | `amount_match` | `amount` differs from the expected amount by more than `tolerance.amount` |
@@ -413,7 +413,11 @@ becomes payable at the adjusted amount.
    Procurement Technical Council?
 2. **Receipt write path.** Order has no write operations. Should the Buyer
    submit receipts through a new Order operation, a Platform-to-Business
-   webhook, or a separate capability?
+   webhook, or a separate capability? Whichever path is chosen, the receipt
+   `id` is the idempotency key: a retry with the same `id` and the same
+   content changes nothing and returns the current Order, and the same `id`
+   with different content is rejected, never written over what the Buyer
+   recorded.
 3. **Schedule triggers.** Should `on_acknowledgment`, `before_shipment`,
    `on_inspection` and `on_goods_received` become well-known Payment Terms
    `type` values, so `trigger_occurred` can be checked for every schedule? N
