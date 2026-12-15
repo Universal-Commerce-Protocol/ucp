@@ -42,7 +42,7 @@
         },
         "geo": {
           "$ref": "context.json#/$defs/geo",
-          "description": "Point the Buyer chose to share (e.g., 'use my location', a pin dropped on a map)—never background device location or IP geolocation. A provisional hint for ranking and default selection (e.g., ordering nearby pickup Locations), not a filter and not proof of proximity or serviceability; `location`, a shipping address, a selected fulfillment destination, and explicit spatial inputs (e.g., `fulfills_to`, `distance`, `serves`) supersede it. Platforms SHOULD round it to the precision the task needs and report that precision in `accuracy`."
+          "description": "Point the Buyer chose to share (e.g., 'use my location', a pin dropped on a map)—never background device location or IP geolocation. A provisional hint for ranking and default selection (e.g., ordering nearby pickup Locations), not a filter and not proof of proximity or serviceability; a shipping address, a selected fulfillment destination, and explicit spatial inputs (e.g., `fulfills_to`, `distance`, `serves`) supersede it. For ordering it outranks `location`, which names a Business Location rather than where the Buyer is. Platforms SHOULD round it to the precision the task needs and report that precision in `accuracy`."
         },
         "intent": {
           "type": "string",
