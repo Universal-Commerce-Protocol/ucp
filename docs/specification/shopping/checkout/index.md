@@ -1107,12 +1107,22 @@ without changing its purchase terms. Changes to those terms **MUST** happen
 through Update Checkout before completion. This invariant ensures that the act
 of placing an order cannot also change what the Buyer authorized.
 
-A Business **MUST NOT** place an order in response to Complete Checkout unless
-the Checkout is `ready_for_complete` when the request is received. A duplicate
-request under the [idempotency rules](../../signatures.md#replay-protection)
-returns the original response. For a new Complete Checkout request received
-when the Checkout is not `ready_for_complete`, the Business returns the current
-Checkout with an error Message that names what blocks completion.
+A Business **MUST NOT** place an order in response to a Complete Checkout
+request unless the Checkout is `ready_for_complete` when the request is
+received. A duplicate request under the
+[idempotency rules](../../signatures.md#replay-protection) returns the
+original response. A duplicate request received while the original request
+is still being processed **MUST NOT** place an additional order. For a new
+Complete Checkout request received when the Checkout is not
+`ready_for_complete`, the Business **MUST** leave the Checkout unchanged and
+return the current Checkout with an error Message that names what blocks
+completion.
+
+If more than one new Complete Checkout request for a Checkout is received
+before the first of them has moved the Checkout out of `ready_for_complete`,
+the Business **MUST** place an order for at most one of them. This applies
+however the competing requests differ, including in idempotency key and in
+payment instrument.
 
 The response is the checkout object:
 
