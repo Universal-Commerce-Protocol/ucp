@@ -103,10 +103,6 @@ Order line.
 
 {{ schema_fields('types/purchase_option', 'shopping/extensions/purchase-options') }}
 
-### Purchase Option Savings
-
-{{ schema_fields('types/purchase_option_savings', 'shopping/extensions/purchase-options') }}
-
 ### Variant Purchase Options
 
 {{ extension_schema_fields('purchase_options.json#/$defs/variant_purchase_options', 'shopping/extensions/purchase-options') }}
@@ -203,16 +199,15 @@ built for and is not reusable across Platforms.
 
 ### Presentation fields
 
-A Business **MAY** provide `list_price`, `savings`, and `delivery_count` on any
-purchase option. They describe the **current purchase** for display, so that a
-Platform can render a comparison price, a saving badge, and the number of
-deliveries a payment covers from structured data rather than from `title` and
-`description`. They are not charges, executable pricing rules, or fulfillment
+A Business **MAY** provide `list_price`, `savings_text`, and `delivery_count` on
+any purchase option. They describe the **current purchase** for display, so
+that a Platform can render a comparison price, a saving badge, and the number
+of deliveries a payment covers separately from `title` and `description`. They are not charges, executable pricing rules, or fulfillment
 instructions, and they change neither `price`, `totals`, nor the option
 selected. Titles and descriptions remain complete for Platforms that do not use
 them.
 
-All money fields here **MUST** use `price.currency`, and all of these fields
+Money fields here **MUST** use `price.currency`, and all of these fields
 describe one unit on catalog, cart, checkout, and order surfaces alike; unlike
 schedule totals, they do not follow the line's quantity. Currency agreement is
 a producer obligation, not a cross-field constraint the JSON Schema enforces.
@@ -235,24 +230,23 @@ Business's compare-at price while its plan states the plan's own reference.
 
 #### Savings
 
-`savings` is the saving the Business advertises on one unit of the current
-purchase, for a separately rendered badge. `type: "amount"` uses `amount`;
-`type: "percentage"` uses `basis_points`, where `500` means 5%. A Platform
-**MUST** ignore inactive fields and **MUST NOT** render a structured badge for
-an unrecognized type; it can still render the option's title and description.
-The Business is responsible for the comparison basis and the accuracy of its
-claim.
+`savings_text` is the saving the Business advertises on one unit of the current
+purchase, as buyer-facing text for a separately rendered badge (for example
+"Save 10%" or "Save €25.00"). The Business writes it in the language it
+returns for the request, formats any amount in `price.currency`, and is
+responsible for the comparison basis and the accuracy of the claim. A Platform
+renders it as given and **MUST NOT** parse it, recompute it, or apply it to
+`price` or `totals`.
 
-`savings` describes the current purchase only. Where the saving changes for
-later orders — 20% off the first order and 10% off after that — `savings`
-states the first order's 20%, and the later price is stated in `schedules`.
+`savings_text` describes the current purchase only. Where the saving changes
+for later orders — 20% off the first order and 10% off after that — it states
+the first order's saving, and the later price is stated in `schedules`.
 
 The advertised saving can differ from `list_price - price` because of the
 Business's rounding. Three deliveries at EUR 21.66 make a EUR 64.98 purchase,
-while the advertised amount off a EUR 90.00 reference is EUR 25.00. A Platform
-**MUST NOT** replace the advertised saving with one it computes, or apply it
-again to `price`. An absent `savings` or `list_price` does not mean there is no
-saving.
+while the advertised amount off a EUR 90.00 reference is EUR 25.00; the
+Business states "Save €25.00", not €25.02. An absent `savings_text` or
+`list_price` does not mean there is no saving.
 
 #### Deliveries
 
@@ -742,7 +736,7 @@ price and the "Save 15%" badge without parsing text.
       "description": { "plain": "A fresh bag delivered every month, 15% off the one-time price." },
       "price": { "amount": 850, "currency": "USD" },
       "list_price": { "amount": 1000, "currency": "USD" },
-      "savings": { "type": "percentage", "basis_points": 1500 },
+      "savings_text": "Save 15%",
       "schedules": [
         {
           "description": { "plain": "$8.50 plus applicable tax and shipping every month until you cancel." },
@@ -843,7 +837,7 @@ and its advertised saving. A Platform can present A$40.85 per delivery as
       "description": { "plain": "3 monthly deliveries paid in this purchase. Does not renew." },
       "price": { "amount": 12255, "currency": "AUD" },
       "list_price": { "amount": 12900, "currency": "AUD" },
-      "savings": { "type": "percentage", "basis_points": 500 },
+      "savings_text": "Save 5%",
       "delivery_count": 3
     },
     {
@@ -852,7 +846,7 @@ and its advertised saving. A Platform can present A$40.85 per delivery as
       "description": { "plain": "6 monthly deliveries paid in this purchase. Does not renew." },
       "price": { "amount": 21414, "currency": "AUD" },
       "list_price": { "amount": 25800, "currency": "AUD" },
-      "savings": { "type": "percentage", "basis_points": 1700 },
+      "savings_text": "Save 17%",
       "delivery_count": 6
     },
     {
@@ -861,7 +855,7 @@ and its advertised saving. A Platform can present A$40.85 per delivery as
       "description": { "plain": "12 monthly deliveries paid in this purchase. Does not renew." },
       "price": { "amount": 40248, "currency": "AUD" },
       "list_price": { "amount": 51600, "currency": "AUD" },
-      "savings": { "type": "percentage", "basis_points": 2200 },
+      "savings_text": "Save 22%",
       "delivery_count": 12
     }
   ]
@@ -894,7 +888,7 @@ reference price is three deliveries at EUR 9.95, not one.
       "description": { "plain": "Three monthly deliveries per payment, 5% off." },
       "price": { "amount": 2835, "currency": "EUR" },
       "list_price": { "amount": 2985, "currency": "EUR" },
-      "savings": { "type": "percentage", "basis_points": 500 },
+      "savings_text": "Save 5%",
       "delivery_count": 3,
       "schedules": [
         {
@@ -915,8 +909,8 @@ reference price is three deliveries at EUR 9.95, not one.
 
 The Business advertises EUR 25.00 off three boxes. Its rounded delivery price
 is EUR 21.66, making the purchase EUR 64.98. The Platform displays the
-advertised EUR 25.00, not a percentage or the EUR 25.02 difference from the
-reference, and does not apply the saving again.
+advertised saving as given, not a percentage or the EUR 25.02 difference from
+the reference, and does not apply it again.
 
 <!-- ucp:example schema=shopping/types/purchase_option -->
 ```json
@@ -926,10 +920,7 @@ reference, and does not apply the saving again.
   "description": { "plain": "Three boxes per payment, EUR 25.00 off." },
   "price": { "amount": 6498, "currency": "EUR" },
   "list_price": { "amount": 9000, "currency": "EUR" },
-  "savings": {
-    "type": "amount",
-    "amount": { "amount": 2500, "currency": "EUR" }
-  },
+  "savings_text": "Save €25.00",
   "delivery_count": 3,
   "schedules": [
     {
@@ -946,9 +937,9 @@ reference, and does not apply the saving again.
 
 ### Catalog: a saving that changes after the first order
 
-The first order is 20% off and later orders are 10% off. `savings` states the
-first order's 20%, because it describes the current purchase; the later price
-is in the schedule.
+The first order is 20% off and later orders are 10% off. `savings_text` states
+the first order's saving, because it describes the current purchase; the later
+price is in the schedule.
 
 <!-- ucp:example schema=shopping/types/purchase_option -->
 ```json
@@ -958,7 +949,7 @@ is in the schedule.
   "description": { "plain": "20% off your first order, then 10% off." },
   "price": { "amount": 800, "currency": "USD" },
   "list_price": { "amount": 1000, "currency": "USD" },
-  "savings": { "type": "percentage", "basis_points": 2000 },
+  "savings_text": "Save 20%",
   "schedules": [
     {
       "description": { "plain": "Then $9.00 plus applicable tax and shipping every month until you cancel." },
