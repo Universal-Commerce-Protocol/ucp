@@ -90,7 +90,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "The submitted discount code that was rejected, spelled as its first occurrence in discounts.codes."
+          "description": "The submitted discount code that was rejected."
         },
         "reason": {
           "$ref": "../common/types/error_code.json",
