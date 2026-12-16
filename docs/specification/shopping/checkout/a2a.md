@@ -19,6 +19,14 @@
 This document specifies the Agent2Agent Protocol (A2A) binding for
 [Checkout Capability](index.md).
 
+This binding targets **A2A protocol version 1.0**
+([A2A specification v1.0.1](https://github.com/a2aproject/A2A/tree/v1.0.1)).
+Examples use the A2A 1.0 JSON-RPC binding. Platforms **MUST** send
+`A2A-Version: 1.0`. A business that also serves A2A 0.3 clients follows the
+A2A specification's version negotiation, under which a request without
+`A2A-Version` is treated as 0.3; this document does not specify the 0.3
+shapes.
+
 ## Transport Discovery
 
 Businesses that support A2A transport must specify the agent card endpoint as
@@ -51,6 +59,8 @@ URI as `UCP-Agent` request headers with every request.
 
 ```http
 UCP-Agent: profile="https://agent.example/profiles/v2025-11/shopping-agent.json"
+A2A-Version: 1.0
+A2A-Extensions: https://ucp.dev/{{ ucp_version }}/specification/reference
 Content-Type: application/json
 ```
 
@@ -59,10 +69,11 @@ Content-Type: application/json
 The following table defines the required headers for enabling an A2A Agent to
 communicate UCP data types with platforms.
 
-| Header Name        | Description                                |
-| :----------------- | :----------------------------------------- |
-| `UCP-Agent`        | Shopping platform application profile URI. |
-| `X-A2A-Extensions` | UCP Extension URI (specified below).       |
+| Header Name      | Description                                |
+| :--------------- | :----------------------------------------- |
+| `UCP-Agent`      | Shopping platform application profile URI. |
+| `A2A-Version`    | A2A protocol version: `1.0`.               |
+| `A2A-Extensions` | UCP Extension URI (specified below).       |
 
 ## A2A Interactions
 
@@ -79,13 +90,21 @@ Businesses supporting UCP must advertise the extension and any optional
 capabilities in their A2A Agent Card to allow platforms to activate the
 extension. The extension is declared in the Agent Card's
 `capabilities.extensions` array, which is where A2A clients read agent
-extensions.
+extensions. The card's JSON-RPC entry in `supportedInterfaces` declares
+`protocolVersion: "1.0"`.
 
 An example Agent Card fragment:
 
 <!-- ucp:example schema=transports/a2a_message def=agent_card -->
 ```json
 {
+  "supportedInterfaces": [
+    {
+      "url": "https://example-business.com/a2a",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
   "capabilities": {
     "extensions": [
       {
@@ -113,8 +132,10 @@ An example Agent Card fragment:
 ### Agent2Agent Negotiation
 
 The business agents can leverage A2A `Message` objects for allowing interaction
-with shopping agents/platforms. The A2A `Message` object returned by the agent
-will return structured data in `DataPart` objects within the message. Platforms
+with shopping agents/platforms. A2A `SendMessage` returns a
+`SendMessageResponse` holding either a `message` or a `task`. A returned
+`Message` carries structured data in data parts (a `Part` with a `data`
+member) within the message. Platforms
 must pass the business agent generated `contextId` for subsequent turns in a
 session to preserve the current context.
 
@@ -165,18 +186,16 @@ Examples:
 {
   "jsonrpc": "2.0",
   "id": 1,
-  "method": "message/send",
+  "method": "SendMessage",
   "params": {
     "message": {
-      "role": "user",
+      "role": "ROLE_USER",
       "parts": [
         {
-          "kind": "text",
           "text": "add Pixel 10 Pro to my checkout"
         }
       ],
       "messageId": "69da8f87-991b-479e-80dc-ed92fcb57cbe",
-      "kind": "message",
       "contextId": "aad14abc-4082-4748-84ca-4afff85aedfa"
     }
   }
@@ -190,13 +209,13 @@ Examples:
 {
   "jsonrpc": "2.0",
   "id": 2,
-  "method": "message/send",
+  "method": "SendMessage",
   "params": {
     "message": {
-      "role": "user",
+      "role": "ROLE_USER",
       "parts": [
         {
-          "kind": "data",
+          "mediaType": "application/json",
           "data": {
             "action": "add_to_checkout",
             "product_id": "PIXEL-10-PRO",
@@ -205,7 +224,6 @@ Examples:
         }
       ],
       "messageId": "e94a8c10-69f4-4c4c-b988-21a298302da6",
-      "kind": "message",
       "contextId": "aad14abc-4082-4748-84ca-4afff85aedfa"
     }
   }
@@ -221,18 +239,19 @@ implementing Checkout functionality:
   "id": 33,
   "jsonrpc": "2.0",
   "result": {
-    "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61",
-    "kind": "message",
-    "messageId": "8e8566e0-6d7c-4f29-bd90-26a132385baa",
-    "parts": [
-      {
-        "data": {
-          "a2a.ucp.checkout": { ... }
-        },
-        "kind": "data"
-      }
-    ],
-    "role": "agent"
+    "message": {
+      "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61",
+      "messageId": "8e8566e0-6d7c-4f29-bd90-26a132385baa",
+      "parts": [
+        {
+          "mediaType": "application/json",
+          "data": {
+            "a2a.ucp.checkout": { ... }
+          }
+        }
+      ],
+      "role": "ROLE_AGENT"
+    }
   }
 }
 ```
@@ -256,17 +275,17 @@ checkout object containing an `order` attribute with `id` and `permalink_url`.
 {
   "jsonrpc": "2.0",
   "id": 3,
-  "method": "message/send",
+  "method": "SendMessage",
   "params": {
     "message": {
-      "role": "user",
+      "role": "ROLE_USER",
       "parts": [
         {
-          "kind": "data",
+          "mediaType": "application/json",
           "data": {"action":"complete_checkout"}
         },
         {
-          "kind": "data",
+          "mediaType": "application/json",
           "data": {
             "a2a.ucp.checkout.payment": { ... },
             "a2a.ucp.checkout.signals": {
@@ -277,7 +296,6 @@ checkout object containing an `order` attribute with `id` and `permalink_url`.
         }
       ],
       "messageId": "e94a8c10-69f4-4c4c-b988-21a298302da6",
-      "kind": "message",
       "contextId": "aad14abc-4082-4748-84ca-4afff85aedfa"
     }
   }
@@ -294,18 +312,19 @@ implementing Checkout functionality:
   "id": 33,
   "jsonrpc": "2.0",
   "result": {
-    "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61",
-    "kind": "message",
-    "messageId": "8e8566e0-6d7c-4f29-bd90-26a132385baa",
-    "parts": [
-      {
-        "data": {
-          "a2a.ucp.checkout": { ... }
-        },
-        "kind": "data"
-      }
-    ],
-    "role": "agent"
+    "message": {
+      "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61",
+      "messageId": "8e8566e0-6d7c-4f29-bd90-26a132385baa",
+      "parts": [
+        {
+          "mediaType": "application/json",
+          "data": {
+            "a2a.ucp.checkout": { ... }
+          }
+        }
+      ],
+      "role": "ROLE_AGENT"
+    }
   }
 }
 
@@ -332,22 +351,23 @@ public keys.
   "id": 33,
   "jsonrpc": "2.0",
   "result": {
-    "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61",
-    "kind": "message",
-    "messageId": "8e8566e0-6d7c-4f29-bd90-26a132385baa",
-    "parts": [
-      {
-        "data": {
-          "a2a.ucp.checkout": {
-            "ap2": {
-              "merchant_authorization": "<detached jws signature>"
+    "message": {
+      "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61",
+      "messageId": "8e8566e0-6d7c-4f29-bd90-26a132385baa",
+      "parts": [
+        {
+          "mediaType": "application/json",
+          "data": {
+            "a2a.ucp.checkout": {
+              "ap2": {
+                "merchant_authorization": "<detached jws signature>"
+              }
             }
           }
-        },
-        "kind": "data"
-      }
-    ],
-    "role": "agent"
+        }
+      ],
+      "role": "ROLE_AGENT"
+    }
   }
 }
 ```
@@ -369,19 +389,19 @@ verification and processing of the mandates to complete the checkout.
 {
   "jsonrpc": "2.0",
   "id": 4,
-  "method": "message/send",
+  "method": "SendMessage",
   "params": {
     "message": {
-      "role": "user",
+      "role": "ROLE_USER",
       "parts": [
         {
-          "kind": "data",
+          "mediaType": "application/json",
           "data": {
             "action": "complete_checkout"
           }
         },
         {
-          "kind": "data",
+          "mediaType": "application/json",
           "data": {
             "a2a.ucp.checkout.payment": {
               "id": "instr_1",
@@ -407,7 +427,6 @@ verification and processing of the mandates to complete the checkout.
         }
       ],
       "messageId": "e94a8c10-69f4-4c4c-b988-21a298302da6",
-      "kind": "message",
       "contextId": "aad14abc-4082-4748-84ca-4afff85aedfa"
     }
   }

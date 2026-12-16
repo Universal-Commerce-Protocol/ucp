@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ucp.dev/schemas/transports/a2a_message.json",
   "title": "A2A UCP Message Envelope",
-  "description": "Minimal A2A envelope shapes used by UCP's A2A checkout binding. This schema validates UCP's transport mapping points — Agent Card extension advertisement, inbound A2A Message requests, and JSON-RPC responses carrying A2A Message results — without attempting to re-specify the full A2A protocol.",
+  "description": "Minimal A2A 1.0 envelope shapes used by UCP's A2A checkout binding. This schema validates UCP's transport mapping points (Agent Card extension advertisement, inbound SendMessage requests, and JSON-RPC responses carrying a SendMessageResponse) without attempting to re-specify the full A2A protocol.",
   "oneOf": [
     { "$ref": "#/$defs/agent_card" },
     { "$ref": "#/$defs/message_request" },
@@ -39,74 +39,84 @@
         }
       }
     },
+    "interface": {
+      "type": "object",
+      "description": "A2A AgentInterface. The JSON-RPC interface used by this binding declares `protocolVersion` 1.0.",
+      "required": ["url", "protocolBinding", "protocolVersion"],
+      "properties": {
+        "url": { "$ref": "../common/types/https_url.json" },
+        "protocolBinding": { "type": "string" },
+        "protocolVersion": {
+          "type": "string",
+          "description": "A2A protocol version as Major.Minor, for example 1.0."
+        }
+      },
+      "additionalProperties": true
+    },
     "agent_card": {
       "type": "object",
-      "description": "A2A Agent Card fragment advertising UCP support through extensions. A2A declares agent extensions in `capabilities.extensions`.",
-      "anyOf": [
-        {
-          "required": ["capabilities"],
-          "properties": {
-            "capabilities": {
-              "required": ["extensions"],
-              "properties": {
-                "extensions": { "contains": { "$ref": "#/$defs/ucp_extension" } }
-              }
-            }
-          }
-        },
-        {
-          "required": ["extensions"],
-          "properties": {
-            "extensions": { "contains": { "$ref": "#/$defs/ucp_extension" } }
-          }
-        }
-      ],
+      "description": "A2A 1.0 Agent Card fragment advertising UCP support. A2A declares agent extensions in `capabilities.extensions`.",
+      "required": ["capabilities"],
       "properties": {
+        "supportedInterfaces": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/interface" },
+          "minItems": 1
+        },
         "capabilities": {
           "type": "object",
           "description": "A2A AgentCapabilities. The UCP extension is advertised in `extensions`.",
+          "required": ["extensions"],
           "properties": {
             "extensions": {
               "type": "array",
               "items": { "$ref": "#/$defs/extension" },
-              "minItems": 1
+              "minItems": 1,
+              "contains": { "$ref": "#/$defs/ucp_extension" }
             }
           },
           "additionalProperties": true
-        },
-        "extensions": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/extension" },
-          "minItems": 1,
-          "deprecated": true,
-          "description": "Deprecated. A2A clients read extensions from `capabilities.extensions`, not from the top level of the Agent Card. Accepted only for compatibility with cards written to earlier versions of this binding."
         }
       },
       "additionalProperties": true
     },
     "part": {
       "type": "object",
-      "description": "A2A message part. UCP examples use text parts for natural language and data parts for structured UCP payloads.",
+      "description": "A2A 1.0 Part. The member present (`text`, `raw`, `url` or `data`) identifies the part; A2A 1.0 removed the `kind` discriminator. UCP uses text parts for natural language and data parts for structured UCP payloads.",
+      "oneOf": [
+        { "required": ["text"] },
+        { "required": ["raw"] },
+        { "required": ["url"] },
+        { "required": ["data"] }
+      ],
+      "not": { "required": ["kind"] },
       "properties": {
-        "type": { "type": "string" },
-        "kind": { "type": "string" },
         "text": { "type": "string" },
+        "raw": {
+          "type": "string",
+          "description": "Base64-encoded file content."
+        },
+        "url": { "type": "string" },
         "data": {
           "type": "object",
           "description": "Structured data payload. UCP reserves a2a.ucp.* keys for UCP payloads."
-        }
+        },
+        "mediaType": { "type": "string" },
+        "filename": { "type": "string" },
+        "metadata": { "type": "object" }
       },
       "additionalProperties": true
     },
     "message": {
       "type": "object",
-      "description": "A2A Message carrying natural-language or structured UCP data parts.",
-      "required": ["role", "parts", "messageId", "kind", "contextId"],
+      "description": "A2A 1.0 Message carrying natural-language or structured UCP data parts.",
+      "required": ["role", "parts", "messageId", "contextId"],
+      "not": { "required": ["kind"] },
       "properties": {
         "role": {
           "type": "string",
-          "enum": ["user", "agent"],
-          "description": "Message sender role."
+          "enum": ["ROLE_USER", "ROLE_AGENT"],
+          "description": "Message sender role, serialized as the A2A Role enum name."
         },
         "parts": {
           "type": "array",
@@ -114,20 +124,19 @@
           "minItems": 1
         },
         "messageId": { "type": "string" },
-        "kind": { "type": "string", "const": "message" },
         "contextId": { "type": "string" }
       },
       "additionalProperties": true
     },
     "message_request": {
-      "description": "A2A message/send JSON-RPC request whose params carry a UCP-bearing Message from the platform to the business agent.",
+      "description": "A2A 1.0 SendMessage JSON-RPC request whose params carry a UCP-bearing Message from the platform to the business agent.",
       "allOf": [
         { "$ref": "jsonrpc.json#/$defs/request" },
         {
           "type": "object",
           "required": ["params"],
           "properties": {
-            "method": { "const": "message/send" },
+            "method": { "const": "SendMessage" },
             "params": {
               "type": "object",
               "required": ["message"],
@@ -141,13 +150,32 @@
       ]
     },
     "message_response": {
-      "description": "JSON-RPC success response whose result is an A2A Message from the business agent.",
+      "description": "JSON-RPC success response whose result is an A2A 1.0 SendMessageResponse: a `message` or a `task` from the business agent.",
       "allOf": [
         { "$ref": "jsonrpc.json#/$defs/success_response" },
         {
           "type": "object",
+          "required": ["result"],
           "properties": {
-            "result": { "$ref": "#/$defs/message" }
+            "result": {
+              "type": "object",
+              "oneOf": [
+                {
+                  "required": ["message"],
+                  "properties": { "message": { "$ref": "#/$defs/message" } }
+                },
+                {
+                  "required": ["task"],
+                  "properties": {
+                    "task": {
+                      "type": "object",
+                      "description": "A2A Task. Not re-specified by UCP.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              ]
+            }
           }
         }
       ]
