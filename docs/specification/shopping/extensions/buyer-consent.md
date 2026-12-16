@@ -324,6 +324,58 @@ Here, the buyer opted in to marketing on email and SMS; other choices are
 echoed at their advertised values, including `sale_or_sharing` which retains
 a prior platform-captured choice.
 
+### When a confirmed value is not recorded
+
+A business is not required to record a value the platform confirms with
+`source: "platform"`. Some businesses record consent only on a surface they
+control, for example so they can produce the exact wording the buyer was
+shown. The response to a confirm states what the business holds:
+
+- A value the business recorded comes back with the confirmed `granted` and
+  `source: "platform"`.
+- A value the business did not record comes back as the `granted` value and
+  `source` the business held before the confirm: its default, with
+  `source: "business"`, unless it holds an earlier recorded preference. The
+  business SHOULD add a `warning` with code `consent_not_recorded` whose
+  `path` selects the purpose or segment. The checkout remains valid.
+
+The platform confirmed `granted: true` with `source: "platform"` for
+marketing. The business kept its default and returns it unchanged:
+
+<!-- ucp:example schema=shopping/buyer_consent def=consent op=read extract=$.buyer.consent -->
+
+```json
+{
+  "buyer": {
+    "consent": {
+      "dev.ucp.consent.marketing": {
+        "granted": false,
+        "source": "business",
+        "description": "Promotional emails"
+      }
+    }
+  }
+}
+```
+
+with a warning in the same response:
+
+<!-- ucp:example schema=shopping/checkout target=$.messages op=read -->
+
+```json
+[
+  {
+    "type": "warning",
+    "code": "consent_not_recorded",
+    "path": "$.buyer.consent['dev.ucp.consent.marketing']",
+    "content": "This shop records marketing consent only on its own checkout."
+  }
+]
+```
+
+The platform does not treat marketing as recorded and does not persist it
+under requirement 7 (see requirement 8).
+
 ## Data dependencies
 
 Some consent states depend on additional buyer or checkout data. For example,
@@ -403,3 +455,15 @@ Handling](../checkout/index.md#error-handling) flow.
    business and MAY suppress re-presentation of unchanged values. Where
    preferences are persisted, platforms SHOULD give the buyer the ability
    to change them.
+
+8. **The response states what was recorded.** After a confirm, the business's
+   response MUST carry, for each advertised purpose and segment, the `granted`
+   value the business holds and the `source` of that value. A business is not
+   required to record a value confirmed with `source: "platform"`. When it
+   does not, it MUST return the `granted` value and `source` it held before
+   the confirm, and SHOULD add a `warning` message with code
+   `consent_not_recorded` whose `path` selects the purpose or segment; the
+   checkout remains valid. Platforms MUST NOT treat a confirmed value as
+   recorded unless the response carries the same `granted` value with
+   `source: "platform"`, and MUST NOT rely on an unrecorded value for the
+   persistence described in requirement 7.
