@@ -82,8 +82,11 @@
       "description": "Variant availability for purchase."
     },
     "condition": {
-      "type": "string",
-      "description": "Physical condition of the item as sold, not its state when returned; does not establish return eligibility. Well-known values: `new`, `refurbished`, `used`. Businesses SHOULD set `condition` explicitly on every physical-goods variant, including `new`; it need not be supplied for non-physical goods such as digital goods, gift cards, or services. Absent means the Business has not stated a condition. Platforms MUST NOT reject a variant with an unrecognized value, and MUST NOT treat an unrecognized value as `new`."
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Distinct condition labels for the item as sold, not its state when returned; does not establish return eligibility. Well-known labels: `new` (unused), `used` (previously used), `refurbished` (restored to working order). Labels can describe complementary facts. Businesses SHOULD set `condition` explicitly on every physical-goods variant, including `[\"new\"]`; it need not be supplied for non-physical goods. Omit when not stated. Platforms MUST NOT reject a variant because it has an unrecognized label or interpret that label as `new`."
     },
     "options": {
       "type": "array",

@@ -61,6 +61,23 @@ merchants MAY support additional custom filters via `additionalProperties`.
 
 {{ schema_fields('types/price_filter', 'shopping/catalog') }}
 
+### Condition Filter
+
+`filters.condition` matches a variant if its
+[`condition`](index.md#variant) contains any of the requested labels. A
+variant with no stated condition does not match. A match does not imply that
+other labels are absent: filtering for `new` also matches a variant labeled
+`new` with another label. Other specified filters still combine with AND.
+
+For example, to find variants labeled `new` or `refurbished`:
+
+<!-- ucp:example schema=shopping/catalog_search op=search direction=request -->
+```json
+{
+  "filters": { "condition": ["new", "refurbished"] }
+}
+```
+
 ## Pagination
 
 Cursor-based pagination for list operations. Cursors are opaque strings. A
