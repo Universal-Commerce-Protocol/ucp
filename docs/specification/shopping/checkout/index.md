@@ -359,8 +359,8 @@ stateDiagram-v2
 
     complete_in_progress --> requires_escalation: continue_url
     complete_in_progress --> completed
-    complete_in_progress --> incomplete: payment failed or canceled
-    complete_in_progress --> ready_for_complete: payment failed or canceled
+    complete_in_progress --> incomplete: completion failed (recoverable)
+    complete_in_progress --> ready_for_complete: completion failed (recoverable)
 
     requires_escalation --> completed: continue_url
 
@@ -1145,23 +1145,27 @@ reconcile that payment with its payment processor before it reports a
 status that permits a new Complete Checkout request, and **MUST** report
 the Checkout as `complete_in_progress` until that reconciliation
 establishes the payment's outcome. An outcome that remains unknown does
-not by itself make the Checkout ready again. When the payment is known to
-have failed, or has been voided, reversed or canceled, or the payment
-provider has reported it expired, the Business **MAY** move the Checkout
-from `complete_in_progress` to `incomplete` or `ready_for_complete`.
-Where more than one payment was started for the Checkout, the Business
-**MAY** do so only once every such payment is so resolved; a payment that
-has succeeded and has not been voided or reversed, or whose outcome is
-still unknown, keeps the Checkout in `complete_in_progress`. The
-conditions in this paragraph apply whatever the reason the Business would
-otherwise leave `complete_in_progress`. An item becoming unavailable, for
-example, may be a reason to return the Checkout to `incomplete` once
-those conditions permit it, but it does not waive them: a payment whose
-outcome is unknown keeps the Checkout in `complete_in_progress` until
-reconciliation establishes the outcome, and while any payment started
-for the Checkout is pending, or has succeeded and has not been voided or
-reversed, the Business **MUST NOT** report the Checkout as
-`ready_for_complete`, so no new payment can be started for the Checkout. A payment the Buyer completes
+not by itself make the Checkout ready again. Following a recoverable
+failure or cancellation of the completion, the Business **MAY** move the
+Checkout from `complete_in_progress` to `incomplete` or
+`ready_for_complete` only when no payment started for the Checkout
+remains capable of producing a payment. That is the case when no payment
+was started for the Checkout — for example, the completion failed on an
+inventory check or a downstream outage before any payment began — or
+when every payment started for the Checkout is known to have failed, or
+has been voided, reversed or canceled, or the payment provider has
+reported it expired; where more than one payment was started for the
+Checkout, the Business **MAY** do so only once every such payment is so
+resolved. While any payment started for the Checkout is pending or of
+unknown outcome, or has succeeded and has not been voided or reversed,
+neither move is permitted: a pending payment, or one whose outcome is
+still unknown, keeps the Checkout in `complete_in_progress`, and the
+Business **MUST NOT** report the Checkout as `ready_for_complete`, so
+no new payment can be started for the Checkout. These conditions apply
+whatever the reason the Business would otherwise leave
+`complete_in_progress`; an item becoming unavailable, for example, may
+be a reason to return the Checkout to `incomplete` once the conditions
+permit it, but it does not waive them. A payment the Buyer completes
 outside the session is pending from when its instruction is issued until
 the payment provider reports it paid, canceled, or expired. A due date or
 expiry shown to the Buyer does not by itself end it. While such a payment
