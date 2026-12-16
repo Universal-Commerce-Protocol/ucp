@@ -66,8 +66,8 @@ merchants MAY support additional custom filters via `additionalProperties`.
 `filters.condition` matches a variant if its
 [`condition`](index.md#variant) contains any of the requested labels. A
 variant with no stated condition does not match. A match does not imply that
-other labels are absent: filtering for `new` also matches a variant labeled
-`new` with another label. Other specified filters still combine with AND.
+other labels are absent: filtering for `new` also matches a variant with
+`["new", "secondhand"]`. Other specified filters still combine with AND.
 
 For example, to find variants labeled `new` or `refurbished`:
 

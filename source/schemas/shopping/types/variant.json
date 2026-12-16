@@ -86,7 +86,7 @@
       "items": { "type": "string", "minLength": 1 },
       "minItems": 1,
       "uniqueItems": true,
-      "description": "Distinct condition labels for the item as sold, not its state when returned; does not establish return eligibility. Well-known labels: `new` (unused), `used` (previously used), `refurbished` (restored to working order). Labels can describe complementary facts. Businesses SHOULD set `condition` explicitly on every physical-goods variant, including `[\"new\"]`; it need not be supplied for non-physical goods. Omit when not stated. Platforms MUST NOT reject a variant because it has an unrecognized label or interpret that label as `new`."
+      "description": "Distinct condition labels for the item as sold, including whether it is offered for resale. Does not establish return eligibility. Well-known labels: `new` (unused), `used` (previously used), `refurbished` (restored to working order), `secondhand` (offered as a resale item; does not by itself assert prior use, wear, or refurbishment). Labels can describe complementary facts. Businesses SHOULD set `condition` explicitly on every physical-goods variant, including `[\"new\"]`; it need not be supplied for non-physical goods. Omit when not stated. Platforms MUST NOT reject a variant because it has an unrecognized label or interpret that label as `new`."
     },
     "options": {
       "type": "array",

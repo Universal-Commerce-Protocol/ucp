@@ -239,18 +239,21 @@ was `exact` or `featured` (server-selected). See
 media item as the first element. Platforms **SHOULD** treat the first media
 item they present as featured.
 
-`condition` describes the physical condition of the item as sold. It is an
-optional array of distinct labels from an open vocabulary:
+`condition` describes the condition of the item as sold, including whether it
+is offered for resale. It is an optional array of distinct labels from an open
+vocabulary:
 
 | Label | Meaning |
 | --- | --- |
 | `new` | Unused. |
 | `used` | Previously used. |
 | `refurbished` | Restored to working order by the manufacturer, the Business, or a third party. |
+| `secondhand` | Offered as a resale item. Does not, by itself, assert prior use, wear, or refurbishment. |
 
 Labels can describe complementary facts. For example, `["used", "refurbished"]`
 states that the item was both used and restored. `["refurbished"]` alone does
-not say whether the item was previously used. Report only labels supported by
+not say whether the item was previously used, and `["new", "secondhand"]`
+describes an unused item offered for resale. Report only labels supported by
 the source data; when that source states a single label, use a one-element
 array. An importer may use a default defined by the source format itself;
 it should not infer a condition when the source has no such default. For
