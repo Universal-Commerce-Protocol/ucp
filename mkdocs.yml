@@ -44,6 +44,7 @@ nav:
   - Specification:
       - Overview: specification/overview/index.md
       - Getting Started: specification/getting-started.md
+      - Extension Authoring: specification/extension-authoring.md
       - Glossary: specification/glossary.md
       - Common:
           - Feed Capability: specification/common/feed/index.md
@@ -100,6 +101,8 @@ nav:
                   specification/shopping/extensions/return-policy.md
               - Purchase Options:
                   specification/shopping/extensions/purchase-options.md
+              - Recommendations:
+                  specification/shopping/extensions/recommendations.md
           - Playground: specification/shopping/playground.md
       - Lodging:
           - Booking Capability:
@@ -433,6 +436,11 @@ plugins:
           - specification/getting-started.md: >-
               Step-by-step developer guide for building a UCP checkout server
               in Python (FastAPI) or Node.js (Express).
+          - specification/extension-authoring.md: >-
+              End-to-end guide for businesses and platforms publishing UCP
+              extensions under their own namespace: naming and authority
+              binding, schema composition, versioning, hosting, negotiation,
+              and local testing.
           - specification/glossary.md: >-
               Definitions of the protocol, commerce, payment, regulatory, and
               standards terms and acronyms used throughout the specification,
@@ -628,6 +636,14 @@ plugins:
               results in; the extension also defines the
               dev.ucp.shopping.policy.subscription policy type, its required
               buyer disclosure, and the Platform obligations that come with it.
+          - specification/shopping/extensions/recommendations.md: >-
+              Catalog Recommendations Extension, adding relation and
+              references to catalog search so a platform can ask for items
+              similar to, complementary to, or substitutes for products or
+              variants it already knows. Businesses advertise supported
+              anchored relations in config.relations and search
+              reference support in config.search; results reuse the catalog
+              search response.
         Lodging Booking Capability:
           - specification/lodging/booking/index.md: >-
               Core Booking Capability specification detailing necessary data

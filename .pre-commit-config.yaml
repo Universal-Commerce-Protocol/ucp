@@ -9,6 +9,13 @@ repos:
         language: pygrep
         files: ^uv\.lock$
         description: "Avoid corporate/private URLs in uv.lock. Packages must resolve from pypi.org. Fix: 'uv lock --refresh'."
+      - id: https-url-tests
+        name: HTTPS URL regression tests
+        entry: uv run --frozen python scripts/test_https_urls.py
+        language: system
+        pass_filenames: false
+        files: ^(source/|scripts/test_https_urls\.py$)
+        stages: [pre-commit, pre-push]
       # Docs-example validator. Requires the ucp-schema binary on PATH;
       # install with `cargo install ucp-schema`. CI runs the full-corpus
       # check on every PR as the mandatory backstop
@@ -50,6 +57,13 @@ repos:
         language: system
         pass_filenames: false
         files: ^(main\.py|scripts/test_schema_tables\.py|source/schemas/ucp\.json|docs/specification/reference\.md)$
+        stages: [pre-commit, pre-push]
+      - id: extension-authoring-examples
+        name: Extension authoring worked examples
+        entry: uv run --frozen python scripts/test_extension_authoring_examples.py
+        language: system
+        pass_filenames: false
+        files: ^(docs/specification/extension-authoring\.md|scripts/test_extension_authoring_examples\.py|source/schemas/)
         stages: [pre-commit, pre-push]
       - id: check-links-tests
         name: Link checker unit tests

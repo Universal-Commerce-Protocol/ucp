@@ -313,7 +313,7 @@ carries no UCP request headers:
       "digest": "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:"
     },
     {
-      "url": "part-00001.jsonl.gz",
+      "url": "https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/part-00001.jsonl.gz",
       "digest": "sha-256=:d6wYF3+kJXsB1M2Hu1c0pV3xbFVQj4Kp0M4K0Zg2XqE=:"
     }
   ],
@@ -326,12 +326,6 @@ carries no UCP request headers:
   ]
 }
 ```
-
-The second file's relative `url` resolves against the manifest URL
-`https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/manifest.json`
-per [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-5) to
-`https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/part-00001.jsonl.gz`;
-files placed under the snapshot's path segment are as unguessable as it is.
 
 The Business **MUST** set the manifest's `id` and `context` equal to those of
 the feed list entry whose `manifest` URL served it. A Platform that finds a
@@ -413,12 +407,10 @@ extensions.
 One file in a snapshot, encoded per the manifest's `format`. `files` is a
 flat list; a single file is a one-element list.
 
-`url` is an absolute HTTPS URL or a reference that a Platform resolves
-relative to the manifest's URL per
-[RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-5). Any origin is
-permitted. The Business **MUST** publish every file over HTTPS; a Platform
-**MUST NOT** dereference a file URL that resolves to a non-HTTPS URL and
-**MUST** treat that snapshot as incomplete.
+`url` is the absolute HTTPS URL of the file. The Business **MAY** host files on
+any HTTPS origin and **MUST** publish every file at an absolute HTTPS URL. A
+Platform **MUST NOT** dereference a file `url` that is not an absolute HTTPS
+URL and **MUST** treat that snapshot as incomplete.
 
 `digest` is an [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530)
 `Content-Digest` dictionary value, for example `sha-256=:BASE64:`, with the

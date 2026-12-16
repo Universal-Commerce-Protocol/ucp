@@ -234,6 +234,35 @@ def generate(profile: dict, out: Path) -> None:
     )
 
 
+def generate_mcp_meta(out: Path) -> None:
+  """Inline OpenRPC metadata references before embedding it in tool schemas."""
+  openrpc = REPO / "source" / "services" / "shopping" / "mcp.openrpc.json"
+  wrapper = out / "mcp-meta-source.json"
+  wrapper.write_text(
+    json.dumps(
+      {"$ref": f"{os.path.relpath(openrpc, out)}#/components/schemas/meta"}
+    )
+    + "\n"
+  )
+  target = out / "mcp-meta.json"
+  # Metadata has no operation-specific applicability annotations.
+  subprocess.run(
+    [ucp_schema(), "resolve", wrapper, "--request", "--op", "create"]
+    + ["--bundle", "--output", target],
+    check=True,
+  )
+  # Nested bundle definitions would resolve against the tool schema's root.
+  pending = [json.loads(target.read_text())]
+  while pending:
+    node = pending.pop()
+    if isinstance(node, dict):
+      if "$ref" in node:
+        raise ValueError("MCP metadata must be fully inlined")
+      pending.extend(node.values())
+    elif isinstance(node, list):
+      pending.extend(node)
+
+
 def python_models(bundle: Path, out: Path) -> None:
   """Turn a type bundle into Pydantic models with an off-the-shelf generator.
 
@@ -296,6 +325,7 @@ def main() -> None:
 
   # 3. Full advertised profile: OpenAPI routes and full schemas for MCP tools.
   generate(business, OUT / "full")
+  generate_mcp_meta(OUT / "full")
   print(f"Generated {OUT.relative_to(REPO)}/ for UCP {ucp_version()}")
 
 
