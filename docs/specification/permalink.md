@@ -438,8 +438,8 @@ and MUST resolve `ucp/version` as follows:
   constraints require earlier retirement.
 * **Well-formed (`^\d{4}-\d{2}-\d{2}$`) but unsupported:** The Business MAY
   apply an explicit compatibility mapping; otherwise, the Business MUST NOT
-  apply incompatible field paths, SHOULD route the buyer to remediation unless
-  the request cannot be safely interpreted (see
+  apply UCP field-path query parameters, SHOULD route the buyer to remediation
+  unless the request cannot be safely interpreted (see
   [Error Handling](#error-handling)), and MUST NOT return a UCP JSON
   `version_unsupported` error.
 * **Malformed or duplicated:** Release selection fails; the Business MUST NOT
