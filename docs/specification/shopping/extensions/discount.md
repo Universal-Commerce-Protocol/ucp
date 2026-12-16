@@ -232,7 +232,6 @@ case-insensitively, is a duplicate:
 - `discounts.codes` echoes the submitted array as received, duplicates
   included, so `messages[].path` indices stay valid.
 - The outcome of a distinct code is reported once.
-  first occurrence.
 - When the first occurrence was applied, businesses **SHOULD** add a
   `messages[]` entry with code `discount_code_already_applied` and `path`
   pointing at the duplicate. Type `info` is **RECOMMENDED**, since the total
