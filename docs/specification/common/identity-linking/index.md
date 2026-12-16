@@ -175,8 +175,8 @@ vocabulary); runtime messages carry per-request advisories.
     the `resource_metadata` pointer
     ([RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728){ target="_blank" })
     when present to discover the protecting authorization server.
-    Platforms that send DPoP proofs **MUST** process `DPoP` challenges
-    in the same way (see
+    Platforms that support DPoP **MUST** process `DPoP` challenges in
+    the same way (see
     [Sender-Constrained Tokens](#sender-constrained-tokens)).
 * **MUST** implement the OAuth 2.0 Authorization Code flow
     ([RFC 6749 §4.1](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1){ target="_blank" })
@@ -263,8 +263,8 @@ vocabulary); runtime messages carry per-request advisories.
     (`insufficient_scope`) responses to user-authenticated operations.
     See [Error Handling](#error-handling) for the full normative
     requirements.
-    For sender-constrained tokens, the challenge uses the `DPoP` scheme
-    (see [Sender-Constrained Tokens](#sender-constrained-tokens)).
+    When the resource supports DPoP, challenge scheme selection follows
+    [Error Handling](#error-handling).
 * **MUST** implement token revocation
     ([RFC 7009](https://datatracker.ietf.org/doc/html/rfc7009){ target="_blank" }).
     Revoking a `refresh_token` **MUST** also immediately invalidate all
@@ -435,7 +435,7 @@ where `code_verifier` is absent or does not verify against the stored
 `code_challenge`.
 
 **Step 5 - Token type:** `token_type` is `Bearer` unless the business
-binds the token to a platform key, in which case it is `DPoP` (see
+binds the token to a DPoP key, in which case it is `DPoP` (see
 [Sender-Constrained Tokens](#sender-constrained-tokens)).
 
 ## Sender-Constrained Tokens
@@ -457,7 +457,7 @@ tokens
 bind to the platform's client certificate, and the signing keys in a UCP
 profile identify the platform and are the same for every user. A DPoP key
 travels in the proof itself, so a platform can hold a distinct key for
-each account link without publishing it.
+each user without publishing it.
 
 The requirements of RFC 9449 apply in full. This section adds only the
 rules specific to UCP.
@@ -548,11 +548,10 @@ headers listed in step 5 of the
 
 ### Proof Errors
 
-A request that presents a valid DPoP-bound token and a proof from the
-bound key, but whose proof is otherwise unacceptable (for example, it is
-outside the accepted window, reuses a `jti`, or lacks a required nonce),
-is not an `identity_required` condition: the account link is intact and
-the user is not involved.
+A request rejected solely because its DPoP proof is unacceptable (for
+example, it is malformed, outside the accepted `iat` window, reuses a
+`jti`, or lacks a required nonce) is not an `identity_required`
+condition: the account link is intact and the user is not involved.
 
 * Businesses **MUST** answer such a request with `401` and a `DPoP`
     challenge whose `error` is `invalid_dpop_proof`, or `use_dpop_nonce`
@@ -569,9 +568,9 @@ the user is not involved.
     not authenticate the request. Businesses handle it as an invalid
     token under [Error Handling](#error-handling), with
     `error="invalid_token"`.
-* Other challenges for DPoP-bound tokens follow
-    [Error Handling](#error-handling) with the `DPoP` scheme in place of
-    `Bearer`, and **SHOULD** include `algs`.
+* Other challenges for resources that support or require DPoP follow the
+    scheme selection rules in [Error Handling](#error-handling), and
+    `DPoP` challenges **SHOULD** include `algs`.
 
 ### Example
 
@@ -1114,10 +1113,30 @@ intelligibly rather than listing individual operations: for example, "Allow
 
 ## Error Handling
 
-For sender-constrained tokens, the challenges in this section use the
-`DPoP` scheme with the same parameters. A request that fails only because
-of its DPoP proof is a proof error, not `identity_required` (see
-[Proof Errors](#proof-errors)).
+When returning a `WWW-Authenticate` challenge in this section, businesses
+select the scheme from what the resource accepts and what the request
+presented
+([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1){ target="_blank" },
+[§7.2](https://datatracker.ietf.org/doc/html/rfc9449#section-7.2){ target="_blank" }):
+
+* **Bearer-only resource:** businesses **MUST** emit a `Bearer` challenge
+    per
+    [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3){ target="_blank" }.
+* **DPoP-required resource (`dpop_bound_access_tokens_required` is
+    `true`):** businesses **MUST** emit a `DPoP` challenge with the
+    required parameters and **SHOULD** include `algs`.
+* **Resource accepts both `Bearer` and `DPoP`, no token presented:**
+    businesses **MUST** emit both `Bearer` and `DPoP` challenges,
+    carrying the required parameters on each, and **SHOULD** include
+    `algs` on the `DPoP` challenge.
+* **Resource accepts both `Bearer` and `DPoP`, token presented:**
+    businesses **MUST** emit a challenge in the presented scheme (and
+    **SHOULD** include `algs` when using `DPoP`), rejecting any
+    DPoP-bound token presented with the `Bearer` scheme
+    ([RFC 9449 §7.2](https://datatracker.ietf.org/doc/html/rfc9449#section-7.2){ target="_blank" }).
+
+A request rejected solely because of its DPoP proof is a proof error,
+not `identity_required` (see [Proof Errors](#proof-errors)).
 
 ### `identity_required`
 
@@ -1126,9 +1145,12 @@ request arrives with an absent, expired, invalid, or unverifiable user
 identity token, the business **MUST** return:
 
 * HTTP `401 Unauthorized`
-* A `WWW-Authenticate` challenge header using the `Bearer` scheme per
+* A `WWW-Authenticate` challenge header using the scheme(s) selected per
+    [Error Handling](#error-handling) above (`Bearer` per
     [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3){ target="_blank" },
-    or the `DPoP` scheme for sender-constrained tokens
+    `DPoP` per
+    [RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1){ target="_blank" },
+    or both)
 * A UCP error response body containing a message with
     `code: "identity_required"`
 
@@ -1202,8 +1224,9 @@ lacks a scope required by the operation (or fails a scope-level policy
 such as `min_acr` or `max_token_age`), the business **MUST** return:
 
 * HTTP `403 Forbidden`
-* A `WWW-Authenticate` challenge header using the `Bearer` scheme per
-    RFC 6750 §3, or the `DPoP` scheme for sender-constrained tokens
+* A `WWW-Authenticate` challenge header using the scheme selected per
+    [Error Handling](#error-handling) above (`Bearer` per RFC 6750 §3,
+    or `DPoP` per RFC 9449 §7.1)
 * A UCP error response body containing a message with
     `code: "insufficient_scope"`
 
@@ -1311,8 +1334,8 @@ field conveys the business's value prompt to the platform (e.g.,
   hint only and **MUST NOT** be used for control-flow decisions. The
   `realm` parameter **MUST** match the business's issuer URI so platforms
   can correlate the challenge with the correct authorization server.
-  For sender-constrained tokens, challenges use the `DPoP` scheme with
-  the same parameters.
+  When the resource supports DPoP, challenge scheme selection follows
+  [Error Handling](#error-handling).
 * **`redirect_uri` exactness.** Businesses **MUST** enforce exact string
   matching for `redirect_uri`. Partial-match or prefix-match implementations
   are a common source of open redirect and token theft vulnerabilities.
