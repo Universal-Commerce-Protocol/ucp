@@ -533,9 +533,8 @@ Performs a full replacement of the booking session resource. The platform is
 
 Final booking placement call. Invoked when payment has been collected and the
 user commits to finalize the reservation.
-
-Complete Booking Session is a command, not an update. It finalizes the booking
-session without changing its terms. A Business **MUST NOT** complete a booking
+It is a command, not an update: it finalizes the booking session without
+changing its terms. A Business **MUST NOT** complete a booking
 on terms other than those in the booking session it last returned to the
 Platform. The terms are each stay (dates, accommodation type, rate plan with its
 title and description, occupancy and totals), the root totals, the selected
