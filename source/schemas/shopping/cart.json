@@ -78,6 +78,7 @@
     },
     "currency": {
       "type": "string",
+      "pattern": "^[A-Z]{3}$",
       "description": "ISO 4217 currency code. Determined by merchant based on context or geo-IP.",
       "ucp_request": "omit"
     },

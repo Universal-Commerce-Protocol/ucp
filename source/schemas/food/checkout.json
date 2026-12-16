@@ -126,6 +126,7 @@
     },
     "currency": {
       "type": "string",
+      "pattern": "^[A-Z]{3}$",
       "description": "ISO 4217 currency code reflecting the business's market determination. Derived from address, context, and geo IP—buyers provide signals, business determines currency.",
       "ucp_request": "omit"
     },

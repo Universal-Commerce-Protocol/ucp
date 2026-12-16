@@ -87,6 +87,7 @@
     },
     "currency": {
       "type": "string",
+      "pattern": "^[A-Z]{3}$",
       "description": "ISO 4217 currency code. MUST match the currency from the originating checkout session."
     },
     "totals": {
