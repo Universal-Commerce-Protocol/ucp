@@ -208,6 +208,154 @@ charges](split-payments.md#later-charges) defines. How a Business collects a
 schedule whose charge fails after completion is not defined by this
 extension.
 
+## Payment instructions
+
+A schedule says what is owed and when. When the Buyer pays it outside UCP, by
+bank transfer for example, the Buyer also needs to know who to pay, into which
+account, and what to quote so the payment can be matched. The Order carries
+that in `payment.instructions[]`, one entry per payment. A Booking carries it
+in the same place, for the selected term's schedules that are paid outside
+UCP, such as a deposit by bank transfer. Instructions are Business-issued: a
+Platform **MUST NOT** send them, including on the Booking's create, update and
+complete requests.
+
+* `amount` **MUST** equal the `amount` of the invoice named by `invoice_id`
+  when present, otherwise the `amount` of the schedule named by `schedule_id`,
+  otherwise the Order or Booking total.
+* `schedule_id` is omitted when no schedule applies, such as a single transfer
+  for the whole Order with no accepted term.
+* Unless the payee requires its own reference (factoring, collection
+  accounts), `remittance_reference` **SHOULD** equal the invoice's `id` when
+  `invoice_id` is present. Otherwise it **SHOULD** equal the Order's `label`
+  when the Business sets one, else the Order's `id`. On a Booking it
+  **SHOULD** equal `confirmation.label` when present, else `confirmation.id`:
+  the Booking's own `id` identifies the session, not the confirmed booking.
+* `remittance_reference` is required unless the account is dedicated to this
+  payment (`account.dedicated`), such as a virtual account.
+* Once the invoice is issued, `due_at` is the invoice's due date. Before that,
+  it is the schedule's `due_at`, and it is omitted while the date depends on a
+  later event, as [Due dates](#due-dates) requires.
+* `payee` **MAY** differ from the Business, for example a factoring company or
+  a pay-later provider that paid the Business upfront. A Platform **SHOULD**
+  show the payee's name to the Buyer before the Buyer pays.
+
+A Business **MUST** keep the instructions readable on the Order or Booking for
+as long as the payment is outstanding, not only in the response that completes the
+Checkout. A Platform **MUST NOT** start a payment against an instruction whose
+invoice the Business reports as not payable, for example one on hold.
+
+Invoice-redirection fraud usually keeps the payee's name and replaces the
+account. Once a Business has returned an instruction for a schedule or
+invoice, a change to its `account` or `payee` **MUST** be reported as a
+`payment_instructions_changed` warning in `messages[]`, with `presentation:
+"disclosure"` and `path` set to the changed entry. A Platform **MUST** get the
+Buyer's confirmation before an agent pays into a changed account.
+
+A Net 30 term financed by a pay-later provider. The provider paid the Business
+upfront, so the Buyer pays the provider, quoting the invoice:
+
+<!-- ucp:example schema=common/payment_terms def=order_payment -->
+```json
+{
+  "accepted_term": {
+    "id": "net30",
+    "title": "Pay in 30 days",
+    "schedules": [
+      {
+        "id": "sch_net30",
+        "type": "deferred",
+        "description": { "plain": "Due 30 days after the invoice date." },
+        "amount": 1250000
+      }
+    ]
+  },
+  "instructions": [
+    {
+      "schedule_id": "sch_net30",
+      "invoice_id": "INV-2026-0042",
+      "amount": 1250000,
+      "payee": { "name": "Example Pay Later GmbH" },
+      "account": {
+        "iban": "DE89370400440532013000",
+        "bic": "COBADEFFXXX",
+        "country": "DE"
+      },
+      "remittance_reference": "INV-2026-0042",
+      "due_at": "2027-01-12T00:00:00Z"
+    }
+  ]
+}
+```
+
+A deposit on a Booking, paid into a virtual account the Business issued for
+this booking only. The account identifies the payment by itself, so there is
+no `remittance_reference`:
+
+<!-- ucp:example schema=common/payment_terms def=booking_payment op=read direction=response -->
+```json
+{
+  "terms": [
+    {
+      "id": "deposit_balance",
+      "title": "30% deposit now, balance at check-in",
+      "schedules": [
+        {
+          "id": "sch_deposit",
+          "type": "deferred",
+          "description": { "plain": "30% deposit by bank transfer, due by 4 March 2027." },
+          "amount": 18000,
+          "due_at": "2027-03-04T23:59:59Z"
+        },
+        {
+          "id": "sch_balance",
+          "type": "at_property",
+          "description": { "plain": "Balance paid at the property on arrival." },
+          "amount": 42000
+        }
+      ]
+    }
+  ],
+  "selected_term_id": "deposit_balance",
+  "instructions": [
+    {
+      "schedule_id": "sch_deposit",
+      "amount": 18000,
+      "payee": { "name": "Example Hotel B.V." },
+      "account": {
+        "iban": "NL91ABNA0417164300",
+        "bic": "ABNANL2A",
+        "country": "NL",
+        "dedicated": true
+      },
+      "due_at": "2027-03-04T23:59:59Z"
+    }
+  ]
+}
+```
+
+A single bank transfer for a whole Order, with no accepted term. There is no
+schedule to name, so `schedule_id` is omitted, and the reference is the
+Order's `label`:
+
+<!-- ucp:example schema=common/payment_terms def=order_payment -->
+```json
+{
+  "instructions": [
+    {
+      "amount": 8950,
+      "payee": { "name": "Example Store Ltd" },
+      "account": {
+        "iban": "GB29NWBK60161331926819",
+        "bic": "NWBKGB2L",
+        "country": "GB"
+      },
+      "remittance_reference": "ORD-10457",
+      "description": { "plain": "Pay by bank transfer within 7 days, quoting ORD-10457." }
+    }
+  ]
+}
+```
+
 ## Disclosures
 
 Some terms carry display obligations. An installment plan with a finance charge
@@ -306,8 +454,9 @@ terms and the selected term.
 
 ### Order Payment
 
-On the Order, `payment` carries the accepted term. The terms offered at checkout
-are not projected.
+On the Order, `payment` carries the accepted term and, for payments made
+outside UCP, the [payment instructions](#payment-instructions). The terms
+offered at checkout are not projected.
 
 The accepted term is the agreement, not a running balance. When the Order is
 created, a Business **MUST** ensure its schedule amounts sum to the Order
@@ -319,6 +468,14 @@ what happened after.
 
 {{ extension_schema_fields('payment_terms.json#/$defs/order_payment', 'payment/extensions/terms') }}
 
+### Booking Payment
+
+On a Booking, `payment` carries the available terms and the selected term, as
+on a Checkout, and the [payment instructions](#payment-instructions) for the
+selected term's schedules that are paid outside UCP.
+
+{{ extension_schema_fields('payment_terms.json#/$defs/booking_payment', 'payment/extensions/terms') }}
+
 ### Entities
 
 #### Payment Term
@@ -328,6 +485,10 @@ what happened after.
 #### Payment Schedule
 
 {{ schema_fields('types/payment_schedule', 'payment/extensions/terms') }}
+
+#### Payment Instruction
+
+{{ schema_fields('types/payment_instruction', 'payment/extensions/terms') }}
 
 ## Examples
 

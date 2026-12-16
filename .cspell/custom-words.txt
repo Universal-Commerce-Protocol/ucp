@@ -219,3 +219,13 @@ mpegurl
 usdz
 vnd
 webm
+IBAN
+iban
+ifsc
+cnaps
+clabe
+COBADEFFXXX
+ABNA
+ABNANL
+NWBK
+NWBKGB
