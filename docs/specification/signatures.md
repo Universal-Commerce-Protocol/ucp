@@ -298,9 +298,9 @@ One signature on the wire, two audiences. UCP-shape verifiers resolve via
 `idempotency-key`), and ignore the rest; WBA-shape verifiers resolve via
 `Signature-Agent` and find theirs (`@authority`, `signature-agent`,
 `tag`, `created`/`expires`). Both verify the same bytes against the same
-key. Here both headers point at the same `/.well-known/ucp` URL
-(`type=jwks_uri`, so WBA verifiers read the profile's `keys[]` as the JWK
-Set — see
+key (assuming both verifiers accept `Ed25519`). Here both headers point
+at the same `/.well-known/ucp` URL (`type=jwks_uri`, so WBA verifiers
+read the profile's `keys[]` as the JWK Set — see
 [Deployment Patterns](overview/index.md#deployment-patterns-for-wba-interop)),
 but `Signature-Agent` MAY point elsewhere.
 
@@ -922,8 +922,10 @@ for invalidating old signatures.
 Signatures. Alternative authentication mechanisms (API keys, OAuth, mTLS) may
 be used instead.
 
-**Webhooks:** Webhook notifications **MUST** be signed. Recipients cannot
-otherwise verify authenticity of server-initiated push messages.
+**Webhooks:** Businesses **MUST** sign webhook notifications per this
+specification (asymmetric HTTP Message Signatures verified against the
+Business's published profile keys). Recipients cannot otherwise verify
+authenticity of server-initiated push messages.
 
 **Other responses:** Signatures are **RECOMMENDED** for:
 
