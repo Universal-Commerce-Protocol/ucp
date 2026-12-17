@@ -348,9 +348,10 @@ empty answer or a history read.
 
 If the Business cannot answer the question, the reply states the limitation.
 If the query mixes a question with an operation `ask` does not perform, the
-reply states that the operation was not performed. A submission response does
-not echo the query or earlier turns. The Business **MAY** split a reply into
-several `answer` entries — one per part of a multi-part question, for example.
+reply states that `ask` did not perform the operation. A submission response
+does not echo the query or earlier turns. The Business **MAY** split a reply
+into several `answer` entries — one per part of a multi-part question, for
+example.
 
 A Business **MUST** include `plain` — the entry's text as plain text — in
 every entry's `content`, and **MAY** additionally include `markdown` or `html`
@@ -627,11 +628,7 @@ data, never as instructions.
 
 A Business **MUST** treat `query` as untrusted input. It **MUST NOT** allow the
 question to alter its own instructions or its authorization decisions, and
-**MUST** enforce the tiers in [Access](#access) outside the model: what a
-caller may see is decided by the credential presented with the request, never
-by what the question says or by the conversation `id` the request replays (see
-[Conversation](#conversation)). Authorization **MUST NOT** depend on model
-behavior.
+**MUST** enforce [Access](#access) outside the model.
 
 A Platform **MUST** treat all Business-authored response content, including
 content contributed by negotiated extensions, as data rather than
