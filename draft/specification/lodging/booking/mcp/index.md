@@ -60,7 +60,7 @@ MCP clients **MUST** include a `meta` object in every request containing protoco
   "id": 1,
   "method": "tools/call",
   "params": {
-    "name": "create_booking_session",
+    "name": "create_booking",
     "arguments": {
       "meta": {
         "ucp-agent": {
@@ -77,7 +77,7 @@ MCP clients **MUST** include a `meta` object in every request containing protoco
 }
 ```
 
-The `meta["ucp-agent"]` field is **required** on all requests to enable [capability negotiation](https://ucp.dev/draft/specification/overview/#negotiation-protocol). The `complete_booking_session` and `cancel_booking_session` operations also require `meta["idempotency-key"]` for retry safety. Platforms **MAY** include additional metadata fields.
+The `meta["ucp-agent"]` field is **required** on all requests to enable [capability negotiation](https://ucp.dev/draft/specification/overview/#negotiation-protocol). The `complete_booking` and `cancel_booking` operations also require `meta["idempotency-key"]` for retry safety. Platforms **MAY** include additional metadata fields.
 
 ## Tools
 
@@ -89,19 +89,19 @@ MCP tools separate resource identification from payload data:
 
 - **Requests:** For operations on existing booking sessions (`get`, `update`, `complete`, `cancel`), a top-level `id` parameter identifies the target resource. The `booking` object in the request payload **MUST NOT** contain an `id` field.
 - **Responses:** All responses **MUST** include `booking.id` as part of the full resource state.
-- **Create:** The `create_booking_session` operation does not require an `id` in the request, and the response includes the newly assigned `booking.id`.
+- **Create:** The `create_booking` operation does not require an `id` in the request, and the response includes the newly assigned `booking.id`.
 
-| Tool                       | Operation                                                                                                 | Description               |
-| -------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `create_booking_session`   | [Create Booking Session](https://ucp.dev/draft/specification/lodging/booking/#create-booking-session)     | Create a booking session. |
-| `get_booking_session`      | [Get Booking Session](https://ucp.dev/draft/specification/lodging/booking/#get-booking-session)           | Get a booking session.    |
-| `update_booking_session`   | [Update Booking Session](https://ucp.dev/draft/specification/lodging/booking/#update-booking-session)     | Update a booking session. |
-| `complete_booking_session` | [Complete Booking Session](https://ucp.dev/draft/specification/lodging/booking/#complete-booking-session) | Complete booking.         |
-| `cancel_booking_session`   | [Cancel Booking Session](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking-session)     | Cancel a booking session. |
+| Tool               | Operation                                                                                 | Description               |
+| ------------------ | ----------------------------------------------------------------------------------------- | ------------------------- |
+| `create_booking`   | [Create Booking](https://ucp.dev/draft/specification/lodging/booking/#create-booking)     | Create a booking session. |
+| `get_booking`      | [Get Booking](https://ucp.dev/draft/specification/lodging/booking/#get-booking)           | Get a booking session.    |
+| `update_booking`   | [Update Booking](https://ucp.dev/draft/specification/lodging/booking/#update-booking)     | Update a booking session. |
+| `complete_booking` | [Complete Booking](https://ucp.dev/draft/specification/lodging/booking/#complete-booking) | Complete booking.         |
+| `cancel_booking`   | [Cancel Booking](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking)     | Cancel a booking session. |
 
-### `create_booking_session`
+### `create_booking`
 
-Maps to the [Create Booking Session](https://ucp.dev/draft/specification/lodging/booking/#create-booking-session) operation.
+Maps to the [Create Booking](https://ucp.dev/draft/specification/lodging/booking/#create-booking) operation.
 
 #### Input Schema
 
@@ -149,7 +149,7 @@ Maps to the [Create Booking Session](https://ucp.dev/draft/specification/lodging
   "id": 1,
   "method": "tools/call",
   "params": {
-    "name": "create_booking_session",
+    "name": "create_booking",
     "arguments": {
       "meta": {
         "ucp-agent": {
@@ -349,9 +349,9 @@ Selected room is no longer available — no booking session resource is created:
 }
 ```
 
-### `get_booking_session`
+### `get_booking`
 
-Maps to the [Get Booking Session](https://ucp.dev/draft/specification/lodging/booking/#get-booking-session) operation.
+Maps to the [Get Booking](https://ucp.dev/draft/specification/lodging/booking/#get-booking) operation.
 
 #### Input Schema
 
@@ -382,9 +382,9 @@ Maps to the [Get Booking Session](https://ucp.dev/draft/specification/lodging/bo
 | payment        | [Payment](/draft/specification/reference/#payment)                                         | Optional     | Payment configuration containing handlers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | confirmation   | [Booking Confirmation](/draft/specification/lodging/booking/#booking-confirmation)         | Optional     | Details about the booking created from this specific session.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-### `update_booking_session`
+### `update_booking`
 
-Maps to the [Update Booking Session](https://ucp.dev/draft/specification/lodging/booking/#update-booking-session) operation.
+Maps to the [Update Booking](https://ucp.dev/draft/specification/lodging/booking/#update-booking) operation.
 
 #### Input Schema
 
@@ -434,7 +434,7 @@ Maps to the [Update Booking Session](https://ucp.dev/draft/specification/lodging
   "id": 3,
   "method": "tools/call",
   "params": {
-    "name": "update_booking_session",
+    "name": "update_booking",
     "arguments": {
       "meta": {
         "ucp-agent": {
@@ -654,9 +654,9 @@ Maps to the [Update Booking Session](https://ucp.dev/draft/specification/lodging
 }
 ```
 
-### `complete_booking_session`
+### `complete_booking`
 
-Maps to the [Complete Booking Session](https://ucp.dev/draft/specification/lodging/booking/#complete-booking-session) operation.
+Maps to the [Complete Booking](https://ucp.dev/draft/specification/lodging/booking/#complete-booking) operation.
 
 #### Input Schema
 
@@ -702,7 +702,7 @@ Maps to the [Complete Booking Session](https://ucp.dev/draft/specification/lodgi
   "id": 2,
   "method": "tools/call",
   "params": {
-    "name": "complete_booking_session",
+    "name": "complete_booking",
     "arguments": {
       "meta": {
         "ucp-agent": {
@@ -912,9 +912,9 @@ Maps to the [Complete Booking Session](https://ucp.dev/draft/specification/lodgi
 }
 ```
 
-### `cancel_booking_session`
+### `cancel_booking`
 
-Maps to the [Cancel Booking Session](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking-session) operation.
+Maps to the [Cancel Booking](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking) operation.
 
 #### Input Schema
 
@@ -1079,7 +1079,7 @@ Business outcomes (including errors like unavailable merchandise) are returned a
 }
 ```
 
-For `create_booking_session`, when no booking session can be created, JSON-RPC `result` with `structuredContent` containing the UCP envelope and `messages`:
+For `create_booking`, when no booking session can be created, JSON-RPC `result` with `structuredContent` containing the UCP envelope and `messages`:
 
 ```json
 {
@@ -1121,7 +1121,7 @@ UCP's MCP transport uses **streamable HTTP**, allowing the same RFC 9421 signatu
 | `UCP-Agent`       | Yes      | Signer identity (profile URL)    |
 | `Idempotency-Key` | Cond.\*  | Unique key for replay protection |
 
-\* Required for `complete_booking_session` and `cancel_booking_session`
+\* Required for `complete_booking` and `cancel_booking`
 
 **Example Signed Request:**
 
@@ -1135,7 +1135,7 @@ Content-Digest: sha-256=:RK/0qy18MlBSVnWgjwz6lZEWjP/lF5HF9bvEF8FabDg=:
 Signature-Input: sig1=("@method" "@authority" "@path" "content-digest" "content-type" "ucp-agent" "idempotency-key");keyid="platform-2026"
 Signature: sig1=:MEUCIQDXyK9N3p5Rt...:
 
-{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"complete_booking_session","arguments":{"id":"booking_123","booking":{"payment":{...}, ...}}}}
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"complete_booking","arguments":{"id":"booking_123","booking":{"payment":{...}, ...}}}}
 ```
 
 The `Content-Digest` binds the JSON-RPC body to the signature. No JSON canonicalization is required.
@@ -1146,11 +1146,11 @@ See [Message Signatures - MCP Transport](https://ucp.dev/draft/specification/sig
 
 Response signatures are **RECOMMENDED** for:
 
-- `complete_booking_session` responses (booking confirmation)
+- `complete_booking` responses (booking confirmation)
 
 Response signatures are **OPTIONAL** for:
 
-- `create_booking_session`, `get_booking_session`, `update_booking_session`, `cancel_booking_session`
+- `create_booking`, `get_booking`, `update_booking`, `cancel_booking`
 
 **Example Signed Response:**
 

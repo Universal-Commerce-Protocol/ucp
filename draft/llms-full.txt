@@ -25683,10 +25683,6 @@ This extension does not define:
 
 # Booking Capability
 
-Draft - Work in Progress
-
-This capability is in **draft status**. Implementers are cautioned that data models, protocol bindings, and operational flows are under active iteration and may undergo breaking changes as the specification evolves.
-
 - **Capability Name:** `dev.ucp.lodging.booking`
 
 ## Overview
@@ -25715,7 +25711,7 @@ Booking follows a progressive session lifecycle:
      |                  |                                 |
      | (platform can    |                                 | continue_url
      |  call Complete   |                                 |
-     | Booking Session) |                                 |
+     |     Booking)     |                                 |
      +--------+---------+                                 |
               |                                           |
               | Complete Booking                          |
@@ -25749,7 +25745,7 @@ Booking follows a progressive session lifecycle:
   - **`guests`**: The individuals who will physically occupy the accommodations. A booker **MAY** also be listed as a guest in the root pool, but the entities remain decoupled to support corporate, proxy, and multi-stay bookings.
 - **Provisional Discovery vs. Authoritative Booking**:
   - *Discovery Phase (Provisional)*: Search, quotation, and accommodation lookup responses provide provisional rates, available accommodation types, and policy summaries based on search parameters.
-  - *Booking Session (Authoritative)*: Creating a booking session transitions from provisional discovery to an authoritative state. The Business validates real-time inventory availability (or establishes a temporary soft hold per its policy), resolves binding rate rules, enforces accommodation unit capacity bounds, calculates authoritative totals (`totals[]`), and attaches binding cancellation terms (`policies[]`). A confirmed reservation is not created until the session is finalized via Complete Booking Session.
+  - *Booking Session (Authoritative)*: Creating a booking session transitions from provisional discovery to an authoritative state. The Business validates real-time inventory availability (or establishes a temporary soft hold per its policy), resolves binding rate rules, enforces accommodation unit capacity bounds, calculates authoritative totals (`totals[]`), and attaches binding cancellation terms (`policies[]`). A confirmed reservation is not created until the session is finalized via Complete Booking.
 
 ### Pricing Scope
 
@@ -25864,10 +25860,10 @@ A 3-night stay under a deposit & balance term, with an itemized nightly breakdow
 
 Payment handlers are discovered from the business's UCP profile at `/.well-known/ucp`. The handlers define the processing specifications for collecting payment instruments (e.g., Google Pay, Shop Pay). When the user submits payment, the platform populates the `payment.instruments` array with the collected instrument data.
 
-The `payment` object is optional on booking session creation and update operations. At completion (`complete_booking_session`), `payment` is **REQUIRED** to establish the binding payment agreement:
+The `payment` object is optional on booking session creation and update operations. At completion (`complete_booking`), `payment` is **REQUIRED** to establish the binding payment agreement:
 
 - **Immediate Card Payments**: For immediate charges or upfront card guarantees, `payment.instruments` is populated with the collected instrument data.
-- **Payment Terms Confirmation**: Complete confirms the already-selected payment term; it does **not** transmit finalized terms. `selected_term_id` is intentionally omitted on Complete because term selection occurs through Update (`update_booking_session`) which can change pricing and derived state before the session reaches `ready_for_complete`.
+- **Payment Terms Confirmation**: Complete confirms the already-selected payment term; it does **not** transmit finalized terms. `selected_term_id` is intentionally omitted on Complete because term selection occurs through Update (`update_booking`) which can change pricing and derived state before the session reaches `ready_for_complete`.
 - **No Instrument Required**: When no instrument is needed (e.g., deferred or pay-at-property reservations requiring no upfront card guarantee), an empty payment object (`payment: {}`) validates the completion requirement.
 
 ### Booking Status Lifecycle
@@ -25876,9 +25872,9 @@ The booking `status` field indicates the current phase of the session and determ
 
 #### Status Values
 
-- **`incomplete`**: Booking session is missing required information or has issues that need resolution. Platform should inspect `messages` array for context and should attempt to resolve via Update Booking Session.
+- **`incomplete`**: Booking session is missing required information or has issues that need resolution. Platform should inspect `messages` array for context and should attempt to resolve via Update Booking.
 - **`requires_escalation`**: Booking session requires information that cannot be provided via API, or user input is required. Platform should inspect `messages` to understand what's needed. If any `recoverable` errors exist, resolve those first. Then hand off to user via `continue_url`.
-- **`ready_for_complete`**: Booking session has all necessary information (confirmed pricing totals, valid stay dates, payment instrument collected if required, lead guest identification via `booker` or primary guest assignment (`role: "primary"`), and all outstanding gating actions resolved) and platform can finalize programmatically. Platform can call Complete Booking Session.
+- **`ready_for_complete`**: Booking session has all necessary information (confirmed pricing totals, valid stay dates, payment instrument collected if required, lead guest identification via `booker` or primary guest assignment (`role: "primary"`), and all outstanding gating actions resolved) and platform can finalize programmatically. Platform can call Complete Booking.
 - **`complete_in_progress`**: Business is processing the Complete Booking request. The response **MUST NOT** contain a `confirmation` field. See [Accepted Completion](https://ucp.dev/draft/specification/shopping/checkout/#accepted-completion) for permitted operations.
 - **`completed`**: Booking confirmed successfully.
 - **`canceled`**: Booking session is invalid or expired. Platform should start a new booking session if needed.
@@ -25886,16 +25882,16 @@ The booking `status` field indicates the current phase of the session and determ
 #### Session Expiry & Inventory Management
 
 - **Ephemeral Session Lifetime (`expires_at`)**: A booking session is an in-flight, pre-confirmation resource. The Business **MAY** provide an `expires_at` timestamp indicating how long the session state, quoted pricing, and any temporary inventory holds remain valid.
-- **Inventory Hold Strategies**: Businesses **MAY** place a temporary soft hold on inventory for the duration of `expires_at`, or **MAY** employ optimistic concurrency by verifying inventory availability in real-time on session updates and performing final allocation upon Complete Booking Session.
-- **Release Mechanisms**: If the booking flow is abandoned, the Platform **MAY** call Cancel Booking Session to explicitly release any held inventory and session state. Otherwise any held resources are automatically released when `expires_at` elapses.
+- **Inventory Hold Strategies**: Businesses **MAY** place a temporary soft hold on inventory for the duration of `expires_at`, or **MAY** employ optimistic concurrency by verifying inventory availability in real-time on session updates and performing final allocation upon Complete Booking.
+- **Release Mechanisms**: If the booking flow is abandoned, the Platform **MAY** call Cancel Booking to explicitly release any held inventory and session state. Otherwise any held resources are automatically released when `expires_at` elapses.
 
 ### Actions
 
 When an active capability or extension has outstanding step-up work for the booking session (such as PSD2 / 3D Secure strong customer authentication, biometric step-up, or identity verification), the Business surfaces instances in the response-only `actions` map. The common rules are defined in [Overview — Actions](https://ucp.dev/draft/specification/overview/#actions); this section states how the booking status lifecycle interprets them.
 
-Every Action gates the effect specified for its Action type. While `incomplete`, an Action may identify work the Business needs completed before it can return `ready_for_complete`. After processing the Action according to its Action type contract (e.g., redirecting buyer via `url_redirect`), the Platform **SHOULD** use Get Booking Session or a subsequent Update Booking Session to obtain the latest booking state.
+Every Action gates the effect specified for its Action type. While `incomplete`, an Action may identify work the Business needs completed before it can return `ready_for_complete`. After processing the Action according to its Action type contract (e.g., redirecting buyer via `url_redirect`), the Platform **SHOULD** use Get Booking or a subsequent Update Booking to obtain the latest booking state.
 
-If an Action prevents Complete Booking Session from being accepted, the Business **MUST** return the current booking session with `status: incomplete` (or `status: requires_escalation` if user handoff is required) and an error Message with `severity: "recoverable"` whose `path` selects that exact Action occurrence.
+If an Action prevents Complete Booking from being accepted, the Business **MUST** return the current booking session with `status: incomplete` (or `status: requires_escalation` if user handoff is required) and an error Message with `severity: "recoverable"` whose `path` selects that exact Action occurrence.
 
 ### Error Handling
 
@@ -25946,7 +25942,7 @@ Businesses **MUST** provide `continue_url` when returning `status` = `requires_e
 
 - **MUST** supply valid `property.id`, and either a pre-composed `stay.id` OR both `accommodation_type.id` and `rate_plan.id` identifiers sourced from upper-funnel discovery mechanisms when creating a booking session.
 - **MUST** present each `stays[]` entry as a unit — `accommodation_type.title`, `rate_plan.title`, `rate_plan.description` (when present), `occupancy`, and the entry's `totals` under the totals rendering contract — and **MUST NOT** merge or de-duplicate entries that share a `accommodation_type` or `rate_plan`.
-- **MUST** identify a lead guest by providing `booker` details or designating at least one guest with `role: "primary"` (including full legal name and contact details) prior to invoking Complete Booking Session. A Platform that receives `ready_for_complete` without an identified lead **MUST NOT** call Complete Booking Session, and **SHOULD** correct the session via Update Booking Session or escalate via `continue_url` if available.
+- **MUST** identify a lead guest by providing `booker` details or designating at least one guest with `role: "primary"` (including full legal name and contact details) prior to invoking Complete Booking. A Platform that receives `ready_for_complete` without an identified lead **MUST NOT** call Complete Booking, and **SHOULD** correct the session via Update Booking or escalate via `continue_url` if available.
 - **MUST** generate unique, stable, session-scoped string identifiers in the Platform namespace for each entry in the root `guests[]` array (e.g., `"gst_01"`, `"gst_02"`).
 - **MUST** ensure every `guest_assignments[].guest_id` references a valid `id` present in the root `guests[]` pool.
 - **SHOULD NOT** send `guests[]` personal identity fields beyond `id` before the booking reaches `ready_for_complete`, and **SHOULD** send only the fields the business requests via `messages[]`.
@@ -26006,15 +26002,15 @@ Businesses **MUST** provide `continue_url` when returning `status` = `requires_e
 
 The Booking capability defines the following logical operations:
 
-| Operation                    | Description                                                                         |
-| ---------------------------- | ----------------------------------------------------------------------------------- |
-| **Create Booking Session**   | Initiates a new booking session. Called as soon as a user expresses booking intent. |
-| **Get Booking Session**      | Retrieves the current state of a booking session.                                   |
-| **Update Booking Session**   | Updates a booking session via full resource replacement.                            |
-| **Complete Booking Session** | Finalizes the booking and confirms the reservation.                                 |
-| **Cancel Booking Session**   | Cancels a booking session.                                                          |
+| Operation            | Description                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| **Create Booking**   | Initiates a new booking session. Called as soon as a user expresses booking intent. |
+| **Get Booking**      | Retrieves the current state of a booking session.                                   |
+| **Update Booking**   | Updates a booking session via full resource replacement.                            |
+| **Complete Booking** | Finalizes the booking and confirms the reservation.                                 |
+| **Cancel Booking**   | Cancels a booking session.                                                          |
 
-### Create Booking Session
+### Create Booking
 
 Invoked by the platform when the user expresses booking intent to initiate a session with upper-funnel property, stay, and stay date parameters.
 
@@ -26035,7 +26031,7 @@ Invoked by the platform when the user expresses booking intent to initiate a ses
 
 This object MUST be one of the following types: [Booking](/draft/specification/lodging/booking/#booking), [Error Response](/draft/specification/reference/#error-response).
 
-### Get Booking Session
+### Get Booking
 
 Retrieves the latest state of the booking session resource.
 
@@ -26049,7 +26045,7 @@ Retrieves the latest state of the booking session resource.
 
 This object MUST be one of the following types: [Booking](/draft/specification/lodging/booking/#booking), [Error Response](/draft/specification/reference/#error-response).
 
-### Update Booking Session
+### Update Booking
 
 Performs a full replacement of the booking session resource. The platform is **REQUIRED** to send the complete booking state containing any data updates (e.g., guest profiles, guest assignments, booker details).
 
@@ -26071,7 +26067,7 @@ Performs a full replacement of the booking session resource. The platform is **R
 
 This object MUST be one of the following types: [Booking](/draft/specification/lodging/booking/#booking), [Error Response](/draft/specification/reference/#error-response).
 
-### Complete Booking Session
+### Complete Booking
 
 Final booking placement call. Invoked when payment has been collected and the user commits to finalize the reservation.
 
@@ -26087,7 +26083,7 @@ Final booking placement call. Invoked when payment has been collected and the us
 
 This object MUST be one of the following types: [Booking](/draft/specification/lodging/booking/#booking), [Error Response](/draft/specification/reference/#error-response).
 
-### Cancel Booking Session
+### Cancel Booking
 
 Cancels an active booking session prior to completion.
 
@@ -26453,15 +26449,13 @@ Confirmation and locator details returned upon successful booking completion.
 
 The legal contracting party and primary point of contact making the reservation.
 
-| Name         | Type                                                             | Requirement | Description                                                                                                          |
-| ------------ | ---------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
-| first_name   | string                                                           | Optional    | First name of the booker.                                                                                            |
-| last_name    | string                                                           | Optional    | Last name of the booker.                                                                                             |
-| email        | string                                                           | Optional    | Email address of the booker.                                                                                         |
-| phone_number | string                                                           | Optional    | E.164 standard. Phone number of the booker.                                                                          |
-| birthdate    | string                                                           | Optional    | Date of birth of the booker in ISO 8601 format.                                                                      |
-| company      | string                                                           | Optional    | The booker's company or organization name, used for corporate invoicing.                                             |
-| address      | [Postal Address](/draft/specification/reference/#postal-address) | Optional    | Physical or registered address of the booker or company for legal contracting, regulatory compliance, and invoicing. |
+| Name         | Type   | Requirement | Description                                     |
+| ------------ | ------ | ----------- | ----------------------------------------------- |
+| first_name   | string | Optional    | First name of the booker.                       |
+| last_name    | string | Optional    | Last name of the booker.                        |
+| email        | string | Optional    | Email address of the booker.                    |
+| phone_number | string | Optional    | E.164 standard. Phone number of the booker.     |
+| birthdate    | string | Optional    | Date of birth of the booker in ISO 8601 format. |
 
 ### Capacity
 
@@ -26741,17 +26735,17 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
 
 ## Operations
 
-| Operation                                                                                                 | Method | Endpoint                          | Description               |
-| --------------------------------------------------------------------------------------------------------- | ------ | --------------------------------- | ------------------------- |
-| [Create Booking Session](https://ucp.dev/draft/specification/lodging/booking/#create-booking-session)     | `POST` | `/booking-sessions`               | Create a booking session. |
-| [Get Booking Session](https://ucp.dev/draft/specification/lodging/booking/#get-booking-session)           | `GET`  | `/booking-sessions/{id}`          | Get a booking session.    |
-| [Update Booking Session](https://ucp.dev/draft/specification/lodging/booking/#update-booking-session)     | `PUT`  | `/booking-sessions/{id}`          | Update a booking session. |
-| [Complete Booking Session](https://ucp.dev/draft/specification/lodging/booking/#complete-booking-session) | `POST` | `/booking-sessions/{id}/complete` | Complete booking.         |
-| [Cancel Booking Session](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking-session)     | `POST` | `/booking-sessions/{id}/cancel`   | Cancel a booking session. |
+| Operation                                                                                 | Method | Endpoint                          | Description               |
+| ----------------------------------------------------------------------------------------- | ------ | --------------------------------- | ------------------------- |
+| [Create Booking](https://ucp.dev/draft/specification/lodging/booking/#create-booking)     | `POST` | `/booking-sessions`               | Create a booking session. |
+| [Get Booking](https://ucp.dev/draft/specification/lodging/booking/#get-booking)           | `GET`  | `/booking-sessions/{id}`          | Get a booking session.    |
+| [Update Booking](https://ucp.dev/draft/specification/lodging/booking/#update-booking)     | `PUT`  | `/booking-sessions/{id}`          | Update a booking session. |
+| [Complete Booking](https://ucp.dev/draft/specification/lodging/booking/#complete-booking) | `POST` | `/booking-sessions/{id}/complete` | Complete booking.         |
+| [Cancel Booking](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking)     | `POST` | `/booking-sessions/{id}/cancel`   | Cancel a booking session. |
 
 ## Examples
 
-### Create Booking Session
+### Create Booking
 
 #### Single-stay Booking
 
@@ -27150,7 +27144,7 @@ Content-Type: application/json
 }
 ```
 
-### Update Booking Session
+### Update Booking
 
 This is a full replacement operation. The Platform **MUST** send the entire booking session resource, including any data updates to write-only fields; the supplied resource replaces the existing booking session state. The Platform **MUST NOT** start a new Update operation while the booking session is `complete_in_progress`. Duplicate requests remain subject to [Replay Protection](https://ucp.dev/draft/specification/signatures/#replay-protection). If the Business receives a new Update request in that state, it **MUST** leave the booking session unchanged and return the current booking session with a recoverable error message.
 
@@ -27217,14 +27211,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure"
 }
@@ -27346,14 +27333,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure",
   "currency": "USD",
@@ -27395,7 +27375,7 @@ Content-Type: application/json
 }
 ```
 
-### Complete Booking Session
+### Complete Booking
 
 ```json
 POST /booking-sessions/{id}/complete
@@ -27553,14 +27533,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure",
   "currency": "USD",
@@ -27608,7 +27581,7 @@ Content-Type: application/json
 }
 ```
 
-### Get Booking Session
+### Get Booking
 
 ```json
 GET /booking-sessions/{id}
@@ -27735,14 +27708,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure",
   "currency": "USD",
@@ -27789,7 +27755,7 @@ Content-Type: application/json
 }
 ```
 
-### Cancel Booking Session
+### Cancel Booking
 
 ```json
 POST /booking-sessions/{id}/cancel
@@ -27917,14 +27883,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure",
   "currency": "USD",
@@ -27960,8 +27919,7 @@ Content-Type: application/json
       "type": "cancellation_policy",
       "url": "https://business.example.com/cancellation"
     }
-  ],
-  "continue_url": "https://business.example.com/booking-sessions/booking_123"
+  ]
 }
 ```
 
@@ -28138,7 +28096,7 @@ Business outcomes (including errors like invalid guest info) are returned with H
 }
 ```
 
-For `create_booking_session`, when no booking session can be created, business **MUST** return HTTP 200 and the UCP envelope containing `messages`
+For `create_booking`, when no booking session can be created, business **MUST** return HTTP 200 and the UCP envelope containing `messages`
 
 ```json
 {
@@ -28194,11 +28152,11 @@ See [Message Signatures - REST Request Signing](https://ucp.dev/draft/specificat
 
 Response signatures are **RECOMMENDED** for:
 
-- `complete_booking_session` responses (booking confirmation)
+- `complete_booking` responses (booking confirmation)
 
 Response signatures are **OPTIONAL** for:
 
-- `create_booking_session`, `get_booking_session`, `update_booking_session`, `cancel_booking_session`
+- `create_booking`, `get_booking`, `update_booking`, `cancel_booking`
 
 **Example Signed Response:**
 
@@ -28290,7 +28248,7 @@ MCP clients **MUST** include a `meta` object in every request containing protoco
   "id": 1,
   "method": "tools/call",
   "params": {
-    "name": "create_booking_session",
+    "name": "create_booking",
     "arguments": {
       "meta": {
         "ucp-agent": {
@@ -28307,7 +28265,7 @@ MCP clients **MUST** include a `meta` object in every request containing protoco
 }
 ```
 
-The `meta["ucp-agent"]` field is **required** on all requests to enable [capability negotiation](https://ucp.dev/draft/specification/overview/#negotiation-protocol). The `complete_booking_session` and `cancel_booking_session` operations also require `meta["idempotency-key"]` for retry safety. Platforms **MAY** include additional metadata fields.
+The `meta["ucp-agent"]` field is **required** on all requests to enable [capability negotiation](https://ucp.dev/draft/specification/overview/#negotiation-protocol). The `complete_booking` and `cancel_booking` operations also require `meta["idempotency-key"]` for retry safety. Platforms **MAY** include additional metadata fields.
 
 ## Tools
 
@@ -28319,19 +28277,19 @@ MCP tools separate resource identification from payload data:
 
 - **Requests:** For operations on existing booking sessions (`get`, `update`, `complete`, `cancel`), a top-level `id` parameter identifies the target resource. The `booking` object in the request payload **MUST NOT** contain an `id` field.
 - **Responses:** All responses **MUST** include `booking.id` as part of the full resource state.
-- **Create:** The `create_booking_session` operation does not require an `id` in the request, and the response includes the newly assigned `booking.id`.
+- **Create:** The `create_booking` operation does not require an `id` in the request, and the response includes the newly assigned `booking.id`.
 
-| Tool                       | Operation                                                                                                 | Description               |
-| -------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `create_booking_session`   | [Create Booking Session](https://ucp.dev/draft/specification/lodging/booking/#create-booking-session)     | Create a booking session. |
-| `get_booking_session`      | [Get Booking Session](https://ucp.dev/draft/specification/lodging/booking/#get-booking-session)           | Get a booking session.    |
-| `update_booking_session`   | [Update Booking Session](https://ucp.dev/draft/specification/lodging/booking/#update-booking-session)     | Update a booking session. |
-| `complete_booking_session` | [Complete Booking Session](https://ucp.dev/draft/specification/lodging/booking/#complete-booking-session) | Complete booking.         |
-| `cancel_booking_session`   | [Cancel Booking Session](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking-session)     | Cancel a booking session. |
+| Tool               | Operation                                                                                 | Description               |
+| ------------------ | ----------------------------------------------------------------------------------------- | ------------------------- |
+| `create_booking`   | [Create Booking](https://ucp.dev/draft/specification/lodging/booking/#create-booking)     | Create a booking session. |
+| `get_booking`      | [Get Booking](https://ucp.dev/draft/specification/lodging/booking/#get-booking)           | Get a booking session.    |
+| `update_booking`   | [Update Booking](https://ucp.dev/draft/specification/lodging/booking/#update-booking)     | Update a booking session. |
+| `complete_booking` | [Complete Booking](https://ucp.dev/draft/specification/lodging/booking/#complete-booking) | Complete booking.         |
+| `cancel_booking`   | [Cancel Booking](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking)     | Cancel a booking session. |
 
-### `create_booking_session`
+### `create_booking`
 
-Maps to the [Create Booking Session](https://ucp.dev/draft/specification/lodging/booking/#create-booking-session) operation.
+Maps to the [Create Booking](https://ucp.dev/draft/specification/lodging/booking/#create-booking) operation.
 
 #### Input Schema
 
@@ -28379,7 +28337,7 @@ Maps to the [Create Booking Session](https://ucp.dev/draft/specification/lodging
   "id": 1,
   "method": "tools/call",
   "params": {
-    "name": "create_booking_session",
+    "name": "create_booking",
     "arguments": {
       "meta": {
         "ucp-agent": {
@@ -28579,9 +28537,9 @@ Selected room is no longer available — no booking session resource is created:
 }
 ```
 
-### `get_booking_session`
+### `get_booking`
 
-Maps to the [Get Booking Session](https://ucp.dev/draft/specification/lodging/booking/#get-booking-session) operation.
+Maps to the [Get Booking](https://ucp.dev/draft/specification/lodging/booking/#get-booking) operation.
 
 #### Input Schema
 
@@ -28612,9 +28570,9 @@ Maps to the [Get Booking Session](https://ucp.dev/draft/specification/lodging/bo
 | payment        | [Payment](/draft/specification/reference/#payment)                                         | Optional     | Payment configuration containing handlers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | confirmation   | [Booking Confirmation](/draft/specification/lodging/booking/#booking-confirmation)         | Optional     | Details about the booking created from this specific session.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-### `update_booking_session`
+### `update_booking`
 
-Maps to the [Update Booking Session](https://ucp.dev/draft/specification/lodging/booking/#update-booking-session) operation.
+Maps to the [Update Booking](https://ucp.dev/draft/specification/lodging/booking/#update-booking) operation.
 
 #### Input Schema
 
@@ -28664,7 +28622,7 @@ Maps to the [Update Booking Session](https://ucp.dev/draft/specification/lodging
   "id": 3,
   "method": "tools/call",
   "params": {
-    "name": "update_booking_session",
+    "name": "update_booking",
     "arguments": {
       "meta": {
         "ucp-agent": {
@@ -28884,9 +28842,9 @@ Maps to the [Update Booking Session](https://ucp.dev/draft/specification/lodging
 }
 ```
 
-### `complete_booking_session`
+### `complete_booking`
 
-Maps to the [Complete Booking Session](https://ucp.dev/draft/specification/lodging/booking/#complete-booking-session) operation.
+Maps to the [Complete Booking](https://ucp.dev/draft/specification/lodging/booking/#complete-booking) operation.
 
 #### Input Schema
 
@@ -28932,7 +28890,7 @@ Maps to the [Complete Booking Session](https://ucp.dev/draft/specification/lodgi
   "id": 2,
   "method": "tools/call",
   "params": {
-    "name": "complete_booking_session",
+    "name": "complete_booking",
     "arguments": {
       "meta": {
         "ucp-agent": {
@@ -29142,9 +29100,9 @@ Maps to the [Complete Booking Session](https://ucp.dev/draft/specification/lodgi
 }
 ```
 
-### `cancel_booking_session`
+### `cancel_booking`
 
-Maps to the [Cancel Booking Session](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking-session) operation.
+Maps to the [Cancel Booking](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking) operation.
 
 #### Input Schema
 
@@ -29309,7 +29267,7 @@ Business outcomes (including errors like unavailable merchandise) are returned a
 }
 ```
 
-For `create_booking_session`, when no booking session can be created, JSON-RPC `result` with `structuredContent` containing the UCP envelope and `messages`:
+For `create_booking`, when no booking session can be created, JSON-RPC `result` with `structuredContent` containing the UCP envelope and `messages`:
 
 ```json
 {
@@ -29351,7 +29309,7 @@ UCP's MCP transport uses **streamable HTTP**, allowing the same RFC 9421 signatu
 | `UCP-Agent`       | Yes      | Signer identity (profile URL)    |
 | `Idempotency-Key` | Cond.\*  | Unique key for replay protection |
 
-\* Required for `complete_booking_session` and `cancel_booking_session`
+\* Required for `complete_booking` and `cancel_booking`
 
 **Example Signed Request:**
 
@@ -29365,7 +29323,7 @@ Content-Digest: sha-256=:RK/0qy18MlBSVnWgjwz6lZEWjP/lF5HF9bvEF8FabDg=:
 Signature-Input: sig1=("@method" "@authority" "@path" "content-digest" "content-type" "ucp-agent" "idempotency-key");keyid="platform-2026"
 Signature: sig1=:MEUCIQDXyK9N3p5Rt...:
 
-{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"complete_booking_session","arguments":{"id":"booking_123","booking":{"payment":{...}, ...}}}}
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"complete_booking","arguments":{"id":"booking_123","booking":{"payment":{...}, ...}}}}
 ```
 
 The `Content-Digest` binds the JSON-RPC body to the signature. No JSON canonicalization is required.
@@ -29376,11 +29334,11 @@ See [Message Signatures - MCP Transport](https://ucp.dev/draft/specification/sig
 
 Response signatures are **RECOMMENDED** for:
 
-- `complete_booking_session` responses (booking confirmation)
+- `complete_booking` responses (booking confirmation)
 
 Response signatures are **OPTIONAL** for:
 
-- `create_booking_session`, `get_booking_session`, `update_booking_session`, `cancel_booking_session`
+- `create_booking`, `get_booking`, `update_booking`, `cancel_booking`
 
 **Example Signed Response:**
 
@@ -38688,15 +38646,13 @@ ______________________________________________________________________
 
 ### Booker
 
-| Name         | Type                                                             | Requirement | Description                                                                                                          |
-| ------------ | ---------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
-| first_name   | string                                                           | Optional    | First name of the booker.                                                                                            |
-| last_name    | string                                                           | Optional    | Last name of the booker.                                                                                             |
-| email        | string                                                           | Optional    | Email address of the booker.                                                                                         |
-| phone_number | string                                                           | Optional    | E.164 standard. Phone number of the booker.                                                                          |
-| birthdate    | string                                                           | Optional    | Date of birth of the booker in ISO 8601 format.                                                                      |
-| company      | string                                                           | Optional    | The booker's company or organization name, used for corporate invoicing.                                             |
-| address      | [Postal Address](/draft/specification/reference/#postal-address) | Optional    | Physical or registered address of the booker or company for legal contracting, regulatory compliance, and invoicing. |
+| Name         | Type   | Requirement | Description                                     |
+| ------------ | ------ | ----------- | ----------------------------------------------- |
+| first_name   | string | Optional    | First name of the booker.                       |
+| last_name    | string | Optional    | Last name of the booker.                        |
+| email        | string | Optional    | Email address of the booker.                    |
+| phone_number | string | Optional    | E.164 standard. Phone number of the booker.     |
+| birthdate    | string | Optional    | Date of birth of the booker in ISO 8601 format. |
 
 ______________________________________________________________________
 

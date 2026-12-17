@@ -1354,15 +1354,13 @@ ______________________________________________________________________
 
 ### Booker
 
-| Name         | Type                                                             | Requirement | Description                                                                                                          |
-| ------------ | ---------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
-| first_name   | string                                                           | Optional    | First name of the booker.                                                                                            |
-| last_name    | string                                                           | Optional    | Last name of the booker.                                                                                             |
-| email        | string                                                           | Optional    | Email address of the booker.                                                                                         |
-| phone_number | string                                                           | Optional    | E.164 standard. Phone number of the booker.                                                                          |
-| birthdate    | string                                                           | Optional    | Date of birth of the booker in ISO 8601 format.                                                                      |
-| company      | string                                                           | Optional    | The booker's company or organization name, used for corporate invoicing.                                             |
-| address      | [Postal Address](/draft/specification/reference/#postal-address) | Optional    | Physical or registered address of the booker or company for legal contracting, regulatory compliance, and invoicing. |
+| Name         | Type   | Requirement | Description                                     |
+| ------------ | ------ | ----------- | ----------------------------------------------- |
+| first_name   | string | Optional    | First name of the booker.                       |
+| last_name    | string | Optional    | Last name of the booker.                        |
+| email        | string | Optional    | Email address of the booker.                    |
+| phone_number | string | Optional    | E.164 standard. Phone number of the booker.     |
+| birthdate    | string | Optional    | Date of birth of the booker in ISO 8601 format. |
 
 ______________________________________________________________________
 

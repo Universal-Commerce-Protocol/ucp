@@ -32,8 +32,8 @@
   "paths": {
     "/booking-sessions": {
       "post": {
-        "operationId": "create_booking_session",
-        "summary": "Create Booking Session",
+        "operationId": "create_booking",
+        "summary": "Create Booking",
         "description": "Create a new booking session.",
         "parameters": [
           {
@@ -91,7 +91,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -106,8 +106,8 @@
         }
       ],
       "get": {
-        "operationId": "get_booking_session",
-        "summary": "Get Booking Session",
+        "operationId": "get_booking",
+        "summary": "Get Booking",
         "description": "Get the latest state of a booking session.",
         "parameters": [
           {
@@ -149,7 +149,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -157,8 +157,8 @@
         }
       },
       "put": {
-        "operationId": "update_booking_session",
-        "summary": "Update Booking Session",
+        "operationId": "update_booking",
+        "summary": "Update Booking",
         "description": "Update is a full replacement operation. A new Update operation is not permitted while the booking session status is `complete_in_progress`. Duplicate requests remain subject to replay protection. If the Business receives a new Update request in that state, it leaves the booking session unchanged and returns the current booking session with a recoverable error message.",
         "parameters": [
           {
@@ -216,7 +216,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -231,8 +231,8 @@
         }
       ],
       "post": {
-        "operationId": "complete_booking_session",
-        "summary": "Complete Booking Session",
+        "operationId": "complete_booking",
+        "summary": "Complete Booking",
         "description": "Complete booking session and confirm stay reservation.",
         "parameters": [
           {
@@ -290,7 +290,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -305,8 +305,8 @@
         }
       ],
       "post": {
-        "operationId": "cancel_booking_session",
-        "summary": "Cancel Booking Session",
+        "operationId": "cancel_booking",
+        "summary": "Cancel Booking",
         "description": "Cancel an in-flight booking session",
         "parameters": [
           {
@@ -354,7 +354,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -502,7 +502,7 @@
       "booking": {
         "$ref": "https://ucp.dev/draft/schemas/lodging/booking.json"
       },
-      "booking_session_response": {
+      "booking_response": {
         "oneOf": [
           {
             "$ref": "https://ucp.dev/draft/schemas/lodging/booking.json"

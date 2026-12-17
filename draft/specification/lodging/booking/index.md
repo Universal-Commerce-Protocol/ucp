@@ -1,9 +1,5 @@
 # Booking Capability
 
-Draft - Work in Progress
-
-This capability is in **draft status**. Implementers are cautioned that data models, protocol bindings, and operational flows are under active iteration and may undergo breaking changes as the specification evolves.
-
 - **Capability Name:** `dev.ucp.lodging.booking`
 
 ## Overview
@@ -32,7 +28,7 @@ Booking follows a progressive session lifecycle:
      |                  |                                 |
      | (platform can    |                                 | continue_url
      |  call Complete   |                                 |
-     | Booking Session) |                                 |
+     |     Booking)     |                                 |
      +--------+---------+                                 |
               |                                           |
               | Complete Booking                          |
@@ -66,7 +62,7 @@ Booking follows a progressive session lifecycle:
   - **`guests`**: The individuals who will physically occupy the accommodations. A booker **MAY** also be listed as a guest in the root pool, but the entities remain decoupled to support corporate, proxy, and multi-stay bookings.
 - **Provisional Discovery vs. Authoritative Booking**:
   - *Discovery Phase (Provisional)*: Search, quotation, and accommodation lookup responses provide provisional rates, available accommodation types, and policy summaries based on search parameters.
-  - *Booking Session (Authoritative)*: Creating a booking session transitions from provisional discovery to an authoritative state. The Business validates real-time inventory availability (or establishes a temporary soft hold per its policy), resolves binding rate rules, enforces accommodation unit capacity bounds, calculates authoritative totals (`totals[]`), and attaches binding cancellation terms (`policies[]`). A confirmed reservation is not created until the session is finalized via Complete Booking Session.
+  - *Booking Session (Authoritative)*: Creating a booking session transitions from provisional discovery to an authoritative state. The Business validates real-time inventory availability (or establishes a temporary soft hold per its policy), resolves binding rate rules, enforces accommodation unit capacity bounds, calculates authoritative totals (`totals[]`), and attaches binding cancellation terms (`policies[]`). A confirmed reservation is not created until the session is finalized via Complete Booking.
 
 ### Pricing Scope
 
@@ -181,10 +177,10 @@ A 3-night stay under a deposit & balance term, with an itemized nightly breakdow
 
 Payment handlers are discovered from the business's UCP profile at `/.well-known/ucp`. The handlers define the processing specifications for collecting payment instruments (e.g., Google Pay, Shop Pay). When the user submits payment, the platform populates the `payment.instruments` array with the collected instrument data.
 
-The `payment` object is optional on booking session creation and update operations. At completion (`complete_booking_session`), `payment` is **REQUIRED** to establish the binding payment agreement:
+The `payment` object is optional on booking session creation and update operations. At completion (`complete_booking`), `payment` is **REQUIRED** to establish the binding payment agreement:
 
 - **Immediate Card Payments**: For immediate charges or upfront card guarantees, `payment.instruments` is populated with the collected instrument data.
-- **Payment Terms Confirmation**: Complete confirms the already-selected payment term; it does **not** transmit finalized terms. `selected_term_id` is intentionally omitted on Complete because term selection occurs through Update (`update_booking_session`) which can change pricing and derived state before the session reaches `ready_for_complete`.
+- **Payment Terms Confirmation**: Complete confirms the already-selected payment term; it does **not** transmit finalized terms. `selected_term_id` is intentionally omitted on Complete because term selection occurs through Update (`update_booking`) which can change pricing and derived state before the session reaches `ready_for_complete`.
 - **No Instrument Required**: When no instrument is needed (e.g., deferred or pay-at-property reservations requiring no upfront card guarantee), an empty payment object (`payment: {}`) validates the completion requirement.
 
 ### Booking Status Lifecycle
@@ -193,9 +189,9 @@ The booking `status` field indicates the current phase of the session and determ
 
 #### Status Values
 
-- **`incomplete`**: Booking session is missing required information or has issues that need resolution. Platform should inspect `messages` array for context and should attempt to resolve via Update Booking Session.
+- **`incomplete`**: Booking session is missing required information or has issues that need resolution. Platform should inspect `messages` array for context and should attempt to resolve via Update Booking.
 - **`requires_escalation`**: Booking session requires information that cannot be provided via API, or user input is required. Platform should inspect `messages` to understand what's needed. If any `recoverable` errors exist, resolve those first. Then hand off to user via `continue_url`.
-- **`ready_for_complete`**: Booking session has all necessary information (confirmed pricing totals, valid stay dates, payment instrument collected if required, lead guest identification via `booker` or primary guest assignment (`role: "primary"`), and all outstanding gating actions resolved) and platform can finalize programmatically. Platform can call Complete Booking Session.
+- **`ready_for_complete`**: Booking session has all necessary information (confirmed pricing totals, valid stay dates, payment instrument collected if required, lead guest identification via `booker` or primary guest assignment (`role: "primary"`), and all outstanding gating actions resolved) and platform can finalize programmatically. Platform can call Complete Booking.
 - **`complete_in_progress`**: Business is processing the Complete Booking request. The response **MUST NOT** contain a `confirmation` field. See [Accepted Completion](https://ucp.dev/draft/specification/shopping/checkout/#accepted-completion) for permitted operations.
 - **`completed`**: Booking confirmed successfully.
 - **`canceled`**: Booking session is invalid or expired. Platform should start a new booking session if needed.
@@ -203,16 +199,16 @@ The booking `status` field indicates the current phase of the session and determ
 #### Session Expiry & Inventory Management
 
 - **Ephemeral Session Lifetime (`expires_at`)**: A booking session is an in-flight, pre-confirmation resource. The Business **MAY** provide an `expires_at` timestamp indicating how long the session state, quoted pricing, and any temporary inventory holds remain valid.
-- **Inventory Hold Strategies**: Businesses **MAY** place a temporary soft hold on inventory for the duration of `expires_at`, or **MAY** employ optimistic concurrency by verifying inventory availability in real-time on session updates and performing final allocation upon Complete Booking Session.
-- **Release Mechanisms**: If the booking flow is abandoned, the Platform **MAY** call Cancel Booking Session to explicitly release any held inventory and session state. Otherwise any held resources are automatically released when `expires_at` elapses.
+- **Inventory Hold Strategies**: Businesses **MAY** place a temporary soft hold on inventory for the duration of `expires_at`, or **MAY** employ optimistic concurrency by verifying inventory availability in real-time on session updates and performing final allocation upon Complete Booking.
+- **Release Mechanisms**: If the booking flow is abandoned, the Platform **MAY** call Cancel Booking to explicitly release any held inventory and session state. Otherwise any held resources are automatically released when `expires_at` elapses.
 
 ### Actions
 
 When an active capability or extension has outstanding step-up work for the booking session (such as PSD2 / 3D Secure strong customer authentication, biometric step-up, or identity verification), the Business surfaces instances in the response-only `actions` map. The common rules are defined in [Overview — Actions](https://ucp.dev/draft/specification/overview/#actions); this section states how the booking status lifecycle interprets them.
 
-Every Action gates the effect specified for its Action type. While `incomplete`, an Action may identify work the Business needs completed before it can return `ready_for_complete`. After processing the Action according to its Action type contract (e.g., redirecting buyer via `url_redirect`), the Platform **SHOULD** use Get Booking Session or a subsequent Update Booking Session to obtain the latest booking state.
+Every Action gates the effect specified for its Action type. While `incomplete`, an Action may identify work the Business needs completed before it can return `ready_for_complete`. After processing the Action according to its Action type contract (e.g., redirecting buyer via `url_redirect`), the Platform **SHOULD** use Get Booking or a subsequent Update Booking to obtain the latest booking state.
 
-If an Action prevents Complete Booking Session from being accepted, the Business **MUST** return the current booking session with `status: incomplete` (or `status: requires_escalation` if user handoff is required) and an error Message with `severity: "recoverable"` whose `path` selects that exact Action occurrence.
+If an Action prevents Complete Booking from being accepted, the Business **MUST** return the current booking session with `status: incomplete` (or `status: requires_escalation` if user handoff is required) and an error Message with `severity: "recoverable"` whose `path` selects that exact Action occurrence.
 
 ### Error Handling
 
@@ -263,7 +259,7 @@ Businesses **MUST** provide `continue_url` when returning `status` = `requires_e
 
 - **MUST** supply valid `property.id`, and either a pre-composed `stay.id` OR both `accommodation_type.id` and `rate_plan.id` identifiers sourced from upper-funnel discovery mechanisms when creating a booking session.
 - **MUST** present each `stays[]` entry as a unit — `accommodation_type.title`, `rate_plan.title`, `rate_plan.description` (when present), `occupancy`, and the entry's `totals` under the totals rendering contract — and **MUST NOT** merge or de-duplicate entries that share a `accommodation_type` or `rate_plan`.
-- **MUST** identify a lead guest by providing `booker` details or designating at least one guest with `role: "primary"` (including full legal name and contact details) prior to invoking Complete Booking Session. A Platform that receives `ready_for_complete` without an identified lead **MUST NOT** call Complete Booking Session, and **SHOULD** correct the session via Update Booking Session or escalate via `continue_url` if available.
+- **MUST** identify a lead guest by providing `booker` details or designating at least one guest with `role: "primary"` (including full legal name and contact details) prior to invoking Complete Booking. A Platform that receives `ready_for_complete` without an identified lead **MUST NOT** call Complete Booking, and **SHOULD** correct the session via Update Booking or escalate via `continue_url` if available.
 - **MUST** generate unique, stable, session-scoped string identifiers in the Platform namespace for each entry in the root `guests[]` array (e.g., `"gst_01"`, `"gst_02"`).
 - **MUST** ensure every `guest_assignments[].guest_id` references a valid `id` present in the root `guests[]` pool.
 - **SHOULD NOT** send `guests[]` personal identity fields beyond `id` before the booking reaches `ready_for_complete`, and **SHOULD** send only the fields the business requests via `messages[]`.
@@ -323,15 +319,15 @@ Businesses **MUST** provide `continue_url` when returning `status` = `requires_e
 
 The Booking capability defines the following logical operations:
 
-| Operation                    | Description                                                                         |
-| ---------------------------- | ----------------------------------------------------------------------------------- |
-| **Create Booking Session**   | Initiates a new booking session. Called as soon as a user expresses booking intent. |
-| **Get Booking Session**      | Retrieves the current state of a booking session.                                   |
-| **Update Booking Session**   | Updates a booking session via full resource replacement.                            |
-| **Complete Booking Session** | Finalizes the booking and confirms the reservation.                                 |
-| **Cancel Booking Session**   | Cancels a booking session.                                                          |
+| Operation            | Description                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| **Create Booking**   | Initiates a new booking session. Called as soon as a user expresses booking intent. |
+| **Get Booking**      | Retrieves the current state of a booking session.                                   |
+| **Update Booking**   | Updates a booking session via full resource replacement.                            |
+| **Complete Booking** | Finalizes the booking and confirms the reservation.                                 |
+| **Cancel Booking**   | Cancels a booking session.                                                          |
 
-### Create Booking Session
+### Create Booking
 
 Invoked by the platform when the user expresses booking intent to initiate a session with upper-funnel property, stay, and stay date parameters.
 
@@ -352,7 +348,7 @@ Invoked by the platform when the user expresses booking intent to initiate a ses
 
 This object MUST be one of the following types: [Booking](/draft/specification/lodging/booking/#booking), [Error Response](/draft/specification/reference/#error-response).
 
-### Get Booking Session
+### Get Booking
 
 Retrieves the latest state of the booking session resource.
 
@@ -366,7 +362,7 @@ Retrieves the latest state of the booking session resource.
 
 This object MUST be one of the following types: [Booking](/draft/specification/lodging/booking/#booking), [Error Response](/draft/specification/reference/#error-response).
 
-### Update Booking Session
+### Update Booking
 
 Performs a full replacement of the booking session resource. The platform is **REQUIRED** to send the complete booking state containing any data updates (e.g., guest profiles, guest assignments, booker details).
 
@@ -388,7 +384,7 @@ Performs a full replacement of the booking session resource. The platform is **R
 
 This object MUST be one of the following types: [Booking](/draft/specification/lodging/booking/#booking), [Error Response](/draft/specification/reference/#error-response).
 
-### Complete Booking Session
+### Complete Booking
 
 Final booking placement call. Invoked when payment has been collected and the user commits to finalize the reservation.
 
@@ -404,7 +400,7 @@ Final booking placement call. Invoked when payment has been collected and the us
 
 This object MUST be one of the following types: [Booking](/draft/specification/lodging/booking/#booking), [Error Response](/draft/specification/reference/#error-response).
 
-### Cancel Booking Session
+### Cancel Booking
 
 Cancels an active booking session prior to completion.
 
@@ -770,15 +766,13 @@ Confirmation and locator details returned upon successful booking completion.
 
 The legal contracting party and primary point of contact making the reservation.
 
-| Name         | Type                                                             | Requirement | Description                                                                                                          |
-| ------------ | ---------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
-| first_name   | string                                                           | Optional    | First name of the booker.                                                                                            |
-| last_name    | string                                                           | Optional    | Last name of the booker.                                                                                             |
-| email        | string                                                           | Optional    | Email address of the booker.                                                                                         |
-| phone_number | string                                                           | Optional    | E.164 standard. Phone number of the booker.                                                                          |
-| birthdate    | string                                                           | Optional    | Date of birth of the booker in ISO 8601 format.                                                                      |
-| company      | string                                                           | Optional    | The booker's company or organization name, used for corporate invoicing.                                             |
-| address      | [Postal Address](/draft/specification/reference/#postal-address) | Optional    | Physical or registered address of the booker or company for legal contracting, regulatory compliance, and invoicing. |
+| Name         | Type   | Requirement | Description                                     |
+| ------------ | ------ | ----------- | ----------------------------------------------- |
+| first_name   | string | Optional    | First name of the booker.                       |
+| last_name    | string | Optional    | Last name of the booker.                        |
+| email        | string | Optional    | Email address of the booker.                    |
+| phone_number | string | Optional    | E.164 standard. Phone number of the booker.     |
+| birthdate    | string | Optional    | Date of birth of the booker in ISO 8601 format. |
 
 ### Capacity
 

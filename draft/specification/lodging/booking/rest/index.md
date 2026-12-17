@@ -67,17 +67,17 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
 
 ## Operations
 
-| Operation                                                                                                 | Method | Endpoint                          | Description               |
-| --------------------------------------------------------------------------------------------------------- | ------ | --------------------------------- | ------------------------- |
-| [Create Booking Session](https://ucp.dev/draft/specification/lodging/booking/#create-booking-session)     | `POST` | `/booking-sessions`               | Create a booking session. |
-| [Get Booking Session](https://ucp.dev/draft/specification/lodging/booking/#get-booking-session)           | `GET`  | `/booking-sessions/{id}`          | Get a booking session.    |
-| [Update Booking Session](https://ucp.dev/draft/specification/lodging/booking/#update-booking-session)     | `PUT`  | `/booking-sessions/{id}`          | Update a booking session. |
-| [Complete Booking Session](https://ucp.dev/draft/specification/lodging/booking/#complete-booking-session) | `POST` | `/booking-sessions/{id}/complete` | Complete booking.         |
-| [Cancel Booking Session](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking-session)     | `POST` | `/booking-sessions/{id}/cancel`   | Cancel a booking session. |
+| Operation                                                                                 | Method | Endpoint                          | Description               |
+| ----------------------------------------------------------------------------------------- | ------ | --------------------------------- | ------------------------- |
+| [Create Booking](https://ucp.dev/draft/specification/lodging/booking/#create-booking)     | `POST` | `/booking-sessions`               | Create a booking session. |
+| [Get Booking](https://ucp.dev/draft/specification/lodging/booking/#get-booking)           | `GET`  | `/booking-sessions/{id}`          | Get a booking session.    |
+| [Update Booking](https://ucp.dev/draft/specification/lodging/booking/#update-booking)     | `PUT`  | `/booking-sessions/{id}`          | Update a booking session. |
+| [Complete Booking](https://ucp.dev/draft/specification/lodging/booking/#complete-booking) | `POST` | `/booking-sessions/{id}/complete` | Complete booking.         |
+| [Cancel Booking](https://ucp.dev/draft/specification/lodging/booking/#cancel-booking)     | `POST` | `/booking-sessions/{id}/cancel`   | Cancel a booking session. |
 
 ## Examples
 
-### Create Booking Session
+### Create Booking
 
 #### Single-stay Booking
 
@@ -476,7 +476,7 @@ Content-Type: application/json
 }
 ```
 
-### Update Booking Session
+### Update Booking
 
 This is a full replacement operation. The Platform **MUST** send the entire booking session resource, including any data updates to write-only fields; the supplied resource replaces the existing booking session state. The Platform **MUST NOT** start a new Update operation while the booking session is `complete_in_progress`. Duplicate requests remain subject to [Replay Protection](https://ucp.dev/draft/specification/signatures/#replay-protection). If the Business receives a new Update request in that state, it **MUST** leave the booking session unchanged and return the current booking session with a recoverable error message.
 
@@ -543,14 +543,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure"
 }
@@ -672,14 +665,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure",
   "currency": "USD",
@@ -721,7 +707,7 @@ Content-Type: application/json
 }
 ```
 
-### Complete Booking Session
+### Complete Booking
 
 ```json
 POST /booking-sessions/{id}/complete
@@ -879,14 +865,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure",
   "currency": "USD",
@@ -934,7 +913,7 @@ Content-Type: application/json
 }
 ```
 
-### Get Booking Session
+### Get Booking
 
 ```json
 GET /booking-sessions/{id}
@@ -1061,14 +1040,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure",
   "currency": "USD",
@@ -1115,7 +1087,7 @@ Content-Type: application/json
 }
 ```
 
-### Cancel Booking Session
+### Cancel Booking
 
 ```json
 POST /booking-sessions/{id}/cancel
@@ -1243,14 +1215,7 @@ Content-Type: application/json
     "last_name": "Doe",
     "email": "john.doe@example.com",
     "phone_number": "+14155559876",
-    "birthdate": "1980-08-26",
-    "address": {
-      "street_address": "1600 Amphitheatre Pkwy",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "address_country": "US",
-      "postal_code": "94043"
-    }
+    "birthdate": "1980-08-26"
   },
   "travel_purpose": "leisure",
   "currency": "USD",
@@ -1286,8 +1251,7 @@ Content-Type: application/json
       "type": "cancellation_policy",
       "url": "https://business.example.com/cancellation"
     }
-  ],
-  "continue_url": "https://business.example.com/booking-sessions/booking_123"
+  ]
 }
 ```
 
@@ -1464,7 +1428,7 @@ Business outcomes (including errors like invalid guest info) are returned with H
 }
 ```
 
-For `create_booking_session`, when no booking session can be created, business **MUST** return HTTP 200 and the UCP envelope containing `messages`
+For `create_booking`, when no booking session can be created, business **MUST** return HTTP 200 and the UCP envelope containing `messages`
 
 ```json
 {
@@ -1520,11 +1484,11 @@ See [Message Signatures - REST Request Signing](https://ucp.dev/draft/specificat
 
 Response signatures are **RECOMMENDED** for:
 
-- `complete_booking_session` responses (booking confirmation)
+- `complete_booking` responses (booking confirmation)
 
 Response signatures are **OPTIONAL** for:
 
-- `create_booking_session`, `get_booking_session`, `update_booking_session`, `cancel_booking_session`
+- `create_booking`, `get_booking`, `update_booking`, `cancel_booking`
 
 **Example Signed Response:**
 
