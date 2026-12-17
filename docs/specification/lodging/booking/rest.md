@@ -1326,8 +1326,7 @@ place to set these expectations via `messages`.
           "type": "cancellation_policy",
           "url": "https://business.example.com/cancellation"
         }
-      ],
-      "continue_url": "https://business.example.com/booking-sessions/booking_123"
+      ]
     }
     ```
 
