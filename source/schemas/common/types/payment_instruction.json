@@ -34,6 +34,11 @@
         "name": {
           "type": "string",
           "description": "Legal name of the payee, as registered with its bank."
+        },
+        "profile": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the payee's UCP profile, when it has one. Identifies the payee by more than a display name, so a Platform can check it against another artifact that names the same payee."
         }
       }
     },

@@ -238,6 +238,9 @@ complete requests.
 * `payee` **MAY** differ from the Business, for example a factoring company or
   a pay-later provider that paid the Business upfront. A Platform **SHOULD**
   show the payee's name to the Buyer before the Buyer pays.
+* `payee.profile` is the payee's UCP profile URL. A Business **SHOULD** include
+  it when the payee has a UCP profile, so the payee can be matched by
+  identifier rather than by name.
 
 A Business **MUST** keep the instructions readable on the Order or Booking for
 as long as the payment is outstanding, not only in the response that completes the
@@ -274,7 +277,10 @@ upfront, so the Buyer pays the provider, quoting the invoice:
       "schedule_id": "sch_net30",
       "invoice_id": "INV-2026-0042",
       "amount": 1250000,
-      "payee": { "name": "Example Pay Later GmbH" },
+      "payee": {
+        "name": "Example Pay Later GmbH",
+        "profile": "https://pay.example-provider.com/.well-known/ucp"
+      },
       "account": {
         "iban": "DE89370400440532013000",
         "bic": "COBADEFFXXX",
