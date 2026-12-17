@@ -91,7 +91,10 @@ capabilities in their A2A Agent Card to allow platforms to activate the
 extension. The extension is declared in the Agent Card's
 `capabilities.extensions` array, which is where A2A clients read agent
 extensions. The card's JSON-RPC entry in `supportedInterfaces` declares
-`protocolVersion: "1.0"`.
+`protocolVersion: "1.0"`. A business that also serves A2A 0.3 clients lists an
+additional entry with `protocolVersion: "0.3"`, since A2A asks agents to declare
+every supported protocol combination in `supportedInterfaces`, in preference
+order.
 
 An example Agent Card fragment:
 
@@ -135,9 +138,10 @@ The business agents can leverage A2A `Message` objects for allowing interaction
 with shopping agents/platforms. A2A `SendMessage` returns a
 `SendMessageResponse` holding either a `message` or a `task`. A returned
 `Message` carries structured data in data parts (a `Part` with a `data`
-member) within the message. Platforms
-must pass the business agent generated `contextId` for subsequent turns in a
-session to preserve the current context.
+member) within the message. A platform's first message in a session omits
+`contextId`; the business agent generates one and returns it in its response.
+Platforms must pass the business agent generated `contextId` for subsequent
+turns in a session to preserve the current context.
 
 Business agents may also leverage A2A `Task` objects for scenarios where
 applicable. In such scenarios, the business agent will return `Task` objects
@@ -195,8 +199,7 @@ Examples:
           "text": "add Pixel 10 Pro to my checkout"
         }
       ],
-      "messageId": "69da8f87-991b-479e-80dc-ed92fcb57cbe",
-      "contextId": "aad14abc-4082-4748-84ca-4afff85aedfa"
+      "messageId": "69da8f87-991b-479e-80dc-ed92fcb57cbe"
     }
   }
 }
@@ -224,7 +227,7 @@ Examples:
         }
       ],
       "messageId": "e94a8c10-69f4-4c4c-b988-21a298302da6",
-      "contextId": "aad14abc-4082-4748-84ca-4afff85aedfa"
+      "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61"
     }
   }
 }
@@ -295,8 +298,8 @@ checkout object containing an `order` attribute with `id` and `permalink_url`.
           }
         }
       ],
-      "messageId": "e94a8c10-69f4-4c4c-b988-21a298302da6",
-      "contextId": "aad14abc-4082-4748-84ca-4afff85aedfa"
+      "messageId": "32e6d0b7-e33a-4593-beab-7804e8bdb6cd",
+      "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61"
     }
   }
 }
@@ -314,7 +317,7 @@ implementing Checkout functionality:
   "result": {
     "message": {
       "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61",
-      "messageId": "8e8566e0-6d7c-4f29-bd90-26a132385baa",
+      "messageId": "64709fef-a7be-46df-969d-81d522fa5c4d",
       "parts": [
         {
           "mediaType": "application/json",
@@ -353,7 +356,7 @@ public keys.
   "result": {
     "message": {
       "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61",
-      "messageId": "8e8566e0-6d7c-4f29-bd90-26a132385baa",
+      "messageId": "36a118c4-d2d2-40ad-974f-f054aa112eda",
       "parts": [
         {
           "mediaType": "application/json",
@@ -426,8 +429,8 @@ verification and processing of the mandates to complete the checkout.
           }
         }
       ],
-      "messageId": "e94a8c10-69f4-4c4c-b988-21a298302da6",
-      "contextId": "aad14abc-4082-4748-84ca-4afff85aedfa"
+      "messageId": "201ac7ea-52b6-4257-86ec-1f16a9a0b25d",
+      "contextId": "4629ea79-7201-4ece-bc7a-ce19fff76e61"
     }
   }
 }

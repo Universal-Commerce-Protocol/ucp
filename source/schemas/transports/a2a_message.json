@@ -109,8 +109,8 @@
     },
     "message": {
       "type": "object",
-      "description": "A2A 1.0 Message carrying natural-language or structured UCP data parts.",
-      "required": ["role", "parts", "messageId", "contextId"],
+      "description": "A2A 1.0 Message carrying natural-language or structured UCP data parts. `contextId` is optional on a platform's request (the business agent generates one when it is absent) and required on a business agent's response message.",
+      "required": ["role", "parts", "messageId"],
       "not": { "required": ["kind"] },
       "properties": {
         "role": {
@@ -162,7 +162,14 @@
               "oneOf": [
                 {
                   "required": ["message"],
-                  "properties": { "message": { "$ref": "#/$defs/message" } }
+                  "properties": {
+                    "message": {
+                      "allOf": [
+                        { "$ref": "#/$defs/message" },
+                        { "required": ["contextId"] }
+                      ]
+                    }
+                  }
                 },
                 {
                   "required": ["task"],
