@@ -3,7 +3,7 @@
   "$id": "https://ucp.dev/draft/schemas/shopping/permalink.json",
   "name": "dev.ucp.shopping.permalink",
   "title": "Permalink Capability",
-  "description": "Browser-addressable shopping intent capability: defines a Business browser endpoint and redirect resolution. It defines no shopping-state fields of its own; permalink query parameters address existing UCP field paths.",
+  "description": "Browser-addressable shopping intent capability: defines a Business browser endpoint and redirect resolution. It defines no shopping-state fields of its own; permalink query parameters address existing UCP field paths, interpreted under the release selected by the `ucp/version` control parameter (or the Business's default release when omitted).",
   "$defs": {
     "endpoint": {
       "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json",
@@ -63,5 +63,5 @@
       }
     }
   },
-  "version": "2026-12-16"
+  "version": "2026-12-17"
 }

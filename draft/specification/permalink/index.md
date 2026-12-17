@@ -15,6 +15,7 @@ The capability defines:
 
 - discovery of the permalink endpoint;
 - compact item path syntax;
+- versioning across UCP releases (`config.endpoint` and `ucp/version`);
 - the `continue_to` destination preference;
 - UCP field-path mapping for initialized shopping state;
 - redirect resolution semantics.
@@ -169,17 +170,17 @@ A Business MUST treat a leading `~` as the encoding marker and decode the remain
 
 ## Query Processing
 
-The query string carries initialized shopping state, destination preferences, and non-UCP query parameters. Platforms construct UCP field names as JSON Pointer paths with the leading `/` omitted, such as `buyer/email` or `line_items/0/quantity`.
+The query string carries control parameters (`ucp/version` and `continue_to`), initialized shopping state, and non-UCP query parameters. Platforms construct UCP field names as JSON Pointer paths with the leading `/` omitted, such as `buyer/email` or `line_items/0/quantity`.
 
-A Business classifies each decoded query parameter name as follows:
+Before classifying parameters or resolving compact item tokens, a Business normalizes each decoded parameter name other than `continue_to` by prepending `/` when absent (without collapsing multiple leading slashes: `buyer/email` and `/buyer/email` normalize to `/buyer/email`; `buyer` normalizes to `/buyer`) and selects the release from `/ucp/version` (or its default release when absent; see [Versioning](#versioning)) across the full query string. Query-parameter order is not significant. Under the selected release, the Business classifies each parameter:
 
 1. If the name is `continue_to`, process it as the destination preference.
-1. Otherwise, normalize the name to a canonical JSON Pointer by ensuring exactly one leading `/`. For example, `buyer/email` and `/buyer/email` both normalize to `/buyer/email`, and `buyer` normalizes to `/buyer`.
-1. Parse the normalized pointer into JSON Pointer tokens. The first token is the UCP root candidate.
-1. If the root candidate matches a top-level field in a Business-supported UCP Cart or Checkout schema, including active profiles and extensions, or a field defined by this capability, process the parameter as a UCP field-path query parameter.
+1. Otherwise, parse the normalized pointer into JSON Pointer tokens. The first token is the UCP root candidate.
+1. If the root candidate is `ucp`, process it as a control parameter. `ucp` is reserved for UCP core (see [The `ucp` Protocol Namespace](https://ucp.dev/draft/specification/overview/#the-ucp-protocol-namespace)): `/ucp/version` selects the release, and the Business MUST consume and remove every other `ucp` pointer without applying it.
+1. If the root candidate matches a top-level field in a UCP Cart or Checkout schema the Business supports at the selected release, including active profiles and extensions, or a field defined by this capability, process the parameter as a UCP field-path query parameter.
 1. Otherwise, process the parameter as a non-UCP query parameter.
 
-Distinct raw keys can normalize to the same pointer (for example `buyer/email` and `/buyer/email`), and `continue_to` can appear more than once. A Business MUST detect these collisions after normalization and MUST NOT resolve them by query-parameter order; it handles them as ambiguous (see [Merge Rules](#merge-rules) and [Error Handling](#error-handling)).
+Distinct raw keys can normalize to the same UCP field-path pointer (such as `buyer/email` and `/buyer/email`), and a UCP field-path pointer, `continue_to`, or `/ucp/version` can appear more than once. A Business MUST detect these collisions and MUST NOT resolve them by query-parameter order, treating the request as ambiguous (see [Merge Rules](#merge-rules) and [Error Handling](#error-handling)). Non-UCP query parameters and unrecognized `ucp/*` pointers are not subject to collision rejection.
 
 For UCP field-path query parameters, the Business resolves the remaining pointer tokens against the applicable schema. Permalink inputs are untrusted: a Business applies them only to fields its Cart or Checkout schema accepts as input — as it would for any UCP request — so server-owned or response-only fields (totals, presentment currency, status, identifiers, order) are never set from the URL. If the full field path is recognized and applicable, the Business applies it to the initialized shopping state; if it is not recognized or not applicable, the Business SHOULD consume and remove it by default. A Business MAY expose selected field paths on the destination URL only when it explicitly selects and, where appropriate, rewrites them for a defined purpose, such as preserving attribution. A Business MUST NOT forward sensitive values.
 
@@ -275,6 +276,27 @@ attribution/ref=creator_42&attribution/utm_source=social
 
 See [Redirect Resolution](#redirect-resolution) for non-UCP query parameter preservation and filtering rules.
 
+## Versioning
+
+Unlike API requests, a browser permalink `GET` carries no `UCP-Agent` header. Additive UCP changes resolve on a single endpoint; for breaking changes across releases (see [Protocol Version](https://ucp.dev/draft/specification/overview/#protocol-version)), UCP provides two complementary options:
+
+- **Endpoint per release (`config.endpoint`):** Each profile (`/.well-known/ucp` and `supported_versions` leaf profiles; see [Component Versioning and Release Snapshots](https://ucp.dev/draft/specification/overview/#component-versioning-and-release-snapshots)) declares `config.endpoint`. Compatible releases typically share one endpoint (`https://merchant.example/buy`). A Business MAY advertise a distinct endpoint (`https://merchant.example/buy/v2`) for an incompatible release — and MUST do so if compact-item or route syntax changes — and SHOULD continue resolving prior endpoints per its lifecycle policy, unless security or legal constraints require earlier retirement.
+
+- **Release pin (`ucp/version`):** `ucp/version` (`YYYY-MM-DD`) pins UCP core (`dev.ucp.*`) field-path query parameters on a shared endpoint to the authored release (third-party `com.*` and `org.*` extensions version independently):
+
+  ```text
+  https://merchant.example/buy/sku_123:1?ucp/version=draft&context/postal_code=94105
+  ```
+
+  A Platform or Business MAY include one `ucp/version` set to the selected Business profile's `ucp.version` (see [Initial Service and Capability Discovery](https://ucp.dev/draft/specification/overview/#initial-service-and-capability-discovery)) or omit it when unpinned default resolution suffices, and MUST NOT use a pre-release identifier (see [Pre-release Versions](https://ucp.dev/draft/specification/overview/#pre-release-versions)).
+
+A Business MUST remove `ucp/version` so it does not appear on the redirect URL, and MUST resolve `ucp/version` as follows:
+
+- **Absent:** The Business MUST resolve under a documented default release for that endpoint and MUST NOT reject the request solely because `ucp/version` is absent.
+- **Supported:** At each advertised endpoint, the Business MUST accept every `ucp/version` whose profile advertises that endpoint and SHOULD continue resolving retired releases per its lifecycle policy, unless security or legal constraints require earlier retirement.
+- **Well-formed (`^\d{4}-\d{2}-\d{2}$`) but unsupported:** The Business MAY apply an explicit compatibility mapping; otherwise, the Business MUST NOT apply UCP field-path query parameters, SHOULD route the buyer to remediation unless the request cannot be safely interpreted (see [Error Handling](#error-handling)), and MUST NOT return a UCP JSON `version_unsupported` error.
+- **Malformed or duplicated:** Release selection fails; the Business MUST NOT apply UCP field-path query parameters and MUST handle the request per [Error Handling](#error-handling).
+
 ## Merge Rules
 
 The compact item path is authoritative for line-item IDs and quantities; query fields targeting the same line items MUST NOT change them.
@@ -289,13 +311,13 @@ resolves `line_items/0/quantity` to `2` from the compact path.
 
 Query fields MAY extend path-created line items when profile or extension semantics define those fields and they do not override path fields. For example, an extension-defined `line_items/0/selling_plan` field can add selling-plan state without changing the item ID or quantity from the compact path.
 
-Platforms MUST NOT generate multiple query parameters that normalize to the same UCP pointer. When multiple values are needed, Platforms MUST use distinct field paths, such as indexed array paths.
+Platforms MUST NOT generate multiple query parameters that normalize to the same UCP field-path pointer. When multiple values are needed, Platforms MUST use distinct field paths, such as indexed array paths.
 
 ```text
 /buy/sku_123:1?discounts/codes/0=SAVE10&discounts/codes/1=WELCOME
 ```
 
-A Business MUST NOT rely on query-parameter order to resolve duplicate writes. If two query parameters normalize to the same UCP pointer, a Business MUST treat the request as ambiguous and handle it according to [Error Handling](#error-handling), unless the Business has a documented, order-independent policy for that field.
+A Business MUST NOT rely on query-parameter order to resolve duplicate writes. If two query parameters normalize to the same UCP field-path pointer, a Business MUST treat the request as ambiguous and handle it according to [Error Handling](#error-handling), unless the Business has a documented, order-independent policy for that field.
 
 ## Redirect Resolution
 
@@ -323,7 +345,7 @@ A Business SHOULD preserve non-UCP query parameters on the redirect destination 
 For example, this permalink request:
 
 ```text
-/buy/sku_123:1?continue_to=/collections/spring&buyer/email=alice%40example.com&buyer/unknown=foo&attribution/utm_source=email&utm_medium=sms&color=black&access_token=secret
+/buy/sku_123:1?ucp/version=draft&continue_to=/collections/spring&buyer/email=alice%40example.com&buyer/unknown=foo&attribution/utm_source=email&utm_medium=sms&color=black&access_token=secret
 ```
 
 can resolve to:
@@ -337,7 +359,7 @@ Referrer-Policy: no-referrer
 
 In this example:
 
-- consumed: `sku_123:1` initializes server-side shopping state, `continue_to` selects the destination path, and `buyer/email` is applied to server-side state;
+- consumed: `ucp/version` selects the release, `sku_123:1` initializes server-side shopping state, `continue_to` selects the destination path, and `buyer/email` is applied to server-side state;
 - dropped: `buyer/unknown` is a UCP field-path query parameter because `buyer` is a UCP root, but the full field path is not recognized or applicable;
 - rewritten: `attribution/utm_source` is selected for client-side analytics and emitted as `utm_source`;
 - passed through: `utm_medium` and `color` are non-UCP query parameters preserved for client-side analytics and storefront behavior;
@@ -351,7 +373,7 @@ Handled shopping errors occur when the URL can be parsed, but the provided input
 
 For handled shopping errors, the Business SHOULD keep the `303` redirect model and present buyer-facing remediation at the destination. If a valid `continue_to` value is present, the Business SHOULD route to that destination after applying any safe inputs; otherwise it SHOULD route to a purchase, shopping, or remediation destination appropriate for the failure.
 
-Malformed or unsafe requests include malformed item tokens, invalid quantities, invalid base64url tokens, unsafe `continue_to` values, unparseable queries, or control characters. A Business SHOULD redirect malformed browser requests to a safe buyer-facing fallback when possible, but MAY return `4xx` when the request cannot be safely interpreted.
+Malformed, ambiguous, or unsafe requests include malformed item tokens, invalid quantities, invalid base64url tokens, malformed or duplicate `ucp/version` values, unsafe or duplicate `continue_to` values, colliding UCP field-path pointers, unparseable queries, or control characters. A Business SHOULD redirect such browser requests to a safe buyer-facing fallback when possible without applying the invalid or ambiguous inputs, and MAY return `4xx` when the request cannot be safely interpreted.
 
 Error presentation SHOULD prefer server-side session state or destination-page state.
 
@@ -510,7 +532,7 @@ Referrer-Policy: no-referrer
 
 A permalink endpoint is an unauthenticated browser GET. Every component of the URL is externally supplied and untrusted, and browsers, prefetchers, link-preview bots, and security scanners load permalink URLs without buyer intent.
 
-A Business MUST validate every input as untrusted: compact-path and `~`-encoded item tokens (see [Item ID Token](#item-id-token)), `continue_to` (see [Destination Preference](#destination-preference-continue_to)), and field-path query parameters (see [Query Processing](#query-processing)). Those rules prevent open redirects, response-header injection, mass-assignment of server-owned fields, and log injection or parser confusion from control characters in decoded tokens and values.
+A Business MUST validate every input as untrusted: compact-path and `~`-encoded item tokens (see [Item ID Token](#item-id-token)), `ucp/version` and `ucp/*` control parameters (see [Versioning](#versioning) and [Query Processing](#query-processing)), `continue_to` (see [Destination Preference](#destination-preference-continue_to)), and field-path query parameters (see [Query Processing](#query-processing)). Those rules prevent open redirects, response-header injection, mass-assignment of server-owned fields, and log injection or parser confusion from control characters in decoded tokens and values.
 
 A permalink URL exposes the inputs it carries: the referring page's `Referer` may leak the URL itself, and the `303` response's `Cache-Control` and referrer policy (see [Redirect Resolution](#redirect-resolution)) keep it from being cached or forwarded to the destination.
 

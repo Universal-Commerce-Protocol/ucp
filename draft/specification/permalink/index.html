@@ -2017,6 +2017,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#versioning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Versioning
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#merge-rules" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4564,6 +4575,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#versioning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Versioning
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#merge-rules" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4753,6 +4775,7 @@ resource as the primary response.</p>
 <ul>
 <li>discovery of the permalink endpoint;</li>
 <li>compact item path syntax;</li>
+<li>versioning across UCP releases (<code>config.endpoint</code> and <code>ucp/version</code>);</li>
 <li>the <code>continue_to</code> destination preference;</li>
 <li>UCP field-path mapping for initialized shopping state;</li>
 <li>redirect resolution semantics.</li>
@@ -4893,29 +4916,40 @@ An identifier that looks like a URI is still just an identifier: a Business
 resolves it against its own catalog, and MAY parse formats it owns (for example,
 a numeric key inside a <code>gid://…</code>).</p>
 <h2 id="query-processing">Query Processing<a class="headerlink" href="#query-processing" title="Permanent link">&para;</a></h2>
-<p>The query string carries initialized shopping state, destination preferences,
-and non-UCP query parameters. Platforms construct UCP field names as JSON
-Pointer paths with the leading <code>/</code> omitted, such as <code>buyer/email</code> or
-<code>line_items/0/quantity</code>.</p>
-<p>A Business classifies each decoded query parameter name as follows:</p>
+<p>The query string carries control parameters (<code>ucp/version</code> and <code>continue_to</code>),
+initialized shopping state, and non-UCP query parameters. Platforms construct
+UCP field names as JSON Pointer paths with the leading <code>/</code> omitted, such as
+<code>buyer/email</code> or <code>line_items/0/quantity</code>.</p>
+<p>Before classifying parameters or resolving compact item tokens, a Business
+normalizes each decoded parameter name other than <code>continue_to</code> by prepending
+<code>/</code> when absent (without collapsing multiple leading slashes: <code>buyer/email</code> and
+<code>/buyer/email</code> normalize to <code>/buyer/email</code>; <code>buyer</code> normalizes to <code>/buyer</code>) and
+selects the release from <code>/ucp/version</code> (or its default release when absent; see
+<a href="#versioning">Versioning</a>) across the full query string. Query-parameter order
+is not significant. Under the selected release, the Business classifies each
+parameter:</p>
 <ol>
 <li>If the name is <code>continue_to</code>, process it as the destination preference.</li>
-<li>Otherwise, normalize the name to a canonical JSON Pointer by ensuring exactly
-   one leading <code>/</code>. For example, <code>buyer/email</code> and <code>/buyer/email</code> both normalize
-   to <code>/buyer/email</code>, and <code>buyer</code> normalizes to <code>/buyer</code>.</li>
-<li>Parse the normalized pointer into JSON Pointer tokens. The first token is the
-   UCP root candidate.</li>
-<li>If the root candidate matches a top-level field in a Business-supported UCP
-   Cart or Checkout schema, including active profiles and extensions, or a field
-   defined by this capability, process the parameter as a UCP field-path query
-   parameter.</li>
+<li>Otherwise, parse the normalized pointer into JSON Pointer tokens. The first
+   token is the UCP root candidate.</li>
+<li>If the root candidate is <code>ucp</code>, process it as a control parameter. <code>ucp</code> is
+   reserved for UCP core (see
+   <a href="../overview/#the-ucp-protocol-namespace">The <code>ucp</code> Protocol Namespace</a>):
+   <code>/ucp/version</code> selects the release, and the Business MUST consume and remove
+   every other <code>ucp</code> pointer without applying it.</li>
+<li>If the root candidate matches a top-level field in a UCP Cart or Checkout
+   schema the Business supports at the selected release, including active
+   profiles and extensions, or a field defined by this capability, process the
+   parameter as a UCP field-path query parameter.</li>
 <li>Otherwise, process the parameter as a non-UCP query parameter.</li>
 </ol>
-<p>Distinct raw keys can normalize to the same pointer (for example <code>buyer/email</code>
-and <code>/buyer/email</code>), and <code>continue_to</code> can appear more than once. A Business
-MUST detect these collisions after normalization and MUST NOT resolve them by
-query-parameter order; it handles them as ambiguous (see
-<a href="#merge-rules">Merge Rules</a> and <a href="#error-handling">Error Handling</a>).</p>
+<p>Distinct raw keys can normalize to the same UCP field-path pointer (such as
+<code>buyer/email</code> and <code>/buyer/email</code>), and a UCP field-path pointer, <code>continue_to</code>,
+or <code>/ucp/version</code> can appear more than once. A Business MUST detect these
+collisions and MUST NOT resolve them by query-parameter order, treating the
+request as ambiguous (see <a href="#merge-rules">Merge Rules</a> and
+<a href="#error-handling">Error Handling</a>). Non-UCP query parameters and unrecognized
+<code>ucp/*</code> pointers are not subject to collision rejection.</p>
 <p>For UCP field-path query parameters, the Business resolves the remaining pointer
 tokens against the applicable schema. Permalink inputs are untrusted: a Business
 applies them only to fields its Cart or Checkout schema accepts as input — as it
@@ -5014,11 +5048,60 @@ authored.</p>
 </span></code></pre></div>
 <p>See <a href="#redirect-resolution">Redirect Resolution</a> for non-UCP query parameter
 preservation and filtering rules.</p>
+<h2 id="versioning">Versioning<a class="headerlink" href="#versioning" title="Permanent link">&para;</a></h2>
+<p>Unlike API requests, a browser permalink <code>GET</code> carries no <code>UCP-Agent</code> header.
+Additive UCP changes resolve on a single endpoint; for breaking changes across
+releases (see <a href="../overview/#protocol-version">Protocol Version</a>), UCP
+provides two complementary options:</p>
+<ul>
+<li><strong>Endpoint per release (<code>config.endpoint</code>):</strong> Each profile (<code>/.well-known/ucp</code>
+  and <code>supported_versions</code> leaf profiles; see
+  <a href="../overview/#component-versioning-and-release-snapshots">Component Versioning and Release Snapshots</a>)
+  declares <code>config.endpoint</code>. Compatible releases typically share one endpoint
+  (<code>https://merchant.example/buy</code>). A Business MAY advertise a distinct endpoint
+  (<code>https://merchant.example/buy/v2</code>) for an incompatible release — and MUST do
+  so if compact-item or route syntax changes — and SHOULD continue resolving
+  prior endpoints per its lifecycle policy, unless security or legal constraints
+  require earlier retirement.</li>
+<li>
+<p><strong>Release pin (<code>ucp/version</code>):</strong> <code>ucp/version</code> (<code>YYYY-MM-DD</code>) pins UCP core
+  (<code>dev.ucp.*</code>) field-path query parameters on a shared endpoint to the authored
+  release (third-party <code>com.*</code> and <code>org.*</code> extensions version independently):</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>https://merchant.example/buy/sku_123:1?ucp/version=draft&amp;context/postal_code=94105
+</span></code></pre></div>
+<p>A Platform or Business MAY include one <code>ucp/version</code> set to the selected
+Business profile's <code>ucp.version</code> (see
+<a href="../overview/#initial-service-and-capability-discovery">Initial Service and Capability Discovery</a>)
+or omit it when unpinned default resolution suffices, and MUST NOT use a
+pre-release identifier (see
+<a href="../overview/#pre-release-versions">Pre-release Versions</a>).</p>
+</li>
+</ul>
+<p>A Business MUST remove <code>ucp/version</code> so it does not appear on the redirect URL,
+and MUST resolve <code>ucp/version</code> as follows:</p>
+<ul>
+<li><strong>Absent:</strong> The Business MUST resolve under a documented default release for
+  that endpoint and MUST NOT reject the request solely because <code>ucp/version</code> is
+  absent.</li>
+<li><strong>Supported:</strong> At each advertised endpoint, the Business MUST accept every
+  <code>ucp/version</code> whose profile advertises that endpoint and SHOULD continue
+  resolving retired releases per its lifecycle policy, unless security or legal
+  constraints require earlier retirement.</li>
+<li><strong>Well-formed (<code>^\d{4}-\d{2}-\d{2}$</code>) but unsupported:</strong> The Business MAY
+  apply an explicit compatibility mapping; otherwise, the Business MUST NOT
+  apply UCP field-path query parameters, SHOULD route the buyer to remediation
+  unless the request cannot be safely interpreted (see
+  <a href="#error-handling">Error Handling</a>), and MUST NOT return a UCP JSON
+  <code>version_unsupported</code> error.</li>
+<li><strong>Malformed or duplicated:</strong> Release selection fails; the Business MUST NOT
+  apply UCP field-path query parameters and MUST handle the request per
+  <a href="#error-handling">Error Handling</a>.</li>
+</ul>
 <h2 id="merge-rules">Merge Rules<a class="headerlink" href="#merge-rules" title="Permanent link">&para;</a></h2>
 <p>The compact item path is authoritative for line-item IDs and quantities; query
 fields targeting the same line items MUST NOT change them.</p>
 <p>Examples:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>/buy/sku_123:2?line_items/0/quantity=5
+<div class="language-text highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>/buy/sku_123:2?line_items/0/quantity=5
 </span></code></pre></div>
 <p>resolves <code>line_items/0/quantity</code> to <code>2</code> from the compact path.</p>
 <p>Query fields MAY extend path-created line items when profile or extension
@@ -5026,13 +5109,13 @@ semantics define those fields and they do not override path fields. For example,
 an extension-defined <code>line_items/0/selling_plan</code> field can add selling-plan
 state without changing the item ID or quantity from the compact path.</p>
 <p>Platforms MUST NOT generate multiple query parameters that normalize to the same
-UCP pointer. When multiple values are needed, Platforms MUST use distinct field
-paths, such as indexed array paths.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>/buy/sku_123:1?discounts/codes/0=SAVE10&amp;discounts/codes/1=WELCOME
+UCP field-path pointer. When multiple values are needed, Platforms MUST use
+distinct field paths, such as indexed array paths.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>/buy/sku_123:1?discounts/codes/0=SAVE10&amp;discounts/codes/1=WELCOME
 </span></code></pre></div>
 <p>A Business MUST NOT rely on query-parameter order to resolve duplicate writes.
-If two query parameters normalize to the same UCP pointer, a Business MUST treat
-the request as ambiguous and handle it according to
+If two query parameters normalize to the same UCP field-path pointer, a Business
+MUST treat the request as ambiguous and handle it according to
 <a href="#error-handling">Error Handling</a>, unless the Business has a documented,
 order-independent policy for that field.</p>
 <h2 id="redirect-resolution">Redirect Resolution<a class="headerlink" href="#redirect-resolution" title="Permanent link">&para;</a></h2>
@@ -5041,10 +5124,10 @@ order-independent policy for that field.</p>
 include <code>Cache-Control: no-store</code> and MUST include a referrer policy (such as
 <code>Referrer-Policy: no-referrer</code>) that prevents leaking the permalink URL to third
 parties.</p>
-<div class="language-http highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
-</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://merchant.example/checkout/session/chk_123</span>
-</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
-</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
+<div class="language-http highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
+</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://merchant.example/checkout/session/chk_123</span>
+</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
+</span><span id="__span-25-4"><a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
 </span></code></pre></div>
 <p>The Business selects the <code>Location</code>, and it MAY be cross-origin — for example,
 an off-site or hosted checkout. A Business MUST validate and canonicalize
@@ -5080,19 +5163,19 @@ exposed on the destination URL, the Business SHOULD rewrite it to an appropriate
 non-UCP query parameter. For attribution fields, the usual rewrite is to strip
 the <code>attribution/</code> prefix.</p>
 <p>For example, this permalink request:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>/buy/sku_123:1?continue_to=/collections/spring&amp;buyer/email=alice%40example.com&amp;buyer/unknown=foo&amp;attribution/utm_source=email&amp;utm_medium=sms&amp;color=black&amp;access_token=secret
+<div class="language-text highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>/buy/sku_123:1?ucp/version=draft&amp;continue_to=/collections/spring&amp;buyer/email=alice%40example.com&amp;buyer/unknown=foo&amp;attribution/utm_source=email&amp;utm_medium=sms&amp;color=black&amp;access_token=secret
 </span></code></pre></div>
 <p>can resolve to:</p>
-<div class="language-http highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://merchant.example/collections/spring?utm_source=email&amp;utm_medium=sms&amp;color=black</span>
-</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
-</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
+<div class="language-http highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
+</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://merchant.example/collections/spring?utm_source=email&amp;utm_medium=sms&amp;color=black</span>
+</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
+</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
 </span></code></pre></div>
 <p>In this example:</p>
 <ul>
-<li>consumed: <code>sku_123:1</code> initializes server-side shopping state, <code>continue_to</code>
-  selects the destination path, and <code>buyer/email</code> is applied to server-side
-  state;</li>
+<li>consumed: <code>ucp/version</code> selects the release, <code>sku_123:1</code> initializes
+  server-side shopping state, <code>continue_to</code> selects the destination path, and
+  <code>buyer/email</code> is applied to server-side state;</li>
 <li>dropped: <code>buyer/unknown</code> is a UCP field-path query parameter because <code>buyer</code>
   is a UCP root, but the full field path is not recognized or applicable;</li>
 <li>rewritten: <code>attribution/utm_source</code> is selected for client-side analytics and
@@ -5113,124 +5196,126 @@ and present buyer-facing remediation at the destination. If a valid
 <code>continue_to</code> value is present, the Business SHOULD route to that destination
 after applying any safe inputs; otherwise it SHOULD route to a purchase,
 shopping, or remediation destination appropriate for the failure.</p>
-<p>Malformed or unsafe requests include malformed item tokens, invalid quantities,
-invalid base64url tokens, unsafe <code>continue_to</code> values, unparseable queries, or
-control characters. A Business SHOULD redirect malformed browser requests to a
-safe buyer-facing fallback when possible, but MAY return <code>4xx</code> when the request
+<p>Malformed, ambiguous, or unsafe requests include malformed item tokens, invalid
+quantities, invalid base64url tokens, malformed or duplicate <code>ucp/version</code>
+values, unsafe or duplicate <code>continue_to</code> values, colliding UCP field-path
+pointers, unparseable queries, or control characters. A Business SHOULD redirect
+such browser requests to a safe buyer-facing fallback when possible without
+applying the invalid or ambiguous inputs, and MAY return <code>4xx</code> when the request
 cannot be safely interpreted.</p>
 <p>Error presentation SHOULD prefer server-side session state or destination-page
 state.</p>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <h3 id="single-item-default-purchase">Single item default purchase<a class="headerlink" href="#single-item-default-purchase" title="Permanent link">&para;</a></h3>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>https://merchant.example/buy/sku_123:1
+<div class="language-text highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>https://merchant.example/buy/sku_123:1
 </span></code></pre></div>
 <p>Initialized data:</p>
 <!-- ucp:example schema=shopping/checkout op=create direction=request -->
-<div class="language-json highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="p">{</span>
-</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="w">  </span><span class="nt">&quot;line_items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="w">    </span><span class="p">{</span>
-</span><span id="__span-28-4"><a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_123&quot;</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-28-5"><a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
-</span><span id="__span-28-6"><a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-28-7"><a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="w">  </span><span class="p">]</span>
-</span><span id="__span-28-8"><a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="p">{</span>
+</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="w">  </span><span class="nt">&quot;line_items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_123&quot;</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-29-5"><a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+</span><span id="__span-29-6"><a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-29-7"><a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="w">  </span><span class="p">]</span>
+</span><span id="__span-29-8"><a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Possible resolution:</p>
-<div class="language-http highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
-</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://checkout.merchant.example/session/chk_123</span>
-</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
-</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
+<div class="language-http highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
+</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://checkout.merchant.example/session/chk_123</span>
+</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
+</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
 </span></code></pre></div>
 <h3 id="campaign-link-with-discount-and-continuation">Campaign link with discount and continuation<a class="headerlink" href="#campaign-link-with-discount-and-continuation" title="Permanent link">&para;</a></h3>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>https://merchant.example/buy/sku_123:1,sku_456:2?continue_to=/collections/spring&amp;discounts/codes/0=SPRING10&amp;attribution/utm_source=email
+<div class="language-text highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>https://merchant.example/buy/sku_123:1,sku_456:2?continue_to=/collections/spring&amp;discounts/codes/0=SPRING10&amp;attribution/utm_source=email
 </span></code></pre></div>
 <p>Initialized data:</p>
 <!-- ucp:example schema=shopping/checkout op=create direction=request -->
-<div class="language-json highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="p">{</span>
-</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="w">  </span><span class="nt">&quot;line_items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="w">    </span><span class="p">{</span>
-</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_123&quot;</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-31-5"><a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
-</span><span id="__span-31-6"><a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-31-7"><a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a><span class="w">    </span><span class="p">{</span>
-</span><span id="__span-31-8"><a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_456&quot;</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-31-9"><a id="__codelineno-31-9" name="__codelineno-31-9" href="#__codelineno-31-9"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
-</span><span id="__span-31-10"><a id="__codelineno-31-10" name="__codelineno-31-10" href="#__codelineno-31-10"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-31-11"><a id="__codelineno-31-11" name="__codelineno-31-11" href="#__codelineno-31-11"></a><span class="w">  </span><span class="p">],</span>
-</span><span id="__span-31-12"><a id="__codelineno-31-12" name="__codelineno-31-12" href="#__codelineno-31-12"></a><span class="w">  </span><span class="nt">&quot;discounts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-31-13"><a id="__codelineno-31-13" name="__codelineno-31-13" href="#__codelineno-31-13"></a><span class="w">    </span><span class="nt">&quot;codes&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;SPRING10&quot;</span><span class="p">]</span>
-</span><span id="__span-31-14"><a id="__codelineno-31-14" name="__codelineno-31-14" href="#__codelineno-31-14"></a><span class="w">  </span><span class="p">},</span>
-</span><span id="__span-31-15"><a id="__codelineno-31-15" name="__codelineno-31-15" href="#__codelineno-31-15"></a><span class="w">  </span><span class="nt">&quot;attribution&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-31-16"><a id="__codelineno-31-16" name="__codelineno-31-16" href="#__codelineno-31-16"></a><span class="w">    </span><span class="nt">&quot;utm_source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;email&quot;</span>
-</span><span id="__span-31-17"><a id="__codelineno-31-17" name="__codelineno-31-17" href="#__codelineno-31-17"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-31-18"><a id="__codelineno-31-18" name="__codelineno-31-18" href="#__codelineno-31-18"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="p">{</span>
+</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="w">  </span><span class="nt">&quot;line_items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_123&quot;</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-32-7"><a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-32-8"><a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_456&quot;</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-32-9"><a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+</span><span id="__span-32-10"><a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-32-11"><a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a><span class="w">  </span><span class="p">],</span>
+</span><span id="__span-32-12"><a id="__codelineno-32-12" name="__codelineno-32-12" href="#__codelineno-32-12"></a><span class="w">  </span><span class="nt">&quot;discounts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-32-13"><a id="__codelineno-32-13" name="__codelineno-32-13" href="#__codelineno-32-13"></a><span class="w">    </span><span class="nt">&quot;codes&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;SPRING10&quot;</span><span class="p">]</span>
+</span><span id="__span-32-14"><a id="__codelineno-32-14" name="__codelineno-32-14" href="#__codelineno-32-14"></a><span class="w">  </span><span class="p">},</span>
+</span><span id="__span-32-15"><a id="__codelineno-32-15" name="__codelineno-32-15" href="#__codelineno-32-15"></a><span class="w">  </span><span class="nt">&quot;attribution&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-32-16"><a id="__codelineno-32-16" name="__codelineno-32-16" href="#__codelineno-32-16"></a><span class="w">    </span><span class="nt">&quot;utm_source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;email&quot;</span>
+</span><span id="__span-32-17"><a id="__codelineno-32-17" name="__codelineno-32-17" href="#__codelineno-32-17"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-32-18"><a id="__codelineno-32-18" name="__codelineno-32-18" href="#__codelineno-32-18"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>continue_to</code> requests browser navigation after the Business applies the
 permalink inputs. The Business consumes <code>attribution/utm_source</code> and may rewrite
 it as <code>utm_source</code> on the redirect destination for client-side analytics.</p>
 <p>Possible resolution:</p>
-<div class="language-http highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
-</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://merchant.example/collections/spring?utm_source=email</span>
-</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
-</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
+<div class="language-http highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
+</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://merchant.example/collections/spring?utm_source=email</span>
+</span><span id="__span-33-3"><a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
+</span><span id="__span-33-4"><a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
 </span></code></pre></div>
 <h3 id="buyer-directed-purchase-link">Buyer-directed purchase link<a class="headerlink" href="#buyer-directed-purchase-link" title="Permanent link">&para;</a></h3>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>https://merchant.example/buy/sku_kit:3,~Z2lkOi8vc2hvcGlmeS9Qcm9kdWN0VmFyaWFudC83MDg4MTQxMg:2?discounts/codes/0=VIP20&amp;discounts/codes/1=WELCOME&amp;buyer/email=alice%40foo.com&amp;buyer/phone_number=123-456-7890&amp;context/address_country=US&amp;context/postal_code=94105&amp;context/language=en-US&amp;attribution/ref=creator_42&amp;attribution/utm_source=social&amp;context/payment/0/handler=com.example.wallet
+<div class="language-text highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>https://merchant.example/buy/sku_kit:3,~Z2lkOi8vc2hvcGlmeS9Qcm9kdWN0VmFyaWFudC83MDg4MTQxMg:2?discounts/codes/0=VIP20&amp;discounts/codes/1=WELCOME&amp;buyer/email=alice%40foo.com&amp;buyer/phone_number=123-456-7890&amp;context/address_country=US&amp;context/postal_code=94105&amp;context/language=en-US&amp;attribution/ref=creator_42&amp;attribution/utm_source=social&amp;context/payment/0/handler=com.example.wallet
 </span></code></pre></div>
 <p>Initialized data:</p>
 <!-- ucp:example schema=shopping/checkout op=create direction=request -->
-<div class="language-json highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="p">{</span>
-</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="w">  </span><span class="nt">&quot;line_items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-</span><span id="__span-34-3"><a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a><span class="w">    </span><span class="p">{</span>
-</span><span id="__span-34-4"><a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_kit&quot;</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-34-5"><a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span>
-</span><span id="__span-34-6"><a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-34-7"><a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a><span class="w">    </span><span class="p">{</span>
-</span><span id="__span-34-8"><a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-34-9"><a id="__codelineno-34-9" name="__codelineno-34-9" href="#__codelineno-34-9"></a><span class="w">        </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;gid://shopify/ProductVariant/70881412&quot;</span>
-</span><span id="__span-34-10"><a id="__codelineno-34-10" name="__codelineno-34-10" href="#__codelineno-34-10"></a><span class="w">      </span><span class="p">},</span>
-</span><span id="__span-34-11"><a id="__codelineno-34-11" name="__codelineno-34-11" href="#__codelineno-34-11"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
-</span><span id="__span-34-12"><a id="__codelineno-34-12" name="__codelineno-34-12" href="#__codelineno-34-12"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-34-13"><a id="__codelineno-34-13" name="__codelineno-34-13" href="#__codelineno-34-13"></a><span class="w">  </span><span class="p">],</span>
-</span><span id="__span-34-14"><a id="__codelineno-34-14" name="__codelineno-34-14" href="#__codelineno-34-14"></a><span class="w">  </span><span class="nt">&quot;discounts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-34-15"><a id="__codelineno-34-15" name="__codelineno-34-15" href="#__codelineno-34-15"></a><span class="w">    </span><span class="nt">&quot;codes&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;VIP20&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;WELCOME&quot;</span><span class="p">]</span>
-</span><span id="__span-34-16"><a id="__codelineno-34-16" name="__codelineno-34-16" href="#__codelineno-34-16"></a><span class="w">  </span><span class="p">},</span>
-</span><span id="__span-34-17"><a id="__codelineno-34-17" name="__codelineno-34-17" href="#__codelineno-34-17"></a><span class="w">  </span><span class="nt">&quot;buyer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-34-18"><a id="__codelineno-34-18" name="__codelineno-34-18" href="#__codelineno-34-18"></a><span class="w">    </span><span class="nt">&quot;email&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;alice@foo.com&quot;</span><span class="p">,</span>
-</span><span id="__span-34-19"><a id="__codelineno-34-19" name="__codelineno-34-19" href="#__codelineno-34-19"></a><span class="w">    </span><span class="nt">&quot;phone_number&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;123-456-7890&quot;</span>
-</span><span id="__span-34-20"><a id="__codelineno-34-20" name="__codelineno-34-20" href="#__codelineno-34-20"></a><span class="w">  </span><span class="p">},</span>
-</span><span id="__span-34-21"><a id="__codelineno-34-21" name="__codelineno-34-21" href="#__codelineno-34-21"></a><span class="w">  </span><span class="nt">&quot;context&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-34-22"><a id="__codelineno-34-22" name="__codelineno-34-22" href="#__codelineno-34-22"></a><span class="w">    </span><span class="nt">&quot;address_country&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;US&quot;</span><span class="p">,</span>
-</span><span id="__span-34-23"><a id="__codelineno-34-23" name="__codelineno-34-23" href="#__codelineno-34-23"></a><span class="w">    </span><span class="nt">&quot;postal_code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;94105&quot;</span><span class="p">,</span>
-</span><span id="__span-34-24"><a id="__codelineno-34-24" name="__codelineno-34-24" href="#__codelineno-34-24"></a><span class="w">    </span><span class="nt">&quot;language&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;en-US&quot;</span><span class="p">,</span>
-</span><span id="__span-34-25"><a id="__codelineno-34-25" name="__codelineno-34-25" href="#__codelineno-34-25"></a><span class="w">    </span><span class="nt">&quot;payment&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">&quot;handler&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;com.example.wallet&quot;</span><span class="w"> </span><span class="p">}]</span>
-</span><span id="__span-34-26"><a id="__codelineno-34-26" name="__codelineno-34-26" href="#__codelineno-34-26"></a><span class="w">  </span><span class="p">},</span>
-</span><span id="__span-34-27"><a id="__codelineno-34-27" name="__codelineno-34-27" href="#__codelineno-34-27"></a><span class="w">  </span><span class="nt">&quot;attribution&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-34-28"><a id="__codelineno-34-28" name="__codelineno-34-28" href="#__codelineno-34-28"></a><span class="w">    </span><span class="nt">&quot;ref&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;creator_42&quot;</span><span class="p">,</span>
-</span><span id="__span-34-29"><a id="__codelineno-34-29" name="__codelineno-34-29" href="#__codelineno-34-29"></a><span class="w">    </span><span class="nt">&quot;utm_source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;social&quot;</span>
-</span><span id="__span-34-30"><a id="__codelineno-34-30" name="__codelineno-34-30" href="#__codelineno-34-30"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-34-31"><a id="__codelineno-34-31" name="__codelineno-34-31" href="#__codelineno-34-31"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="p">{</span>
+</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="w">  </span><span class="nt">&quot;line_items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-35-4"><a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_kit&quot;</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-35-5"><a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span>
+</span><span id="__span-35-6"><a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-35-7"><a id="__codelineno-35-7" name="__codelineno-35-7" href="#__codelineno-35-7"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-35-8"><a id="__codelineno-35-8" name="__codelineno-35-8" href="#__codelineno-35-8"></a><span class="w">      </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-35-9"><a id="__codelineno-35-9" name="__codelineno-35-9" href="#__codelineno-35-9"></a><span class="w">        </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;gid://shopify/ProductVariant/70881412&quot;</span>
+</span><span id="__span-35-10"><a id="__codelineno-35-10" name="__codelineno-35-10" href="#__codelineno-35-10"></a><span class="w">      </span><span class="p">},</span>
+</span><span id="__span-35-11"><a id="__codelineno-35-11" name="__codelineno-35-11" href="#__codelineno-35-11"></a><span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+</span><span id="__span-35-12"><a id="__codelineno-35-12" name="__codelineno-35-12" href="#__codelineno-35-12"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-35-13"><a id="__codelineno-35-13" name="__codelineno-35-13" href="#__codelineno-35-13"></a><span class="w">  </span><span class="p">],</span>
+</span><span id="__span-35-14"><a id="__codelineno-35-14" name="__codelineno-35-14" href="#__codelineno-35-14"></a><span class="w">  </span><span class="nt">&quot;discounts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-35-15"><a id="__codelineno-35-15" name="__codelineno-35-15" href="#__codelineno-35-15"></a><span class="w">    </span><span class="nt">&quot;codes&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;VIP20&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;WELCOME&quot;</span><span class="p">]</span>
+</span><span id="__span-35-16"><a id="__codelineno-35-16" name="__codelineno-35-16" href="#__codelineno-35-16"></a><span class="w">  </span><span class="p">},</span>
+</span><span id="__span-35-17"><a id="__codelineno-35-17" name="__codelineno-35-17" href="#__codelineno-35-17"></a><span class="w">  </span><span class="nt">&quot;buyer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-35-18"><a id="__codelineno-35-18" name="__codelineno-35-18" href="#__codelineno-35-18"></a><span class="w">    </span><span class="nt">&quot;email&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;alice@foo.com&quot;</span><span class="p">,</span>
+</span><span id="__span-35-19"><a id="__codelineno-35-19" name="__codelineno-35-19" href="#__codelineno-35-19"></a><span class="w">    </span><span class="nt">&quot;phone_number&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;123-456-7890&quot;</span>
+</span><span id="__span-35-20"><a id="__codelineno-35-20" name="__codelineno-35-20" href="#__codelineno-35-20"></a><span class="w">  </span><span class="p">},</span>
+</span><span id="__span-35-21"><a id="__codelineno-35-21" name="__codelineno-35-21" href="#__codelineno-35-21"></a><span class="w">  </span><span class="nt">&quot;context&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-35-22"><a id="__codelineno-35-22" name="__codelineno-35-22" href="#__codelineno-35-22"></a><span class="w">    </span><span class="nt">&quot;address_country&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;US&quot;</span><span class="p">,</span>
+</span><span id="__span-35-23"><a id="__codelineno-35-23" name="__codelineno-35-23" href="#__codelineno-35-23"></a><span class="w">    </span><span class="nt">&quot;postal_code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;94105&quot;</span><span class="p">,</span>
+</span><span id="__span-35-24"><a id="__codelineno-35-24" name="__codelineno-35-24" href="#__codelineno-35-24"></a><span class="w">    </span><span class="nt">&quot;language&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;en-US&quot;</span><span class="p">,</span>
+</span><span id="__span-35-25"><a id="__codelineno-35-25" name="__codelineno-35-25" href="#__codelineno-35-25"></a><span class="w">    </span><span class="nt">&quot;payment&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">&quot;handler&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;com.example.wallet&quot;</span><span class="w"> </span><span class="p">}]</span>
+</span><span id="__span-35-26"><a id="__codelineno-35-26" name="__codelineno-35-26" href="#__codelineno-35-26"></a><span class="w">  </span><span class="p">},</span>
+</span><span id="__span-35-27"><a id="__codelineno-35-27" name="__codelineno-35-27" href="#__codelineno-35-27"></a><span class="w">  </span><span class="nt">&quot;attribution&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-35-28"><a id="__codelineno-35-28" name="__codelineno-35-28" href="#__codelineno-35-28"></a><span class="w">    </span><span class="nt">&quot;ref&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;creator_42&quot;</span><span class="p">,</span>
+</span><span id="__span-35-29"><a id="__codelineno-35-29" name="__codelineno-35-29" href="#__codelineno-35-29"></a><span class="w">    </span><span class="nt">&quot;utm_source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;social&quot;</span>
+</span><span id="__span-35-30"><a id="__codelineno-35-30" name="__codelineno-35-30" href="#__codelineno-35-30"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-35-31"><a id="__codelineno-35-31" name="__codelineno-35-31" href="#__codelineno-35-31"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>context/payment</code> is a preference hint: a Business SHOULD use it to preselect
 or prioritize the handler (and type) and MAY ignore unavailable or ineligible
 values.</p>
 <p>Possible resolution:</p>
-<div class="language-http highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
-</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://checkout.merchant.example/session/chk_123</span>
-</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
-</span><span id="__span-35-4"><a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
+<div class="language-http highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
+</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://checkout.merchant.example/session/chk_123</span>
+</span><span id="__span-36-3"><a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
+</span><span id="__span-36-4"><a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
 </span></code></pre></div>
 <h3 id="pickup-with-a-pre-selected-destination">Pickup with a pre-selected destination<a class="headerlink" href="#pickup-with-a-pre-selected-destination" title="Permanent link">&para;</a></h3>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>https://merchant.example/buy/sku_123:1?fulfillment/methods/0/type=pickup&amp;fulfillment/methods/0/selected_destination_id=loc_1375
+<div class="language-text highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>https://merchant.example/buy/sku_123:1?fulfillment/methods/0/type=pickup&amp;fulfillment/methods/0/selected_destination_id=loc_1375
 </span></code></pre></div>
 <p>Initialized data:</p>
 <!-- ucp:example schema=shopping/checkout op=create direction=request -->
-<div class="language-json highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="p">{</span>
-</span><span id="__span-37-2"><a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="w">  </span><span class="nt">&quot;line_items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_123&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}],</span>
-</span><span id="__span-37-3"><a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="w">  </span><span class="nt">&quot;fulfillment&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-37-4"><a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a><span class="w">    </span><span class="nt">&quot;methods&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pickup&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;selected_destination_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;loc_1375&quot;</span><span class="w"> </span><span class="p">}]</span>
-</span><span id="__span-37-5"><a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-37-6"><a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="p">{</span>
+</span><span id="__span-38-2"><a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="w">  </span><span class="nt">&quot;line_items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">&quot;item&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sku_123&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}],</span>
+</span><span id="__span-38-3"><a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a><span class="w">  </span><span class="nt">&quot;fulfillment&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-38-4"><a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a><span class="w">    </span><span class="nt">&quot;methods&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pickup&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;selected_destination_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;loc_1375&quot;</span><span class="w"> </span><span class="p">}]</span>
+</span><span id="__span-38-5"><a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-38-6"><a id="__codelineno-38-6" name="__codelineno-38-6" href="#__codelineno-38-6"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>When the fulfillment extension is active for the flow, a permalink can
 pre-select a fulfillment method and a destination the buyer already knows — for
@@ -5239,10 +5324,10 @@ as any extension: <code>methods/0</code> addresses cart-level fulfillment positi
 because the cart — and any per-line-item or per-group fulfillment keyed on
 server-generated IDs — does not exist until the Business resolves the link.</p>
 <p>Possible resolution:</p>
-<div class="language-http highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
-</span><span id="__span-38-2"><a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://checkout.merchant.example/session/chk_123</span>
-</span><span id="__span-38-3"><a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
-</span><span id="__span-38-4"><a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
+<div class="language-http highlight"><pre><span></span><code><span id="__span-39-1"><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">303</span> <span class="ne">See Other</span>
+</span><span id="__span-39-2"><a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a><span class="na">Location</span><span class="o">:</span> <span class="l">https://checkout.merchant.example/session/chk_123</span>
+</span><span id="__span-39-3"><a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a><span class="na">Cache-Control</span><span class="o">:</span> <span class="l">no-store</span>
+</span><span id="__span-39-4"><a id="__codelineno-39-4" name="__codelineno-39-4" href="#__codelineno-39-4"></a><span class="na">Referrer-Policy</span><span class="o">:</span> <span class="l">no-referrer</span>
 </span></code></pre></div>
 <h2 id="security-considerations">Security Considerations<a class="headerlink" href="#security-considerations" title="Permanent link">&para;</a></h2>
 <p>A permalink endpoint is an unauthenticated browser GET. Every component of the
@@ -5250,10 +5335,12 @@ URL is externally supplied and untrusted, and browsers, prefetchers,
 link-preview bots, and security scanners load permalink URLs without buyer
 intent.</p>
 <p>A Business MUST validate every input as untrusted: compact-path and <code>~</code>-encoded
-item tokens (see <a href="#item-id-token">Item ID Token</a>), <code>continue_to</code>
-(see <a href="#destination-preference-continue_to">Destination Preference</a>), and
-field-path query parameters (see <a href="#query-processing">Query Processing</a>). Those
-rules prevent open redirects, response-header injection, mass-assignment of
+item tokens (see <a href="#item-id-token">Item ID Token</a>), <code>ucp/version</code> and <code>ucp/*</code>
+control parameters (see <a href="#versioning">Versioning</a> and
+<a href="#query-processing">Query Processing</a>), <code>continue_to</code> (see
+<a href="#destination-preference-continue_to">Destination Preference</a>), and field-path
+query parameters (see <a href="#query-processing">Query Processing</a>). Those rules
+prevent open redirects, response-header injection, mass-assignment of
 server-owned fields, and log injection or parser confusion from control
 characters in decoded tokens and values.</p>
 <p>A permalink URL exposes the inputs it carries: the referring page's <code>Referer</code>
@@ -5268,8 +5355,8 @@ SHOULD include only data that is appropriate for the channel.</p>
 compact extension fields such as discount codes, <code>continue_to</code>, a
 <code>context/payment</code> preference, and non-UCP campaign query parameters.</p>
 <p>Buyer-directed links MAY include minimal buyer prefill, such as:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-39-1"><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a>buyer/email=alice%40example.com
-</span><span id="__span-39-2"><a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a>buyer/first_name=Alice
+<div class="language-text highlight"><pre><span></span><code><span id="__span-40-1"><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>buyer/email=alice%40example.com
+</span><span id="__span-40-2"><a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a>buyer/first_name=Alice
 </span></code></pre></div>
 <p>when appropriate for the channel and active schema/profile semantics. Platforms
 and Businesses SHOULD avoid PII in broadly shared links. A Business SHOULD
