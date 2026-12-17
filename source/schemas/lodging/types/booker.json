@@ -26,14 +26,6 @@
       "type": "string",
       "format": "date",
       "description": "Date of birth of the booker in ISO 8601 format."
-    },
-    "company": {
-      "type": "string",
-      "description": "The booker's company or organization name, used for corporate invoicing."
-    },
-    "address": {
-      "$ref": "../../common/types/postal_address.json",
-      "description": "Physical or registered address of the booker or company for legal contracting, regulatory compliance, and invoicing."
     }
   }
 }
