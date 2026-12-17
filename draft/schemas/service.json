@@ -21,13 +21,14 @@
                 "rest",
                 "mcp",
                 "a2a",
-                "embedded"
+                "embedded",
+                "webmcp"
               ],
               "description": "Transport protocol for this service binding."
             },
             "schema": {
               "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json",
-              "description": "URL to the machine-readable definition for this entity. For service bindings, this is a transport definition, not a JSON Schema: OpenAPI 3.x for `rest`, OpenRPC for `mcp` and `embedded`. For `rest` and `mcp`, its paths or methods resolve against `endpoint`. Required in platform profiles for `rest`, `mcp`, and `embedded`; `a2a` uses the Agent Card at `endpoint` instead. Optional in business profiles and responses."
+              "description": "URL to the machine-readable definition for this entity. For service bindings, this is a transport definition, not a JSON Schema: OpenAPI 3.x for `rest`, OpenRPC for `mcp`, `embedded`, and `webmcp`. For `rest` and `mcp`, its paths or methods resolve against `endpoint`. Required in platform profiles for `rest`, `mcp`, `embedded`, and `webmcp`; `a2a` uses the Agent Card at `endpoint` instead. Optional in business profiles and responses."
             },
             "endpoint": {
               "$ref": "https://ucp.dev/draft/schemas/common/types/https_url.json",
@@ -39,7 +40,7 @@
     },
     "platform_schema": {
       "title": "Service (Platform Schema)",
-      "description": "Full service declaration for platform-level discovery. All transports require `version`, `spec`, and `transport`. REST, MCP, and embedded additionally require `schema`.",
+      "description": "Full service declaration for platform-level discovery. All transports require `version`, `spec`, and `transport`. REST, MCP, and embedded additionally require `schema`. WebMCP also requires `schema`, and has no `endpoint`: the page that registers the tools serves them.",
       "allOf": [
         {
           "$ref": "#/$defs/base"
@@ -82,6 +83,16 @@
               "properties": {
                 "transport": {
                   "const": "embedded"
+                }
+              },
+              "required": [
+                "schema"
+              ]
+            },
+            {
+              "properties": {
+                "transport": {
+                  "const": "webmcp"
                 }
               },
               "required": [
@@ -140,6 +151,13 @@
                   "$ref": "https://ucp.dev/draft/schemas/transports/embedded_config.json"
                 }
               }
+            },
+            {
+              "properties": {
+                "transport": {
+                  "const": "webmcp"
+                }
+              }
             }
           ]
         }
@@ -182,6 +200,13 @@
                 },
                 "config": {
                   "$ref": "https://ucp.dev/draft/schemas/transports/embedded_config.json"
+                }
+              }
+            },
+            {
+              "properties": {
+                "transport": {
+                  "const": "webmcp"
                 }
               }
             }
