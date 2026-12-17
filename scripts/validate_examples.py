@@ -94,6 +94,12 @@ Layer 3 — Semantic interpretation. Operates on the parsed tree:
     schema-required field is either present or elision-acknowledged;
     required-key anyOf alternatives must have at least one branch
     represented by authored keys before scaffold merge.
+  - Direction walk: for response examples checked against a
+    capability's root schema, any key the response view omits but a
+    request view (create, update or complete) declares is a failure.
+    Schemas are open, so `ucp-schema validate` accepts such keys; this
+    catches a response that echoes a request-only field such as a
+    payment instrument's `credential`.
   - Empty objects only bypass body validation for unscoped read/cancel
     requests, whose operations have no request body.
   - The merged payload is validated by `ucp-schema validate`.
@@ -791,6 +797,121 @@ def check_coverage(example, schema: dict, path: str = "$") -> list[str]:
 
 
 # -----------------------------------------------------------
+# Direction-omitted field check
+# -----------------------------------------------------------
+
+# Operations whose request view carries a body. A field a response example
+# shows that no request view declares is not a direction leak; only fields
+# the request view declares and the response view omits are.
+REQUEST_BODY_OPS = ("create", "update", "complete")
+
+
+def _items_schema(schema: dict) -> dict:
+  """Return the items schema of an array schema, looking through allOf."""
+  if "items" in schema:
+    return schema["items"]
+  for branch in schema.get("allOf", []):
+    if isinstance(branch, dict) and "items" in branch:
+      return branch["items"]
+  return {}
+
+
+def check_direction_omits(
+  example,
+  schema: dict,
+  opposite: dict,
+  direction: str,
+  path: str = "$",
+) -> list[str]:
+  """Flag keys the example's direction omits but the opposite declares.
+
+  `ucp_request`/`ucp_response: "omit"` removes a field from one direction's
+  view. Open schemas (additionalProperties: true) still accept the field, so
+  schema validation alone lets an example carry it, e.g. a response that
+  echoes a payment credential. This walks the example alongside both
+  resolved views and reports such keys.
+  """
+  errors: list[str] = []
+  if not isinstance(schema, dict) or not isinstance(opposite, dict):
+    return errors
+  if "oneOf" in schema:
+    schema = _resolve_discriminator(schema, example)
+  if "oneOf" in opposite:
+    opposite = _resolve_discriminator(opposite, example)
+
+  if isinstance(example, dict):
+    props = _collect_properties(schema)
+    opposite_props = _collect_properties(opposite)
+    if not props and not opposite_props:
+      return errors
+    other = "request" if direction == "response" else "response"
+    for key, value in example.items():
+      if _is_ellipsis(value):
+        continue
+      if key not in props:
+        if key in opposite_props:
+          errors.append(
+            f'{path}.{key}: "{key}" is omitted from {direction}s'
+            f" (declared only in {other}s)"
+          )
+        continue
+      if key in opposite_props:
+        errors += check_direction_omits(
+          value, props[key], opposite_props[key], direction, f"{path}.{key}"
+        )
+  elif isinstance(example, list):
+    items = _items_schema(schema)
+    opposite_items = _items_schema(opposite)
+    for i, item in enumerate(example):
+      if _is_ellipsis(item):
+        continue
+      errors += check_direction_omits(
+        item, items, opposite_items, direction, f"{path}[{i}]"
+      )
+  return errors
+
+
+def has_undeclared_keys(example, schema: dict) -> bool:
+  """Whether the example carries a key the schema does not declare.
+
+  Lets the direction check skip resolving request views for the common
+  case where every authored key is declared by the response view.
+  """
+  if not isinstance(schema, dict):
+    return False
+  if "oneOf" in schema:
+    schema = _resolve_discriminator(schema, example)
+  if isinstance(example, dict):
+    props = _collect_properties(schema)
+    if not props:
+      return False
+    for key, value in example.items():
+      if _is_ellipsis(value):
+        continue
+      if key not in props or has_undeclared_keys(value, props[key]):
+        return True
+  elif isinstance(example, list):
+    items = _items_schema(schema)
+    return any(
+      has_undeclared_keys(item, items)
+      for item in example
+      if not _is_ellipsis(item)
+    )
+  return False
+
+
+def resolve_request_views(schema_path: str, schema_base: Path) -> list[dict]:
+  """Resolve the request view of every operation that has a request body."""
+  views = []
+  for op in REQUEST_BODY_OPS:
+    try:
+      views.append(resolve_schema(schema_path, "request", op, schema_base))
+    except RuntimeError:
+      continue
+  return views
+
+
+# -----------------------------------------------------------
 # Schema resolution (cached)
 # -----------------------------------------------------------
 
@@ -1250,6 +1371,32 @@ def process_block(
 
   coverage_errors = check_coverage(example, coverage_schema)
 
+  # 6b. Direction check — a response example must not carry a field that
+  # responses omit (e.g. a payment credential, which flows platform to
+  # business only). Shapes picked by def= or $defs are not operation views,
+  # so only root schemas are compared.
+  direction_errors: list[str] = []
+  if (
+    direction == "response"
+    and validation_schema is resolved
+    and has_undeclared_keys(example, coverage_schema)
+  ):
+    try:
+      request_views = resolve_request_views(schema_path, schema_base)
+    except RuntimeError as e:
+      return Result(file, line, "error", str(e), annotation)
+    for request_view in request_views:
+      opposite = (
+        jsonpath_get_schema(request_view, target_path)
+        if target_path
+        else request_view
+      )
+      for err in check_direction_omits(
+        example, coverage_schema, opposite, direction, target_path or "$"
+      ):
+        if err not in direction_errors:
+          direction_errors.append(err)
+
   # 7. Strip ellipsis (track paths for error suppression). When the example
   # is inserted at target=, validation errors are reported against the merged
   # payload, so relative elision paths need the same target prefix.
@@ -1330,6 +1477,8 @@ def process_block(
   messages: list[str] = []
   for ce in coverage_errors:
     messages.append(f"coverage: {ce}")
+  for de in direction_errors:
+    messages.append(f"direction: {de}")
   for ve in val_errors:
     # Suppress errors at ellipsis-acknowledged paths
     err_path = ve.get("path", "")
