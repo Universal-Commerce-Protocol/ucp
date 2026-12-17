@@ -1110,6 +1110,65 @@ def test_process_block_integration() -> None:
     )
 
 
+def test_escalation_continue_url_rule() -> None:
+  """`continue_url` is required exactly when the status is requires_escalation.
+
+  Exercised end to end so that dropping the conditional clause from
+  checkout.json shows up here. Required fields are acknowledged with elision
+  markers, so the coverage layer passes and the schema layer is what decides.
+  The third case pins the rule to its CONDITION: an unconditional
+  `required: ["continue_url"]` passes the first two and fails that one.
+  """
+  if not _has_ucp_schema():
+    _check(
+      "escalation_continue_url_rule",
+      False,
+      "SKIPPED: ucp-schema binary not on PATH",
+    )
+    return
+
+  md = (
+    "<!-- ucp:example schema=shopping/checkout op=read direction=response -->\n"
+    '```json\n{ "id": "...", "currency": "...", "status": "requires_escalation",\n'  # noqa: E501
+    '  "line_items": [ ... ], "totals": [ ... ], "links": [ ... ],\n'
+    '  "ucp": { ... } }\n```\n'
+  )
+  result = _process(md)
+  _check(
+    "process_escalation_without_continue_url_rejected",
+    result.status == "fail"
+    and '"continue_url" is a required property' in result.message,
+    f"got {result.status}: {result.message}",
+  )
+
+  md = (
+    "<!-- ucp:example schema=shopping/checkout op=read direction=response -->\n"
+    '```json\n{ "id": "...", "currency": "...", "status": "requires_escalation",\n'  # noqa: E501
+    '  "continue_url": "https://example.com/continue",\n'
+    '  "line_items": [ ... ], "totals": [ ... ], "links": [ ... ],\n'
+    '  "ucp": { ... } }\n```\n'
+  )
+  result = _process(md)
+  _check(
+    "process_escalation_with_continue_url_ok",
+    result.status == "ok",
+    f"got {result.status}: {result.message}",
+  )
+
+  md = (
+    "<!-- ucp:example schema=shopping/checkout op=read direction=response -->\n"
+    '```json\n{ "id": "...", "currency": "...", "status": "incomplete",\n'
+    '  "line_items": [ ... ], "totals": [ ... ], "links": [ ... ],\n'
+    '  "ucp": { ... } }\n```\n'
+  )
+  result = _process(md)
+  _check(
+    "process_non_escalation_without_continue_url_ok",
+    result.status == "ok",
+    f"got {result.status}: {result.message}",
+  )
+
+
 def test_extension_validation() -> None:
   """Fields an extension adds are validated against that extension.
 
@@ -1915,6 +1974,7 @@ def main() -> int:
   test_schema_cache_hit_during_other_resolve()
   test_schema_cache_failure_can_retry()
   test_process_block_integration()
+  test_escalation_continue_url_rule()
   test_extension_validation()
   test_checkout_item_source_process_block()
   test_checkout_item_source()
