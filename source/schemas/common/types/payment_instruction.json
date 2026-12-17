@@ -33,12 +33,13 @@
       "properties": {
         "name": {
           "type": "string",
+          "minLength": 1,
           "description": "Legal name of the payee, as registered with its bank."
         },
         "profile": {
           "type": "string",
           "format": "uri",
-          "description": "URL of the payee's UCP profile, when it has one. Identifies the payee by more than a display name, so a Platform can check it against another artifact that names the same payee."
+          "description": "URL of the payee's UCP profile. REQUIRED when the payee is not the Business and has a UCP profile; otherwise SHOULD be present when the payee has one. Identifies the payee by more than a display name, so a Platform can check it against another artifact that names the same payee. Platforms MUST compare it as an exact string."
         }
       }
     },
@@ -49,6 +50,7 @@
       "properties": {
         "iban": {
           "type": "string",
+          "minLength": 1,
           "description": "International Bank Account Number (ISO 13616), without spaces."
         },
         "bic": {
@@ -57,14 +59,17 @@
         },
         "account_number": {
           "type": "string",
+          "minLength": 1,
           "description": "Account number, for destinations that don't use IBAN."
         },
         "bank_code": {
           "type": "string",
+          "minLength": 1,
           "description": "Local routing code of the receiving bank or branch. Its scheme is given by `bank_code_type`."
         },
         "bank_code_type": {
           "type": "string",
+          "minLength": 1,
           "description": "Scheme of `bank_code`, drawn from an open vocabulary. Required when `bank_code` is present. Platforms MUST pass unrecognized values through unchanged.",
           "examples": [
             "aba_routing",
@@ -97,6 +102,7 @@
     },
     "remittance_reference": {
       "type": "string",
+      "minLength": 1,
       "description": "The reference the Buyer MUST quote on the transfer so the payee can match the payment. Unless the payee requires its own reference (factoring, collection accounts), it SHOULD equal the invoice's `id` when `invoice_id` is present; otherwise, on an Order, the Order's `label` when the Business sets one, else its `id`; on a Booking, `confirmation.label` when present, else `confirmation.id`. A Booking's own `id` identifies the session, not the confirmed booking, and SHOULD NOT be used. REQUIRED unless `account.dedicated` is true."
     },
     "due_at": {

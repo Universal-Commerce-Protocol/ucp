@@ -64,7 +64,7 @@
               "items": {
                 "$ref": "types/payment_instruction.json"
               },
-              "description": "How the Buyer pays the selected term's schedules that are paid outside UCP, such as a deposit or balance by bank transfer: one entry per payment, with the amount, the payee, the account and the reference to quote. Business-issued: a Platform MUST NOT send them, because the Booking's `payment` is sent on create, update and complete.",
+              "description": "How the Buyer pays the selected term's schedules that are paid outside UCP, such as a deposit or balance by bank transfer: one entry per payment, with the amount, the payee, the account and the reference to quote. Business-issued: a Platform MUST NOT send them, because the Booking's `payment` is sent on create, update and complete. A Business MUST return them only once the Booking's `status` is `completed`.",
               "ucp_request": "omit"
             }
           }

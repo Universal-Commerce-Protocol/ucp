@@ -217,7 +217,10 @@ that in `payment.instructions[]`, one entry per payment. A Booking carries it
 in the same place, for the selected term's schedules that are paid outside
 UCP, such as a deposit by bank transfer. Instructions are Business-issued: a
 Platform **MUST NOT** send them, including on the Booking's create, update and
-complete requests.
+complete requests. On a Booking, a Business **MUST** return instructions only
+once `status` is `completed`, and **MUST** omit them before then: until the
+booking is confirmed there is nothing to pay against, and `confirmation`,
+which the reference below relies on, does not exist yet.
 
 * `amount` **MUST** equal the `amount` of the invoice named by `invoice_id`
   when present, otherwise the `amount` of the schedule named by `schedule_id`,
@@ -238,9 +241,12 @@ complete requests.
 * `payee` **MAY** differ from the Business, for example a factoring company or
   a pay-later provider that paid the Business upfront. A Platform **SHOULD**
   show the payee's name to the Buyer before the Buyer pays.
-* `payee.profile` is the payee's UCP profile URL. A Business **SHOULD** include
-  it when the payee has a UCP profile, so the payee can be matched by
-  identifier rather than by name.
+* `payee.profile` is the payee's UCP profile URL, so the payee can be matched
+  by identifier rather than by name. A Business **MUST** include it when the
+  payee is not the Business and has a UCP profile, such as a pay-later
+  provider that financed the schedule, and **SHOULD** include it in other
+  cases where the payee has one. A Platform **MUST** compare it as an exact
+  string, and **MUST NOT** rely on schema validation of its `uri` format.
 
 A Business **MUST** keep the instructions readable on the Order or Booking for
 as long as the payment is outstanding, not only in the response that completes the
