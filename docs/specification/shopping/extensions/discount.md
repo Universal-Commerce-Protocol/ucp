@@ -91,8 +91,11 @@ The `method` field indicates how the discount was calculated:
 
 | Method   | Meaning                                 | Example                                          |
 | -------- | --------------------------------------- | ------------------------------------------------ |
-| `each`   | Applied independently per eligible item | "10% off each item" → 10% × item price           |
+| `each`   | Calculated per discounted item          | "10% off each item" → 10% × item price           |
 | `across` | Split proportionally by value           | "$10 off order" → $6 to $60 item, $4 to $40 item |
+
+For example, a "buy one, get one free" offer can use `each` if the discount
+is the second item's price, even though the first item is required to qualify.
 
 ### Stacking Order
 
