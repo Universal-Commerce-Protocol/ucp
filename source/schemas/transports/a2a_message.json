@@ -28,6 +28,17 @@
       },
       "additionalProperties": true
     },
+    "ucp_extension": {
+      "type": "object",
+      "description": "The UCP extension entry: an extension whose `uri` is UCP's versioned reference URI.",
+      "required": ["uri"],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "pattern": "^https://ucp\\.dev/[^/]+/specification/reference$"
+        }
+      }
+    },
     "agent_card": {
       "type": "object",
       "description": "A2A Agent Card fragment advertising UCP support through extensions. A2A declares agent extensions in `capabilities.extensions`.",
@@ -35,10 +46,20 @@
         {
           "required": ["capabilities"],
           "properties": {
-            "capabilities": { "required": ["extensions"] }
+            "capabilities": {
+              "required": ["extensions"],
+              "properties": {
+                "extensions": { "contains": { "$ref": "#/$defs/ucp_extension" } }
+              }
+            }
           }
         },
-        { "required": ["extensions"] }
+        {
+          "required": ["extensions"],
+          "properties": {
+            "extensions": { "contains": { "$ref": "#/$defs/ucp_extension" } }
+          }
+        }
       ],
       "properties": {
         "capabilities": {
