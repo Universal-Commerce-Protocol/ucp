@@ -268,17 +268,18 @@ For an authorized read of an existing conversation:
 * Otherwise, if the read finds no entries for this caller, it **MUST** return
   empty `entries` without either message.
 
-If the Business makes history readable for a conversation, it **MUST** include
-an `id` on every entry it returns, including answers returned directly to a
-`query`. When a submission carries a `query` that the Business records in
-readable history, the Business **MUST** also return `query_id` on that
-submission response (including deferred responses with empty `entries`),
-matching the `id` assigned to that `query` entry in history; the Business
-**MUST** omit `query_id` on history reads and on submissions without a `query`.
-Each entry `id` is unique within the conversation and stays the same whenever
-that entry is returned, allowing Platforms to deduplicate both queries and
-answers uniformly by `id`. If the Business does not make history readable,
-entry IDs and `query_id` are optional.
+An entry's `id` identifies that entry, is unique within the conversation, and
+stays the same across responses. A Business that makes history readable
+**MUST** include an `id` on every entry it returns, including direct answers.
+If it records the submitted `query` in readable history, the Business **MUST**
+return that entry's `id` as `query_id` in the submission response, even in a
+deferred response with empty `entries`. It **MUST** omit `query_id` on history
+reads and submissions without a `query`. If the Business does not make history
+readable, entry IDs and `query_id` are optional on a query submission.
+
+For example, if a Platform submits "When do orders ship?" twice and receives
+`query_id` values `q1` and `q2`, it matches the history entry with `id: q2`
+to its second submission, not its first.
 
 An entry's `type` identifies its kind. The two well-known types are `query`
 (a question from the Platform) and `answer` (a reply from the Business). The
@@ -433,12 +434,11 @@ proof of identity or authority and does not make an entry authoritative.
 
 A Platform **MAY** set `author` on a submission to record who wrote the
 `query`, so replayed history attributes both sides faithfully. It **MUST NOT**
-set `author.type: human` for words it composed itself. The Business records
-the asserted author on the `query` entry; the assertion does not authenticate
-the caller or change what the request may access. If a request carries an
-unrecognized `author.type`, the Business **MUST** tolerate it without treating
-it as `human`, and **MAY** record it verbatim or normalize it to `agent` on
-the stored `query` entry.
+set `author.type: human` for words it composed itself. The Business **MUST**
+accept an unrecognized `author.type` without treating it as `human`. If the
+Business records or returns the `query` entry, it **MUST** preserve the
+supplied `author.type`. The assertion does not authenticate the caller or
+change what the request may access.
 
 For example, a Business returns a pre-approved shipping response written by a
 person:
