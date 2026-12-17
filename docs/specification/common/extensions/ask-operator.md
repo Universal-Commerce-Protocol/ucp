@@ -113,11 +113,11 @@ follow [Error model](#error-model), not absence defaults.
 
 ## Escalation
 
-`escalate` selects a [submission](../ask/index.md#operation), never a history
-read, even when `pagination` is also present; the Business ignores `pagination`
-on a submission. Without `id`, it starts a conversation; with `id`, it
-continues that conversation. A Platform can request a handoff without asking a
-question: `{"escalate":{"reason":"Damaged delivery"}}`.
+`escalate` selects a [submission](../ask/index.md#operation), not a history
+read. An escalation without `query` starts a new conversation if `id` is absent
+and continues the identified conversation if `id` resolves.
+A Platform can request a handoff without asking a question:
+`{"escalate":{"reason":"Damaged delivery"}}`.
 
 `escalate` requires a nonempty `reason` string. The Business **MUST** reject
 a missing or empty reason as malformed input. The reason is the Platform's
@@ -234,14 +234,8 @@ availability (for example, weekend or holiday support hours) so the Platform
 can retrieve the reply. A later response with a new `expires_at` supersedes
 the earlier value; if a later response omits `expires_at`, any previously
 returned expiry continues to apply unless Business policy expires the
-conversation sooner. If a follow-up submission (`query` or `escalate`)
-references a conversation `id` the Business can no longer resolve, it **MUST**
-start a new conversation for that submission and **SHOULD** include a
-`not_found` info message, as in [Ask](../ask/index.md#conversation). If a
-history read (`id` without `query` or `escalate`) references an unresolved or
-expired `id`, the Business **MUST NOT** start a new conversation and **MUST**
-return the core UCP `ErrorResponse` (`ucp.status: "error"`) with code
-`not_found` and severity `unrecoverable`.
+conversation sooner. If the Business cannot resolve the conversation `id`,
+Ask's [conversation rules](../ask/index.md#conversation) apply.
 
 Automatic periodic polling applies while `status` is `waiting_for_operator` or
 `answer_in_progress`. In those states, the Platform **MAY** check periodically;
@@ -253,14 +247,8 @@ owed; the Platform **SHOULD NOT** poll indefinitely and instead **MAY** read
 history again when the Buyer returns (for example, after completing an
 out-of-band link) or at a bounded low-frequency cadence capped by `expires_at`.
 
-The Business **SHOULD** return a `pagination.cursor` even when `has_next_page`
-is `false` so the Platform can resume without rescanning history. If a resumed
-read returns no `cursor`, the Platform **SHOULD** retain its previously held
-cursor rather than restarting from `{"id": ...}`. When the Business reports
-`invalid_cursor`, the Platform uses any fresh `pagination.cursor` returned on
-that response; otherwise, or when no prior cursor exists, it can check again
-with just the conversation `id` and recognize entries it has already seen by
-their stable `id`. Stopping these checks does not cancel the operator's work.
+These checks follow Ask's [history rules](../ask/index.md#history). Stopping
+them does not cancel the operator's work.
 
 ## Inviting the Buyer
 

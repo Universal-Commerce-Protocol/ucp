@@ -82,9 +82,8 @@ they select what an `ask` call does:
 
 * **Submit** - a nonempty `query` submits a new question. Without `id` it
   starts a new conversation; with `id` it continues that conversation (see
-  [Conversation](#conversation)). A nonempty `query` always selects a
-  submission, even when `pagination` is also present; the Business ignores
-  `pagination` on a submission.
+  [Conversation](#conversation)). The Business ignores `pagination` on
+  submissions.
 * **Read** - `id` without `query` reads the conversation's retained history;
   `id` with `pagination.cursor` resumes a read from a cursor (see
   [History](#history)).
@@ -174,16 +173,15 @@ policy, but does not promise readable history.
 
 A Business that returns an `id` **SHOULD** retain context for follow-up
 questions until `expires_at`, or per its own policy when `expires_at` is
-omitted. On a submission (a `query` or an extension-defined submission), if a
-provided `id` cannot be resolved, the Business starts a new conversation and
-**SHOULD** add an informational message with code `not_found` to `messages`
-noting that the provided conversation was not found. A returned `id` different
-from the supplied `id` identifies a new conversation to the Platform, whether
-or not that message is present. On a history read (`id` without `query` or
-another submission selector), if the provided `id` cannot be resolved, the
-Business **MUST NOT** start a new conversation and **MUST** return the core
-UCP `ErrorResponse` (`ucp.status: "error"`) with an `error` message of code
-`not_found` and severity `unrecoverable`.
+omitted.
+
+If the Business cannot resolve the supplied conversation `id`:
+
+* On a submission, the Business **MUST** start a new conversation and **SHOULD**
+  include a `not_found` info message. A different `id` in the response means
+  a new conversation, even without that message.
+* On a history read, the Business **MUST NOT** start a new conversation. It
+  **MUST** return a `not_found` error.
 
 Each follow-up and each history read is a new request for authorization. A
 Business **MUST** apply its access policy ([Access](#access)) using the
@@ -227,7 +225,8 @@ last read history. History lets a Platform catch up on the rest — when opening
 a conversation, for example.
 
 A Business that makes conversation history readable **MUST** support
-[cursor-based pagination](../location/search.md#pagination) for history reads.
+[cursor-based pagination](../../shopping/catalog/search.md#pagination) for
+history reads.
 
 To read history, the Platform sends the conversation `id` without a `query`,
 such as `{"id": "a"}`. The response returns, in `entries`, the retained
@@ -236,18 +235,18 @@ stable recorded order. The Business chooses where the read starts — not
 necessarily the first entry — and **MAY** return its retained history in one
 response or across several reads.
 
-To resume, the Platform sends the same `id` with the `pagination.cursor`
-returned by its last history read — `{"id": "a", "pagination": {"cursor":
-"c"}}` if that read returned `c`. The Business **SHOULD** resume after the
-position the cursor identifies. The Business **MAY** use the last entry's
-`id` as the value of `pagination.cursor`. The Platform uses the returned cursor
-rather than inferring one from an entry `id`, and **MUST NOT** advance it from
-a submission response. When `has_next_page` is `true`, the Business returns a
-`cursor` for the next page. When it is `false`, no more entries are available
-now. The Business **SHOULD** still return a `cursor` so the Platform can check
-for new entries later. If a resumed read returns no `cursor` (for example on an
-empty page), the Platform **SHOULD** retain its previously held cursor rather
-than restarting from the beginning.
+To resume, the Platform sends the same `id` with a `pagination.cursor` the
+Business returned on a history read for that conversation. The Business
+**SHOULD** resume after the position the cursor identifies. The Business
+**MAY** use the last entry's `id` as its cursor, but the Platform **MUST NOT**
+infer a cursor from an entry `id`, advance it from a submission response, or
+use a cursor from another conversation.
+
+When `has_next_page` is `true`, the Business **MUST** return a `cursor` for
+the next page. When it is `false`, no more entries are available now; the
+Business **SHOULD** return a `cursor` for checking later. If a resumed read
+returns an empty page without a new cursor, the Platform **SHOULD** keep its
+previous cursor if it is still valid.
 
 Concurrent submissions on one conversation may be recorded in any order, and
 history need not place each answer directly after its query; a Platform that
@@ -262,9 +261,10 @@ For an authorized read of an existing conversation:
   `entries` with an `info` message of code `history_unavailable`.
 * If the Business offers readable history but cannot resolve the supplied
   cursor, it **MUST** return the retained entries it can, possibly none, with
-  an `info` message of code `invalid_cursor` and a fresh `pagination.cursor`
-  when entries remain readable; the Platform **MUST NOT** reuse the invalid
-  cursor.
+  an `info` message of code `invalid_cursor`. The Platform **MUST NOT** reuse
+  the rejected cursor. To read again, it uses the replacement cursor if the
+  Business returned one; otherwise it restarts with just the conversation
+  `id`. Recovery does not guarantee gap-free history.
 * Otherwise, if the read finds no entries for this caller, it **MUST** return
   empty `entries` without either message.
 

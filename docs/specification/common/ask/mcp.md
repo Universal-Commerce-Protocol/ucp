@@ -459,9 +459,11 @@ Per-answer warnings or info notes, including history-read `info` codes
 array. See [Ask Overview](index.md#messages-and-error-handling) for message
 semantics.
 
-Capability-negotiation failures and unresolved history reads (`not_found`)
-instead return the core UCP `ErrorResponse` (`ucp.status: "error"`) without
-`entries`, still using a successful JSON-RPC result; see
+Capability-negotiation failures and unresolved history reads instead return
+the core UCP `ErrorResponse` (`ucp.status: "error"`) without `entries`, still
+using a successful JSON-RPC result. For an unresolved history read, the
+Business **MUST** include a message of type `error` with code `not_found` and
+severity `unrecoverable`. See
 [Error Handling](../../overview/index.md#error-handling) and
 [Conversation](index.md#conversation).
 
