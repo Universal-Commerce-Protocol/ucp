@@ -89,9 +89,20 @@ counterpart of the HTTP `Idempotency-Key` header. A Platform **SHOULD** include
 a fresh `meta["idempotency-key"]` on each logical submission, including a
 first turn without `id`, and reuse it only to retry that identical request; a
 read needs no key, and a read that reuses one can return a stale cached
-result. A cached result is returned only to the extent the current request is
-authorized to access it; see [Conversation](index.md#conversation) for the
-retry contract.
+result (see [Conversation](index.md#conversation)). When present, the Business
+**MUST**:
+
+1. Store the key with the result for at least 24 hours.
+2. Return the cached result for a duplicate key whose request payload matches
+   the original, without appending a second turn or starting a second
+   conversation, and only to the extent the current request is authorized to
+   access it.
+3. Return JSON-RPC error `-32000` if the key is reused with a mismatched
+   request payload.
+
+See
+[Message Signatures - Replay Protection](../../signatures.md#replay-protection)
+for the full payload-matching contract.
 
 ## Tools
 
@@ -242,6 +253,7 @@ Turn 1, response — the Business issues a conversation identifier:
         }
       },
       "id": "conv_9a3f2e7b",
+      "query_id": "ent_01",
       "expires_at": "2026-06-22T18:30:00Z",
       "entries": [
         {
@@ -301,6 +313,7 @@ Turn 2, response:
         }
       },
       "id": "conv_9a3f2e7b",
+      "query_id": "ent_03",
       "expires_at": "2026-06-22T18:30:00Z",
       "entries": [
         {
@@ -351,8 +364,9 @@ earlier read. The read appends nothing, so it needs no idempotency key.
 
 === "Response"
 
-    Response — both sides of turn 2, with the answer's entry `id` unchanged from
-    the turn 2 response; nothing newer is recorded yet:
+    Response - both sides of turn 2, with the query and answer entry `id`s
+    matching the turn 2 response (`query_id` and `entries[0].id`); nothing newer
+    is recorded yet:
 
     <!-- ucp:example schema=common/ask def=ask_response op=read direction=response extract=$.result.structuredContent -->
     ```json
@@ -440,13 +454,16 @@ complete error code registry and JSON-RPC error code mappings.
 
 Ask business outcomes return a successful JSON-RPC result with the UCP envelope
 and `entries`. See [Answer](index.md#answer) for submission requirements.
-Per-answer warnings or info notes, and history warnings, ride in the optional
-`messages` array. See
-[Ask Overview](index.md#messages-and-error-handling) for message semantics.
+Per-answer warnings or info notes, including history-read `info` codes
+(`history_unavailable`, `invalid_cursor`), ride in the optional `messages`
+array. See [Ask Overview](index.md#messages-and-error-handling) for message
+semantics.
 
-Capability-negotiation failures instead return the core UCP error result without
+Capability-negotiation failures and unresolved history reads (`not_found`)
+instead return the core UCP `ErrorResponse` (`ucp.status: "error"`) without
 `entries`, still using a successful JSON-RPC result; see
-[Error Handling](../../overview/index.md#error-handling).
+[Error Handling](../../overview/index.md#error-handling) and
+[Conversation](index.md#conversation).
 
 #### Example: Answer with a Disclosure Warning
 
@@ -507,6 +524,18 @@ defers to the binding source.
 
 {{ extension_schema_fields('ucp.json#/$defs/response_ask_schema', 'common/ask/mcp') }}
 
+### Ask Entry {: #ask-entry }
+
+{{ extension_schema_fields('ask.json#/$defs/entry', 'common/ask/mcp') }}
+
+### Content {: #content }
+
+{{ extension_schema_fields('ask.json#/$defs/content', 'common/ask/mcp') }}
+
+### Author {: #author }
+
+{{ extension_schema_fields('ask.json#/$defs/author', 'common/ask/mcp') }}
+
 ### Error Response {: #error-response }
 
 {{ schema_fields('types/error_response', 'common/ask/mcp') }}
@@ -523,8 +552,9 @@ A conforming MCP transport implementation **MUST**:
    in-limits request; convey Ask business outcomes through `entries` and the
    optional `messages` array, and use JSON-RPC errors only for transport-level
    issues (authentication, rate limiting, unavailability, malformed input).
-   Capability-negotiation failures return a successful JSON-RPC result carrying
-   the core UCP error result without `entries`.
+   Capability-negotiation failures and unresolved history reads return a
+   successful JSON-RPC result carrying the core UCP `ErrorResponse` without
+   `entries`.
 5. Follow [Answer](index.md#answer) for submissions. A "can't answer" outcome
    is an `answer` entry that states the limitation, not an error code or a
    JSON-RPC error. A history read may return empty `entries`.

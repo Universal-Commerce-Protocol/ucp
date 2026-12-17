@@ -30,11 +30,11 @@ Business's authorization and Buyer consent controls. Automated Ask still cannot
 change commerce resources. An operator’s reply is not proof of an action.
 
 The Platform requests a handoff with `escalate` and can provide
-`context.user_available` and `context.time_zone`. When the Business routes a
-query to an operator, the reply can arrive in the response to that request
-or later through Ask [history](../ask/index.md#history). The Business’s agent
-can resume answering questions on the same `id`, and the Platform can request
-another handoff there.
+`context.user_available` (alongside `context.timezone` from shared `Context`).
+When the Business routes a query to an operator, the reply can arrive in the
+response to that request or later through Ask
+[history](../ask/index.md#history). The Business's agent can resume answering
+questions on the same `id`, and the Platform can request another handoff there.
 
 The result's [status](#status) describes Business work. A
 [`buyer_requested` entry](#inviting-the-buyer) invites the Buyer regardless
@@ -79,14 +79,15 @@ unchanged.
 
 Operator adds an optional [escalation request](#escalation-request),
 `escalate`, to the [Ask request](../ask/index.md#request). It also extends
-the existing `context` with two optional [fields](#operator-context).
-These additions apply only to requests.
+the existing `context` with an optional `user_available`
+[hint](#operator-context); the Buyer's IANA `timezone` is inherited from
+shared `Context`. These additions apply only to requests.
 
 {{ extension_schema_fields('ask_operator.json#/$defs/ask_request', 'common/extensions/ask-operator') }}
 
 ### Escalation Request
 
-{{ extension_schema_fields('ask_operator.json#/$defs/escalation', 'common/extensions/ask-operator') }}
+{{ extension_schema_fields('ask_operator.json#/$defs/escalation_request', 'common/extensions/ask-operator') }}
 
 ### Operator Context
 
@@ -97,10 +98,11 @@ For example, a Buyer asks for help with a damaged delivery and leaves the
 chat while waiting. The Platform can include `user_available: false` in the
 handoff request. The Business can still accept the handoff, and the operator
 can leave a reply for the Buyer to read later rather than expect an immediate
-answer. Availability is not permission to contact the Buyer. `context.time_zone`
-is the Buyer's IANA time zone identifier.
+answer. Availability is not permission to contact the Buyer. Use
+`context.timezone` from shared `Context` for the Buyer's IANA time zone
+identifier.
 
-{{ extension_schema_fields('ask_operator.json#/$defs/context', 'common/extensions/ask-operator') }}
+{{ extension_schema_fields('ask_operator.json#/$defs/operator_context', 'common/extensions/ask-operator') }}
 
 ### Response
 
@@ -112,9 +114,10 @@ follow [Error model](#error-model), not absence defaults.
 ## Escalation
 
 `escalate` selects a [submission](../ask/index.md#operation), never a history
-read, even with `pagination.cursor`. Without `id`, it starts a conversation;
-with `id`, it continues that conversation. A Platform can request a handoff
-without asking a question: `{"escalate":{"reason":"Damaged delivery"}}`.
+read, even when `pagination` is also present; the Business ignores `pagination`
+on a submission. Without `id`, it starts a conversation; with `id`, it
+continues that conversation. A Platform can request a handoff without asking a
+question: `{"escalate":{"reason":"Damaged delivery"}}`.
 
 `escalate` requires a nonempty `reason` string. The Business **MUST** reject
 a missing or empty reason as malformed input. The reason is the Platform's
@@ -135,23 +138,32 @@ returns the current state and **MAY** use the new `reason` for routing.
 The Business **MAY** accept or decline escalation under its staffing,
 availability, access, and consent policies:
 
-* **Accepted** — the Business **MUST** include an `escalation_accepted` info
+* **Accepted** - the Business **MUST** include an `escalation_accepted` info
   message with actionable Buyer-facing `content` (what the Buyer can expect,
-  or another way to reach support). Acceptance does not mean a person has
-  joined. If the handoff is queued, `responder` is `agent` while it waits.
-  When an operator takes over, `responder` is `human` (see [Status](#status)).
-* **Unavailable** — when the Business declines a handoff, or operator support
-  can no longer continue, it **MUST** include an `escalation_unavailable` info
-  message with actionable `content` (an alternative, or when to try again)
-  and report the resulting state — `idle`, with the handler `agent`, unless
-  another condition applies.
+  or another way to reach support) on the response that accepts the handoff.
+  Subsequent history reads need not repeat `escalation_accepted`. Acceptance
+  does not mean a person has joined. If the handoff is queued, `responder` is
+  `agent` while it waits. When an operator takes over, `responder` is `human`
+  (see [Status](#status)).
+* **Unavailable** - when the Business declines a handoff synchronously, it
+  **MUST** include an `escalation_unavailable` info message with actionable
+  `content` (an alternative, or when to try again) on that response and report
+  the resulting state (`idle`, with the handler `agent`, unless another
+  condition applies). When an accepted handoff can no longer continue
+  asynchronously (whether or not a `query` was deferred), the Business **MUST**
+  record an `answer` entry in conversation history explaining the limitation,
+  report the resulting state, and attach `escalation_unavailable` in `messages`
+  with a `path` pointing to that entry (for example `$.entries[0]`) whenever
+  that entry is returned, following Ask's
+  [history replay rule](../ask/index.md#history).
 
 ## Status
 
-Every successful Operator result **MUST** include the conversation `id` and an
-explicit `status`, including history reads with warnings and deferred
-submissions. `status` describes pending Business work, not Buyer participation
-or the disposition of individual queries. One possible handoff proceeds as follows:
+Every successful Operator result (`ask_response`) **MUST** include the
+conversation `id` and an explicit `status`, including history reads with `info`
+messages and deferred submissions. `status` describes pending Business work,
+not Buyer participation or the disposition of individual queries. One possible
+handoff proceeds as follows:
 
 ```text
 idle -- handoff accepted --> waiting_for_operator
@@ -201,8 +213,10 @@ accompanying question in the same response. A handoff request without a
 still answers a new query in the same response unless it routes the new query
 to an operator.
 
-If the Business can no longer answer a deferred query, it **MUST** record an
-`answer` explaining the limitation in the conversation history. An
+If an accepted handoff can no longer continue (whether or not a `query` was
+deferred), the Business **MUST** record an `answer` entry explaining the
+limitation in conversation history and attach `escalation_unavailable` in
+`messages` with a `path` pointing to that entry whenever it is returned. An
 `escalation_unavailable` notice does not replace that answer.
 
 The Platform reads [conversation history](../ask/index.md#history) for delayed
@@ -215,23 +229,38 @@ Reading does not consume a reply or trigger work.
 Without readable history, the Business **MUST** decline a handoff that may
 need a later reply. It can still include a Buyer invitation in its response.
 
-When setting `expires_at`, the Business **SHOULD** account for its operators’
+When setting `expires_at`, the Business **SHOULD** account for its operators'
 availability (for example, weekend or holiday support hours) so the Platform
-can retrieve the reply. If a follow-up `query` references a conversation `id`
-the Business can no longer resolve, it **MUST** start a new conversation for
-that query and **SHOULD** include a `not_found` message, as in
-[Ask](../ask/index.md#conversation).
+can retrieve the reply. A later response with a new `expires_at` supersedes
+the earlier value; if a later response omits `expires_at`, any previously
+returned expiry continues to apply unless Business policy expires the
+conversation sooner. If a follow-up submission (`query` or `escalate`)
+references a conversation `id` the Business can no longer resolve, it **MUST**
+start a new conversation for that submission and **SHOULD** include a
+`not_found` info message, as in [Ask](../ask/index.md#conversation). If a
+history read (`id` without `query` or `escalate`) references an unresolved or
+expired `id`, the Business **MUST NOT** start a new conversation and **MUST**
+return the core UCP `ErrorResponse` (`ucp.status: "error"`) with code
+`not_found` and severity `unrecoverable`.
 
-If the operator’s answer is not ready yet, the Platform **MAY** check
-periodically. It **MUST** back off between reads, limit its attempts or total
-waiting time, and stop at `expires_at` if that comes first. On rate-limit or
-unavailable responses, it **MUST** honor `Retry-After` (REST) or
-`error.data.retry_after` (MCP).
+Automatic periodic polling applies while `status` is `waiting_for_operator` or
+`answer_in_progress`. In those states, the Platform **MAY** check periodically;
+it **MUST** back off between reads, limit its attempts or total waiting time,
+and stop at `expires_at` if that comes first. On rate-limit or unavailable
+responses, it **MUST** honor `Retry-After` (REST) or `error.data.retry_after`
+(MCP). When `status` is `idle` and `responder` is `human`, no operator reply is
+owed; the Platform **SHOULD NOT** poll indefinitely and instead **MAY** read
+history again when the Buyer returns (for example, after completing an
+out-of-band link) or at a bounded low-frequency cadence capped by `expires_at`.
 
-The Platform can resume from the cursor on the last page. If that page had no
-cursor, it can check again with just the conversation `id` and recognize
-entries it has already seen by their stable `id`. Stopping these checks does
-not cancel the operator’s work.
+The Business **SHOULD** return a `pagination.cursor` even when `has_next_page`
+is `false` so the Platform can resume without rescanning history. If a resumed
+read returns no `cursor`, the Platform **SHOULD** retain its previously held
+cursor rather than restarting from `{"id": ...}`. When the Business reports
+`invalid_cursor`, the Platform uses any fresh `pagination.cursor` returned on
+that response; otherwise, or when no prior cursor exists, it can check again
+with just the conversation `id` and recognize entries it has already seen by
+their stable `id`. Stopping these checks does not cancel the operator's work.
 
 ## Inviting the Buyer
 
@@ -262,7 +291,9 @@ history.
 
 Handoff acceptance and unavailability, deferred replies, and Buyer
 invitations are business outcomes in successful Ask results, not failures. The
-Platform **MUST** surface handoff notices to the Buyer.
+Platform **MUST** surface handoff notices to the Buyer. Replaying an entry `id`
+the Platform has already processed does not require re-surfacing a
+path-anchored `escalation_unavailable` notice tied to that entry.
 
 | Type | Code | Meaning |
 | :--- | :--- | :--- |
@@ -338,7 +369,7 @@ first send retry-safe:
             "author": {"type": "human"},
             "ids": ["gid://business.example/Order/ord_123"],
             "escalate": {"reason": "Damaged delivery; Buyer requests an exchange."},
-            "context": {"user_available": true, "time_zone": "America/Toronto", "language": "en"}
+            "context": {"user_available": true, "timezone": "America/Toronto", "language": "en"}
           }
         }
       }
@@ -365,6 +396,7 @@ first send retry-safe:
             }
           },
           "id": "cnv_8f3Kd2",
+          "query_id": "ent_01",
           "expires_at": "2026-11-13T18:00:00Z",
           "entries": [],
           "status": "waiting_for_operator",
@@ -457,6 +489,8 @@ Buyer’s own words:
         }
       },
       "id": "cnv_8f3Kd2",
+      "query_id": "ent_04",
+      "expires_at": "2026-11-13T18:00:00Z",
       "entries": [
         {
           "id": "ent_05",
@@ -497,6 +531,7 @@ evidence, and the Order capability remains authoritative:
     }
   },
   "id": "cnv_8f3Kd2",
+  "expires_at": "2026-11-13T18:00:00Z",
   "entries": [
     {
       "id": "ent_06",
@@ -535,8 +570,9 @@ the next query:
     }
   },
   "id": "cnv_8f3Kd2",
+  "expires_at": "2026-11-13T18:00:00Z",
   "entries": [],
-  "pagination": {"has_next_page": false},
+  "pagination": {"cursor": "cur_after_ent_06", "has_next_page": false},
   "status": "idle",
   "responder": "agent"
 }

@@ -80,10 +80,12 @@ Typical use cases:
 In the base capability, `query` and `id` are the only selectors; together
 they select what an `ask` call does:
 
-* **Submit** — a nonempty `query` submits a new question. Without `id` it
+* **Submit** - a nonempty `query` submits a new question. Without `id` it
   starts a new conversation; with `id` it continues that conversation (see
-  [Conversation](#conversation)).
-* **Read** — `id` without `query` reads the conversation's retained history;
+  [Conversation](#conversation)). A nonempty `query` always selects a
+  submission, even when `pagination` is also present; the Business ignores
+  `pagination` on a submission.
+* **Read** - `id` without `query` reads the conversation's retained history;
   `id` with `pagination.cursor` resumes a read from a cursor (see
   [History](#history)).
 
@@ -171,12 +173,17 @@ returned conversation `id` permits follow-up questions, subject to access
 policy, but does not promise readable history.
 
 A Business that returns an `id` **SHOULD** retain context for follow-up
-questions until `expires_at` — or per its own policy when `expires_at` is
-omitted. If a provided `id` cannot be resolved, the Business starts a new
-conversation and **SHOULD** add an informational message with code `not_found`
-to `messages` noting that the provided conversation was not found. A returned
-`id` different from the supplied `id` identifies a new conversation to the
-Platform, whether or not that message is present.
+questions until `expires_at`, or per its own policy when `expires_at` is
+omitted. On a submission (a `query` or an extension-defined submission), if a
+provided `id` cannot be resolved, the Business starts a new conversation and
+**SHOULD** add an informational message with code `not_found` to `messages`
+noting that the provided conversation was not found. A returned `id` different
+from the supplied `id` identifies a new conversation to the Platform, whether
+or not that message is present. On a history read (`id` without `query` or
+another submission selector), if the provided `id` cannot be resolved, the
+Business **MUST NOT** start a new conversation and **MUST** return the core
+UCP `ErrorResponse` (`ucp.status: "error"`) with an `error` message of code
+`not_found` and severity `unrecoverable`.
 
 Each follow-up and each history read is a new request for authorization. A
 Business **MUST** apply its access policy ([Access](#access)) using the
@@ -220,8 +227,7 @@ last read history. History lets a Platform catch up on the rest — when opening
 a conversation, for example.
 
 A Business that makes conversation history readable **MUST** support
-[cursor-based pagination](../../shopping/catalog/search.md#pagination) for
-history reads.
+[cursor-based pagination](../location/search.md#pagination) for history reads.
 
 To read history, the Platform sends the conversation `id` without a `query`,
 such as `{"id": "a"}`. The response returns, in `entries`, the retained
@@ -238,8 +244,10 @@ position the cursor identifies. The Business **MAY** use the last entry's
 rather than inferring one from an entry `id`, and **MUST NOT** advance it from
 a submission response. When `has_next_page` is `true`, the Business returns a
 `cursor` for the next page. When it is `false`, no more entries are available
-now. The Business **MAY** still return a `cursor` so the Platform can check for
-new entries later.
+now. The Business **SHOULD** still return a `cursor` so the Platform can check
+for new entries later. If a resumed read returns no `cursor` (for example on an
+empty page), the Platform **SHOULD** retain its previously held cursor rather
+than restarting from the beginning.
 
 Concurrent submissions on one conversation may be recorded in any order, and
 history need not place each answer directly after its query; a Platform that
@@ -248,19 +256,29 @@ response before sending the next. A Platform recognizes entries it already
 holds by entry `id`, never by matching text — distinct questions or answers
 can have identical content.
 
-For an authorized read of the same conversation, if the Business cannot
-resolve the supplied cursor or does not offer readable history, it **MUST**
-return the entries it can, possibly none, with a `warning` in `messages` that
-it could not fulfill the read as requested. Otherwise, if the read finds no
-entries for this caller, it **MUST** return empty `entries` without that
-warning. If the returned conversation `id` changes, the Platform **MUST NOT**
-reuse the old cursor (see [Conversation](#conversation)).
+For an authorized read of an existing conversation:
+
+* If the Business does not offer readable history, it **MUST** return empty
+  `entries` with an `info` message of code `history_unavailable`.
+* If the Business offers readable history but cannot resolve the supplied
+  cursor, it **MUST** return the retained entries it can, possibly none, with
+  an `info` message of code `invalid_cursor` and a fresh `pagination.cursor`
+  when entries remain readable; the Platform **MUST NOT** reuse the invalid
+  cursor.
+* Otherwise, if the read finds no entries for this caller, it **MUST** return
+  empty `entries` without either message.
 
 If the Business makes history readable for a conversation, it **MUST** include
 an `id` on every entry it returns, including answers returned directly to a
-`query`. The `id` is unique within the conversation and stays the same whenever
-that entry is returned. If the Business does not make history readable, entry
-IDs are optional.
+`query`. When a submission carries a `query` that the Business records in
+readable history, the Business **MUST** also return `query_id` on that
+submission response (including deferred responses with empty `entries`),
+matching the `id` assigned to that `query` entry in history; the Business
+**MUST** omit `query_id` on history reads and on submissions without a `query`.
+Each entry `id` is unique within the conversation and stays the same whenever
+that entry is returned, allowing Platforms to deduplicate both queries and
+answers uniformly by `id`. If the Business does not make history readable,
+entry IDs and `query_id` are optional.
 
 An entry's `type` identifies its kind. The two well-known types are `query`
 (a question from the Platform) and `answer` (a reply from the Business). The
@@ -417,7 +435,10 @@ A Platform **MAY** set `author` on a submission to record who wrote the
 `query`, so replayed history attributes both sides faithfully. It **MUST NOT**
 set `author.type: human` for words it composed itself. The Business records
 the asserted author on the `query` entry; the assertion does not authenticate
-the caller or change what the request may access.
+the caller or change what the request may access. If a request carries an
+unrecognized `author.type`, the Business **MUST** tolerate it without treating
+it as `human`, and **MAY** record it verbatim or normalize it to `agent` on
+the stored `query` entry.
 
 For example, a Business returns a pre-approved shipping response written by a
 person:
@@ -527,7 +548,7 @@ a regional policy variant, or a note that the question was re-scoped. The
 | :--- | :--- | :--- |
 | `error` | Business-level errors — e.g., a question requires a scope the caller's token lacks | `insufficient_scope` |
 | `warning` | Important conditions or disclaimers about the answer | `disclaimer` |
-| `info` | Additional context or non-blocking notes — e.g., a referenced resource could not be resolved, or the `query` asked for an operation `ask` does not perform | `not_found`, `operation_not_performed`, `promotion` |
+| `info` | Additional context or non-blocking notes, such as an unresolved resource reference, a history-read notice, or a `query` asking for an operation `ask` does not perform | `not_found`, `operation_not_performed`, `history_unavailable`, `invalid_cursor`, `promotion` |
 
 Warnings with `presentation: "disclosure"` carry notices the Platform **MUST NOT**
 hide or dismiss — for example, a safety, allergen, or regulated disclosure. See
@@ -536,12 +557,14 @@ the rendering contract.
 
 ### Well-Known Codes
 
-Message codes are open strings — the shared message schemas accept any code —
-and well-known codes carry standardized meaning. `ask` defines one:
+Message codes are open strings (the shared message schemas accept any code),
+and well-known codes carry standardized meaning. `ask` defines three:
 
 | Type | Code | Meaning |
 | :--- | :--- | :--- |
 | `info` | `operation_not_performed` | The `query` requested an operation outside the read-only boundary of `ask`, and the Business performed no corresponding state change. |
+| `info` | `history_unavailable` | The Business does not offer readable history for this conversation. Platforms should stop issuing history reads for it. |
+| `info` | `invalid_cursor` | The supplied `pagination.cursor` could not be resolved. Any retained entries returned start from a Business-chosen position; Platforms must discard the rejected cursor. |
 
 The `operation_not_performed` message reports that nothing changed. It does
 not instruct the Platform to invoke another capability, and it supplements —
