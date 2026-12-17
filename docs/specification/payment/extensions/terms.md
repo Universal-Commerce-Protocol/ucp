@@ -250,15 +250,21 @@ which the reference below relies on, does not exist yet.
 
 A Business **MUST** keep the instructions readable on the Order or Booking for
 as long as the payment is outstanding, not only in the response that completes the
-Checkout. A Platform **MUST NOT** start a payment against an instruction whose
-invoice the Business reports as not payable, for example one on hold.
+Checkout. A Business **MUST** store each instruction when it first returns it,
+and serve that stored copy afterwards, rather than building it again from its
+current bank settings. Otherwise a later edit to those settings would change
+every outstanding instruction without anyone seeing it. A Platform **MUST NOT**
+start a payment against an instruction whose invoice the Business reports as
+not payable, for example one on hold.
 
 Invoice-redirection fraud usually keeps the payee's name and replaces the
 account. Once a Business has returned an instruction for a schedule or
 invoice, a change to its `account` or `payee` **MUST** be reported as a
 `payment_instructions_changed` warning in `messages[]`, with `presentation:
-"disclosure"` and `path` set to the changed entry. A Platform **MUST** get the
-Buyer's confirmation before an agent pays into a changed account.
+"disclosure"` and `path` set to the changed entry. This includes a Business
+replacing a stored instruction because its own account changed, such as a
+closed account. A Platform **MUST** get the Buyer's confirmation before an
+agent pays into a changed account.
 
 A Net 30 term financed by a pay-later provider. The provider paid the Business
 upfront, so the Buyer pays the provider, quoting the invoice:
