@@ -440,10 +440,9 @@ complete error code registry and JSON-RPC error code mappings.
 
 Ask business outcomes return a successful JSON-RPC result with the UCP envelope
 and `entries`. See [Answer](index.md#answer) for submission requirements.
-Per-answer warnings or info notes, including history-read `info` codes
-(`history_unavailable`, `invalid_cursor`), ride in the optional `messages`
-array. See [Ask Overview](index.md#messages-and-error-handling) for message
-semantics.
+The response's optional `messages` array carries warnings and informational
+notices. A history read can include a notice even when `entries` is empty. See
+[Messages and Error Handling](index.md#messages-and-error-handling).
 
 Capability-negotiation failures and unresolved history reads instead return
 the core UCP `ErrorResponse` (`ucp.status: "error"`) without `entries`, still
@@ -537,12 +536,9 @@ A conforming MCP transport implementation **MUST**:
    the `ask_business` tool at the `dev.ucp.common` service's MCP `endpoint`.
 3. Validate tool inputs against the [Ask schema](index.md).
 4. Return a successful JSON-RPC result for every well-formed, authorized,
-   in-limits request; convey Ask business outcomes through `entries` and the
-   optional `messages` array, and use JSON-RPC errors only for transport-level
-   issues (authentication, rate limiting, unavailability, malformed input).
-   Capability-negotiation failures and unresolved history reads return a
-   successful JSON-RPC result carrying the core UCP `ErrorResponse` without
-   `entries`.
+   in-limits request as specified in [Business Outcomes](#business-outcomes).
+   Use JSON-RPC errors only for transport-level issues (authentication, rate
+   limiting, unavailability, malformed input).
 5. Follow [Answer](index.md#answer) for submissions. A "can't answer" outcome
    is an `answer` entry that states the limitation, not an error code or a
    JSON-RPC error. A history read may return empty `entries`.

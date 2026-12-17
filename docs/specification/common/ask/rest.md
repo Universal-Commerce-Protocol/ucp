@@ -341,10 +341,10 @@ Use HTTP status codes for protocol-level issues that prevent request processing:
 ### Business Outcomes
 
 Ask business outcomes return HTTP 200 with the UCP envelope and `entries`.
-See [Answer](index.md#answer) for submission requirements. Per-answer warnings
-or info notes, including history-read `info` codes (`history_unavailable`,
-`invalid_cursor`), ride in the optional `messages` array. See
-[Ask Overview](index.md#messages-and-error-handling) for message semantics.
+See [Answer](index.md#answer) for submission requirements. The response's
+optional `messages` array carries warnings and informational notices. A history
+read can include a notice even when `entries` is empty. See
+[Messages and Error Handling](index.md#messages-and-error-handling).
 
 Capability-negotiation failures and unresolved history reads instead return
 the core UCP `ErrorResponse` (`ucp.status: "error"`) without `entries`, still
@@ -458,12 +458,10 @@ A conforming REST transport implementation **MUST**:
 1. When `dev.ucp.common.ask` is advertised in the Business's UCP profile, expose
    `POST /ask` under the `dev.ucp.common` service's REST `endpoint`.
 2. Validate request bodies against the [Ask schema](index.md).
-3. Return HTTP 200 for every well-formed, authorized, in-limits request; convey
-   Ask business outcomes through `entries` and the optional `messages` array,
-   and use HTTP error status codes only for transport-level issues
-   (authentication, rate limiting, unavailability, malformed input).
-   Capability-negotiation failures and unresolved history reads return HTTP 200
-   with the core UCP `ErrorResponse` without `entries`.
+3. Return HTTP 200 for every well-formed, authorized, in-limits request as
+   specified in [Business Outcomes](#business-outcomes). Use HTTP error status
+   codes only for transport-level issues (authentication, rate limiting,
+   unavailability, malformed input).
 4. Follow [Answer](index.md#answer) for submissions. A "can't answer" outcome
    is an `answer` entry that states the limitation, not an error code or a
    non-2xx status. A history read may return empty `entries`.
