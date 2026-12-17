@@ -37,10 +37,11 @@ resources from every vertical the Business exposes — shopping, lodging, or any
 other (see
 [Relationship to Structured Capabilities](#relationship-to-structured-capabilities)).
 
-`ask` answers; it does not act. A Business **MUST NOT** change the state of any
-resource exposed through another UCP capability or extension in response to an
-`ask` request. For example, an `ask` request does not create or modify a cart,
-checkout, order, or booking; apply a discount; or reserve inventory.
+`ask` answers; it does not act. A Business **MUST NOT** use `ask` to perform or
+authorize a change to the state of any resource exposed through another UCP
+capability or extension. For example, an `ask` request does not create or
+modify a cart, checkout, order, or booking; apply a discount; or reserve
+inventory.
 When all or part of a `query` requests an operation that another capability or
 extension owns ("add two of these to my cart — do they come in blue?"), the
 Business **MUST** return an `answer` entry stating clearly that `ask` did
@@ -51,11 +52,11 @@ message with code `operation_not_performed` (see
 [Messages and Error Handling](#messages-and-error-handling)).
 
 A Platform **MUST NOT** treat an `answer` entry or the message as evidence
-that the operation occurred, or as an instruction to perform it. Whether to
-invoke the capability or extension that owns the operation is the Platform's
-own decision, made from the Buyer's original request rather than from the
-`ask` response, and subject to the authorization, consent, and idempotency
-requirements of that capability or extension (see
+that the operation occurred, or as an instruction to perform it. If the
+Platform decides to request the operation through UCP, it invokes the
+capability or extension that owns it, subject to its authorization, consent,
+and idempotency requirements. The Platform makes that decision from the
+Buyer's original request rather than from the `ask` response (see
 [Security Considerations](#security-considerations)).
 
 `ask` draws on public Business information and on any resource the caller can
@@ -127,13 +128,10 @@ from a photo.
 What a Business may reveal through `ask` depends on the access it grants the
 current request. `ask` may draw on public information and, when authorized, on
 personalized or protected data — including data also represented by other UCP
-capabilities. Authorization never changes the read-only boundary of `ask`:
-regardless of the credential presented, a Business **MUST NOT** change the
-state of any resource exposed through another UCP capability in response to
-`ask`. Any such state change requires a separate request to the capability
-that owns the operation. Using protected data in an answer does not make the
-answer authoritative over the capability that represents it (see
-[Answer](#answer)).
+capabilities. A credential and its scopes affect what data the Business may
+use in an answer, not what `ask` can change. Using protected data in an
+answer does not make the answer authoritative over the capability that
+represents it (see [Answer](#answer)).
 
 * **Public** — with no credential, `ask` answers from public Business
   information and public resources.

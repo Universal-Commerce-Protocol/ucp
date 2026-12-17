@@ -24,10 +24,10 @@
 
 Operator extends the [Ask capability](../ask/index.md) with two independent
 requests on one conversation `id`: the Platform can ask for a person at the
-Business, and the Business can invite the Buyer to participate. An operator
-can answer questions and carry out work the Buyer requests, subject to the
-Business's authorization and Buyer consent controls. Automated Ask still cannot
-change commerce resources. An operator’s reply is not proof of an action.
+Business, and the Business can invite the Buyer to participate. A handoff can
+start support work. An operator can carry out separately authorized work in
+the Business's own systems and report the result through Ask. The reply is
+not proof of the action.
 
 The Platform requests a handoff with `escalate` and can provide
 `context.user_available` (alongside `context.timezone` from shared `Context`).
@@ -269,9 +269,12 @@ participate. Its `content` explains why, and its
 Business’s agent or a human operator. An invitation does not replace an answer
 the Business owes. Reading the same entry again is not a new invitation.
 
-If the Platform relays the Buyer's reply, it **MUST** send it as a `query` on
-the same conversation `id` with `author: {"type": "human"}`. The Platform
-can still send agent-authored queries before or after the Buyer speaks.
+If the Platform relays the Buyer's reply, it **MUST** send the Buyer's words
+unaltered as a `query` on the same conversation `id` with
+`author: {"type": "human"}`. A “yes” to a withdrawn offer does not carry over
+to a replacement. If the reply is ambiguous, the Platform asks which invitation
+the Buyer meant. The Platform can still send agent-authored queries before or
+after the Buyer speaks.
 
 Neither an invitation nor participation authorizes the Business or Platform to
 take action or contact the Buyer outside this conversation. Business
@@ -309,12 +312,19 @@ and service failures follow Ask's existing
 ## Security Considerations
 
 A handoff does not grant additional permissions. Ask’s
-[access rules](../ask/index.md#access) still apply, and automated Ask remains
-read-only. Before an operator performs an action, the Business **MUST**
+[access rules](../ask/index.md#access) apply whoever handles the conversation.
+Before an operator performs an action, the Business **MUST**
 enforce the authorization and Buyer consent it requires for that action. The
 Business **MAY** require additional verification before continuing. When
 account linking is needed, [Identity Linking](../identity-linking/index.md)
 applies.
+
+For example, an operator asks the Platform to follow up once the Buyer has
+linked their account. A history read with the new credential shows what the
+caller can now read; it does not restart work. Instead, the Platform sends an
+agent-authored `query` on the same `id` with that credential: “Can you check
+the order now?” The Business checks the credential for access to the order,
+not the claim in a message.
 
 Ask's indicative-answer and untrusted-content rules also apply to
 human operator text. The Platform **MUST NOT** treat escalation acceptance or
