@@ -315,21 +315,10 @@ The following headers are defined for the HTTP binding.
 
 {{ header_requirements('ucp_agent') }}
 
-* **Idempotency-Key**: The Common service declares `Idempotency-Key` as an
-    optional request header. A Platform **SHOULD** include a fresh key on each
-    logical submission, including a first turn without `id`, and reuse it
-    only to retry that identical request; a read needs no key, and a read
-    that reuses one can return a stale cached result (see
-    [Conversation](index.md#conversation)). When present, the Business
-    **MUST**:
-    1. Store the key with the result for at least 24 hours.
-    2. Return the cached result for a duplicate key whose request body matches
-       the original, without appending a second turn or starting a second
-       conversation, and only to the extent the current request is authorized
-       to access it.
-    3. Return `409 Conflict` if the key is reused with a mismatched body.
-    See [Message Signatures — Replay Protection](../../signatures.md#replay-protection)
-    for the full payload-matching contract.
+* **Idempotency-Key**: The Common service carries the optional key in the
+    `Idempotency-Key` request header. See Ask's
+    [retry rules](index.md#conversation) and the shared
+    [replay protection rules](../../signatures.md#replay-protection).
 
 ## Error Handling
 

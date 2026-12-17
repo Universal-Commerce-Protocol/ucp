@@ -126,14 +126,21 @@ note for routing, not a Buyer message or permission to act. It has no
 Platform **MUST NOT** invent a `query`, and the Business **MUST NOT** record
 the reason as a query or attribute it to the Buyer.
 
-Under Ask's [retry rules](../ask/index.md#conversation), the Platform
-**SHOULD** use a fresh idempotency key for each new handoff request,
-including the first request without a conversation `id`. It reuses a key
-only to retry the identical request. If the Business recognizes a retry, it
-**MUST NOT** enqueue another handoff or start another conversation. If a
-handoff is already waiting or an operator is handling the conversation, a
-new handoff request **MUST NOT** enqueue another handoff. The Business
-returns the current state and **MAY** use the new `reason` for routing.
+If the Business accepts a handoff or defers a query to an operator on a keyed
+submission, it **SHOULD** keep the original response available for replay by
+the same caller for the same operation while that submission's operator work
+is outstanding, even beyond the usual replay window.
+
+If the acknowledgment for any submission is lost, the Platform follows
+Ask's [retry rules](../ask/index.md#conversation). The Business **MUST NOT**
+enqueue another handoff on a recognized retry. An authorized replay returns
+the original response, including the conversation `id`; the Platform reads
+history for the current state.
+
+If the Platform makes a new handoff request on the same conversation while a
+handoff is waiting or an operator is handling it, the Business **MUST NOT**
+enqueue another handoff. It returns the current state and **MAY** use the new
+`reason` for routing.
 
 The Business **MAY** accept or decline escalation under its staffing,
 availability, access, and consent policies:
@@ -149,13 +156,8 @@ availability, access, and consent policies:
   **MUST** include an `escalation_unavailable` info message with actionable
   `content` (an alternative, or when to try again) on that response and report
   the resulting state (`idle`, with the handler `agent`, unless another
-  condition applies). When an accepted handoff can no longer continue
-  asynchronously (whether or not a `query` was deferred), the Business **MUST**
-  record an `answer` entry in conversation history explaining the limitation,
-  report the resulting state, and attach `escalation_unavailable` in `messages`
-  with a `path` pointing to that entry (for example `$.entries[0]`) whenever
-  that entry is returned, following Ask's
-  [history replay rule](../ask/index.md#history).
+  condition applies). For later failures, see
+  [Deferred Replies](#deferred-replies).
 
 ## Status
 
@@ -213,18 +215,20 @@ accompanying question in the same response. A handoff request without a
 still answers a new query in the same response unless it routes the new query
 to an operator.
 
-If an accepted handoff can no longer continue (whether or not a `query` was
-deferred), the Business **MUST** record an `answer` entry explaining the
-limitation in conversation history and attach `escalation_unavailable` in
-`messages` with a `path` pointing to that entry whenever it is returned. An
-`escalation_unavailable` notice does not replace that answer.
+For each deferred `query` the Business cannot answer, it **MUST** record an
+`answer` explaining the limitation in conversation history. If an accepted
+handoff relies on history and later cannot continue, the Business **MUST**
+record an `answer` explaining what went wrong and what the Buyer can do next,
+even if there was no deferred `query`. No Buyer entry is needed. History
+reads report the current [status](#status).
 
-The Platform reads [conversation history](../ask/index.md#history) for delayed
-replies and [Buyer invitations](#inviting-the-buyer). When a read starts
-without a cursor, the Business **MUST** return those entries in recorded
-order across pages, including any earlier entries since the handoff that the
-caller can still read. Ask’s access, retention, and expiry rules apply.
-Reading does not consume a reply or trigger work.
+The Platform can read [conversation history](../ask/index.md#history) by
+starting without a cursor and continuing with returned cursors if needed.
+The Business **MUST** make available in recorded order the entries since the
+handoff that the caller can still read, including delayed replies, handoff
+failures, and [Buyer invitations](#inviting-the-buyer). Ask’s access,
+retention, and expiry rules apply. Reading does not consume a reply or
+trigger work.
 
 Without readable history, the Business **MUST** decline a handoff that may
 need a later reply. It can still include a Buyer invitation in its response.
@@ -241,8 +245,8 @@ Automatic periodic polling applies while `status` is `waiting_for_operator` or
 `answer_in_progress`. In those states, the Platform **MAY** check periodically;
 it **MUST** back off between reads, limit its attempts or total waiting time,
 and stop at `expires_at` if that comes first. On rate-limit or unavailable
-responses, it **MUST** honor `Retry-After` (REST) or `error.data.retry_after`
-(MCP). When `status` is `idle` and `responder` is `human`, no operator reply is
+responses, it **MUST** honor any retry delay supplied by the binding.
+When `status` is `idle` and `responder` is `human`, no operator reply is
 owed; the Platform **SHOULD NOT** poll indefinitely and instead **MAY** read
 history again when the Buyer returns (for example, after completing an
 out-of-band link) or at a bounded low-frequency cadence capped by `expires_at`.
@@ -280,8 +284,7 @@ history.
 Handoff acceptance and unavailability, deferred replies, and Buyer
 invitations are business outcomes in successful Ask results, not failures. The
 Platform **MUST** surface handoff notices to the Buyer. Replaying an entry `id`
-the Platform has already processed does not require re-surfacing a
-path-anchored `escalation_unavailable` notice tied to that entry.
+the Platform has already processed does not require alerting the Buyer again.
 
 | Type | Code | Meaning |
 | :--- | :--- | :--- |

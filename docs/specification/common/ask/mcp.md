@@ -84,25 +84,11 @@ request in `ask`:
 }
 ```
 
-The Common service's `meta` also defines an optional `idempotency-key`, the MCP
-counterpart of the HTTP `Idempotency-Key` header. A Platform **SHOULD** include
-a fresh `meta["idempotency-key"]` on each logical submission, including a
-first turn without `id`, and reuse it only to retry that identical request; a
-read needs no key, and a read that reuses one can return a stale cached
-result (see [Conversation](index.md#conversation)). When present, the Business
-**MUST**:
-
-1. Store the key with the result for at least 24 hours.
-2. Return the cached result for a duplicate key whose request payload matches
-   the original, without appending a second turn or starting a second
-   conversation, and only to the extent the current request is authorized to
-   access it.
-3. Return JSON-RPC error `-32000` if the key is reused with a mismatched
-   request payload.
-
-See
-[Message Signatures - Replay Protection](../../signatures.md#replay-protection)
-for the full payload-matching contract.
+The Common service carries the optional key in `meta["idempotency-key"]`. See
+Ask's [retry rules](index.md#conversation) and the shared
+[replay protection rules](../../signatures.md#replay-protection). If the key
+is reused with a mismatched request payload, the Business **MUST** return
+JSON-RPC error `-32000`.
 
 ## Tools
 
