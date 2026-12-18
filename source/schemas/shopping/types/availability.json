@@ -12,6 +12,10 @@
     "status": {
       "type": "string",
       "description": "Qualifies available with fulfillment state. Well-known values: `in_stock`, `backorder`, `preorder`, `out_of_stock`, `discontinued`."
+    },
+    "running_low": {
+      "type": "boolean",
+      "description": "Whether remaining inventory is low (a scarcity signal distinct from out-of-stock status). Absent means not declared."
     }
   }
 }

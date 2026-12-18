@@ -310,11 +310,15 @@ carries no UCP request headers:
   "files": [
     {
       "url": "https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/part-00000.jsonl.gz",
-      "digest": "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:"
+      "digest": "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:",
+      "size_bytes": 67108864,
+      "row_count": 35000
     },
     {
       "url": "https://merchant.example.com/feeds/us-en-usd/20260922T060000Z/part-00001.jsonl.gz",
-      "digest": "sha-256=:d6wYF3+kJXsB1M2Hu1c0pV3xbFVQj4Kp0M4K0Zg2XqE=:"
+      "digest": "sha-256=:d6wYF3+kJXsB1M2Hu1c0pV3xbFVQj4Kp0M4K0Zg2XqE=:",
+      "size_bytes": 54210944,
+      "row_count": 28412
     }
   ],
   "links": [
@@ -428,6 +432,11 @@ are handled as described in [Partial Fetch](#partial-fetch). `digest` is an
 integrity check over the bytes as served, not an authenticity check;
 authenticity derives from how the manifest URL was obtained (see
 [Access and Provenance](#access-and-provenance)).
+
+`size_bytes` and `row_count` are optional non-negative integers declaring the
+exact byte length of the served file and the number of records it contains.
+When provided, Platforms can verify transfer and ingestion completeness and
+plan download concurrency without probing each file first.
 
 {{ extension_schema_fields('feed.json#/$defs/file', 'common/feed') }}
 

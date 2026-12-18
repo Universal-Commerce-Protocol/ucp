@@ -53,6 +53,10 @@
       "$ref": "../../common/types/https_url.json",
       "description": "Canonical variant page URL."
     },
+    "checkout_url": {
+      "$ref": "../../common/types/https_url.json",
+      "description": "Direct checkout URL for purchasing this variant, distinct from the canonical variant page `url`."
+    },
     "categories": {
       "type": "array",
       "items": {
@@ -87,6 +91,17 @@
       },
       "description": "Option values that define this variant (e.g., Color: Blue, Size: Large)."
     },
+    "standardized_options": {
+      "type": "array",
+      "items": {
+        "$ref": "standardized_option.json"
+      },
+      "description": "Taxonomy-normalized option name/value pairs for this variant, enabling cross-seller filtering and faceting while preserving merchant-facing display labels in `options`."
+    },
+    "native_checkout": {
+      "type": "boolean",
+      "description": "Whether this variant is eligible for direct platform-native checkout. Useful in multi-seller or aggregated catalogs where checkout eligibility varies by seller or variant."
+    },
     "media": {
       "type": "array",
       "items": {
@@ -113,9 +128,29 @@
       "type": "object",
       "description": "Optional seller context for this variant.",
       "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier uniquely identifying the seller within the publisher's namespace."
+        },
         "name": {
           "type": "string",
           "description": "Seller display name."
+        },
+        "url": {
+          "$ref": "../../common/types/https_url.json",
+          "description": "Canonical HTTPS URL of the seller's storefront."
+        },
+        "domain": {
+          "type": "string",
+          "description": "Canonical or permanent hostname for the seller (e.g., 'store.example.com')."
+        },
+        "verification": {
+          "type": "string",
+          "description": "Seller verification status. Well-known values: `approved`, `pending`. Platforms MUST NOT reject a variant because of an unrecognized value."
+        },
+        "import_fees_may_apply": {
+          "type": "boolean",
+          "description": "Whether cross-border import duties or fees may apply to orders from this seller in the resolved market context."
         },
         "links": {
           "type": "array",

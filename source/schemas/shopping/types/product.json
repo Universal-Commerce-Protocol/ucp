@@ -80,6 +80,10 @@
       },
       "description": "Product tags for categorization and search."
     },
+    "restricted": {
+      "type": "boolean",
+      "description": "Whether the product is restricted or sensitive (for example, adult or age-gated content) for safe-search and content-filtering surfaces. Absent means not declared."
+    },
     "metadata": {
       "type": "object",
       "description": "Business-defined custom data extending the standard product model."

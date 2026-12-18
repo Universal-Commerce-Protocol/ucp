@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/shopping/types/standardized_option.json",
+  "title": "Standardized Option",
+  "description": "A taxonomy-normalized option name and value on a variant (for example, Color: Green when the merchant-facing option label is 'Forest Green').",
+  "type": "object",
+  "required": [
+    "name",
+    "value"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Normalized option axis name (e.g., 'Color', 'Size')."
+    },
+    "value": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Normalized option value (e.g., 'Green', '10')."
+    }
+  }
+}

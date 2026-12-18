@@ -225,6 +225,10 @@ most relevant variant and media item first — default for lookups, best match
 based on query and context for search. Platforms **SHOULD** treat the first
 media item they present as featured.
 
+`restricted` is an optional boolean indicating whether the product contains
+restricted or sensitive content (for example, adult or age-gated items) for
+safe-search and content-filtering surfaces.
+
 {{ schema_fields('types/product', 'shopping/catalog') }}
 
 ### Variant
@@ -239,6 +243,49 @@ was `exact` or `featured` (server-selected). See
 `media` is an ordered array. Businesses **SHOULD** return the featured variant
 media item as the first element. Platforms **SHOULD** treat the first media
 item they present as featured.
+
+`checkout_url` provides a direct HTTPS checkout link distinct from the canonical
+variant page `url`. `native_checkout` indicates whether the variant supports
+direct platform-native checkout in multi-seller or aggregated catalogs where
+checkout eligibility varies per seller or variant. `standardized_options`
+carries taxonomy-normalized `{name, value}` pairs for cross-seller filtering
+without replacing merchant display labels in `options`.
+
+`seller` carries optional inline seller identity and market metadata (`id`,
+`name`, `url`, `domain`, `verification`, `import_fees_may_apply`, and `links`)
+so self-contained catalog records — including materialized feed rows — can
+attribute each variant without requiring an external lookup. `verification` is
+an open string with well-known values `approved` and `pending`; Platforms
+**MUST NOT** reject a variant because of an unrecognized value.
+
+<!-- ucp:example schema=shopping/types/variant op=read -->
+```json
+{
+  "id": "var_trail_navy_10",
+  "title": "Midnight Navy / 10",
+  "description": { "plain": "Cushioned trail-running shoe in Midnight Navy, size 10." },
+  "price": { "amount": 11500, "currency": "USD" },
+  "checkout_url": "https://example-trail.example/cart/var_trail_navy_10:1",
+  "availability": { "available": true, "status": "in_stock", "running_low": false },
+  "options": [
+    { "name": "Color", "label": "Midnight Navy" },
+    { "name": "Size", "label": "10" }
+  ],
+  "standardized_options": [
+    { "name": "Color", "value": "Navy" },
+    { "name": "Size", "value": "10" }
+  ],
+  "native_checkout": true,
+  "seller": {
+    "id": "seller_example_trail",
+    "name": "Example Trail Co.",
+    "url": "https://example-trail.example/",
+    "domain": "example-trail.example",
+    "verification": "approved",
+    "import_fees_may_apply": false
+  }
+}
+```
 
 {{ schema_fields('types/variant', 'shopping/catalog') }}
 
@@ -334,6 +381,10 @@ alternate formats such as glTF and USDZ.
 ### Selected Option
 
 {{ schema_fields('types/selected_option', 'shopping/catalog') }}
+
+### Standardized Option
+
+{{ schema_fields('types/standardized_option', 'shopping/catalog') }}
 
 ### Rating
 
