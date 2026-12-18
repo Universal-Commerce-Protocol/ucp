@@ -221,23 +221,28 @@ make check
 and shop from a second terminal:
 
 ```sh
-make serve                  # the Business on http://localhost:8182
+make serve                  # the Business on https://localhost:8182
 make shop                   # over MCP; TRANSPORT=rest for REST
 ```
 
 `make serve` is for local development only. The specification requires HTTPS
-for endpoints and for profile URLs; this target relaxes that for loopback
-addresses and hosts the example Platform profiles itself.
+for endpoints and for profile URLs, so each start issues a new local CA and a
+certificate for `localhost` into `generated/localhost/`. `make shop` trusts
+that CA. The target also hosts the example Platform profiles itself.
+`make check-serve` starts the Business the same way on a free port and runs
+`make shop` against it over both transports.
 
 ### Use any MCP client
 
-The Business is an ordinary MCP server at `http://localhost:8182/mcp`, so
-other MCP clients can talk to it. With `make serve` running, the
+The Business is an ordinary MCP server at `https://localhost:8182/mcp`, so
+other MCP clients can talk to it once they trust `generated/localhost/ca.pem`.
+With `make serve` running, the
 [MCP Inspector](https://github.com/modelcontextprotocol/inspector) lists its
-tools:
+tools. Node reads the CA from `NODE_EXTRA_CA_CERTS`:
 
 ```sh
-npx @modelcontextprotocol/inspector --cli http://localhost:8182/mcp \
+export NODE_EXTRA_CA_CERTS="$PWD/generated/localhost/ca.pem"
+npx @modelcontextprotocol/inspector --cli https://localhost:8182/mcp \
   --method tools/list
 ```
 
@@ -246,9 +251,9 @@ hosts the two example profiles at `/platform/core.json` and
 `/platform/discount.json`:
 
 ```sh
-npx @modelcontextprotocol/inspector --cli http://localhost:8182/mcp \
+npx @modelcontextprotocol/inspector --cli https://localhost:8182/mcp \
   --method tools/call --tool-name search_catalog \
-  --tool-arg 'meta={"ucp-agent":{"profile":"http://localhost:8182/platform/discount.json"}}' \
+  --tool-arg 'meta={"ucp-agent":{"profile":"https://localhost:8182/platform/discount.json"}}' \
              'catalog={"query":"field guide"}'
 ```
 
@@ -312,7 +317,7 @@ all in one process. It fails unless:
 
 ```text
 reference/
-├── Makefile                generate, check, update, serve, shop
+├── Makefile                generate, check, check-serve, update, serve, shop
 ├── build.py                the generate step
 ├── check/                  integration tests, regressions and transcripts
 ├── business/
@@ -322,7 +327,8 @@ reference/
 │   ├── negotiation.py      profile fetch and the intersection algorithm
 │   ├── app.py              Business.call: the path every call takes
 │   ├── rest.py             REST binding
-│   └── mcp.py              MCP binding
+│   ├── mcp.py              MCP binding
+│   └── local.py            `make serve`: HTTPS on localhost
 ├── platform/
 │   ├── profiles/           core.json, and discount.json with the extension
 │   └── client.py           the Platform and the purchase it makes
