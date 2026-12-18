@@ -76,6 +76,9 @@ Layer 3 — Semantic interpretation. Operates on the parsed tree:
 
   - If extract= is present, the indicated subtree is selected from
     the parsed displayed example before semantic validation.
+    When extract= ends with the same path as target=, the displayed
+    object around that path is also merged into the scaffold, so
+    values shown next to the target are validated.
 
   JSONPath subset used by extract= and target=: dot-separated bare
   names with an optional array index (`$.a.b[0]`), plus bracket-quoted
@@ -148,11 +151,16 @@ from pathlib import Path
 UCP_VERSION_PLACEHOLDER = "2026-08-25"
 
 ANNOTATION_RE = re.compile(r"^(\s*)<!--\s*ucp:example\s+(.*?)\s*-->")
-FENCE_OPEN_RE = re.compile(r"^(\s*)```json\s*$")
+# The language is the first word of the info string. Anything after it
+# (for example the attribute list in ```json {.yaml .no-copy}) does not
+# change what the block is, so it must not hide the fence.
+FENCE_OPEN_RE = re.compile(r"^(\s*)```json(?:\s+[^`]*)?$")
 FENCE_CLOSE_RE = re.compile(r"^(\s*)```\s*$")
 # Any fenced code block (json or otherwise). Annotations inside such
-# blocks are documentation of the contract, not real annotations.
-FENCE_ANY_OPEN_RE = re.compile(r"^(\s*)```(\S*)\s*$")
+# blocks are documentation of the contract, not real annotations. An info
+# string cannot contain a backtick, so a line that starts with an inline
+# code span (```x``` and then prose) does not open a fence.
+FENCE_ANY_OPEN_RE = re.compile(r"^(\s*)```([^\s`]*)(?:\s+[^`]*)?$")
 
 # Recognized annotation attribute keys. Unknown keys are rejected at
 # parse time to catch typos like `shema=` or `directon=`.
@@ -569,6 +577,21 @@ def jsonpath_get(obj, path: str):
     if idx is not None:
       current = current[int(idx)]
   return current
+
+
+def enclosing_object(obj, extract_path: str, target_path: str | None):
+  """Return the displayed object that target= is relative to, if any."""
+  if not target_path:
+    return None
+  ext, tgt = split_path(extract_path), split_path(target_path)
+  if not tgt or len(ext) < len(tgt) or ext[-len(tgt) :] != tgt:
+    return None
+  host = obj
+  for name, idx in ext[: -len(tgt)]:
+    host = host[name]
+    if idx is not None:
+      host = host[int(idx)]
+  return host if isinstance(host, dict) else None
 
 
 def jsonpath_set(obj: dict, path: str, value):
@@ -1252,8 +1275,14 @@ def process_block(
     scaffold = {}
 
   if target_path:
-    # deep copy
-    merged = json.loads(json.dumps(scaffold))
+    # Siblings of the target shown in the block are validated too.
+    host = enclosing_object(parsed_example, extract_path, target_path)
+    if host is not None:
+      host, host_elided = strip_ellipsis(host)
+      merged = deep_merge(scaffold, host)
+      ellipsis_paths |= host_elided
+    else:
+      merged = json.loads(json.dumps(scaffold))
     try:
       jsonpath_set(merged, target_path, stripped)
     except (
