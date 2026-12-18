@@ -37,6 +37,18 @@
           { "$ref": "../../schemas/common/types/error_response.json" }
         ]
       },
+      "catalog_search_result": {
+        "oneOf": [
+          { "$ref": "../../schemas/shopping/catalog_search.json#/$defs/search_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
+      "catalog_lookup_result": {
+        "oneOf": [
+          { "$ref": "../../schemas/shopping/catalog_lookup.json#/$defs/lookup_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
       "catalog_get_product_result": {
         "oneOf": [
           { "$ref": "../../schemas/shopping/catalog_lookup.json#/$defs/get_product_response" },
@@ -55,8 +67,7 @@
             "required": ["profile"],
             "properties": {
               "profile": {
-                "type": "string",
-                "format": "uri",
+                "$ref": "../../schemas/common/types/https_url.json",
                 "description": "URL to the platform's UCP profile document."
               }
             }
@@ -302,7 +313,7 @@
       ],
       "result": {
         "name": "response",
-        "schema": {"$ref": "../../schemas/shopping/catalog_search.json#/$defs/search_response"}
+        "schema": {"$ref": "#/components/schemas/catalog_search_result"}
       }
     },
     {
@@ -323,7 +334,7 @@
       ],
       "result": {
         "name": "response",
-        "schema": {"$ref": "../../schemas/shopping/catalog_lookup.json#/$defs/lookup_response"}
+        "schema": {"$ref": "#/components/schemas/catalog_lookup_result"}
       }
     },
     {

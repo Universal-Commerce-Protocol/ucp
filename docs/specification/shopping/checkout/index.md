@@ -29,7 +29,7 @@ PCI DSS compliant to accept card payments through this Capability.
 
 ### Flow overview
 
-![High-level checkout flow sequence diagram](site:specification/images/ucp-checkout-flow.png)
+![High-level checkout flow sequence diagram](../../images/ucp-checkout-flow.png)
 
 ### Payments
 
@@ -53,7 +53,7 @@ the buyer selects it. The
 this shape for a Shop Pay instrument. Returning user-specific saved state
 requires a user-authenticated request; see
 [Identity Linking](../../common/identity-linking/index.md#business-populated-response-values) for
-the access levels and scopes that gate it.
+the limits that apply.
 
 The `display` fields let the platform present a saved instrument and let the
 buyer recognize it. Whether the instrument can be charged as-is or still
@@ -343,37 +343,30 @@ The checkout `status` field indicates the current phase of the session and
 determines what processing is required next. The business sets the status; the
 platform receives messages indicating what's needed to progress.
 
-```text
-       +------------+                         +---------------------+
-       | incomplete |<----------------------->| requires_escalation |
-       +-----+------+                         |   (buyer handoff    |
-             |                                |  via continue_url)  |
-             | all info collected             +----------+----------+
-             v                                           |
-    +------------------+                                 |
-    |ready_for_complete|                                 |
-    |                  |                                 |
-    | (platform can    |                                 | continue_url
-    | call Complete    |                                 |
-    |   Checkout)      |                                 |
-    +--------+---------+                                 |
-             |                                           |
-             | Complete Checkout                         |
-             v                                           |
-   +--------------------+                                |
-   |complete_in_progress|                                |
-   +---------+----------+                                |
-             |                                           |
-             +-----------------------+-------------------+
-                                     v
-                               +-------------+
-                               |  completed  |
-                               +-------------+
+```mermaid
+stateDiagram-v2
+    [*] --> incomplete
 
-                               +-------------+
-                               |  canceled   |
-                               +-------------+
-          (session invalid/expired - can occur from any state)
+    incomplete --> requires_escalation: buyer handoff
+    requires_escalation --> incomplete: recoverable update
+
+    incomplete --> ready_for_complete: all info collected
+    ready_for_complete --> incomplete: Update / Complete (recoverable)
+
+    ready_for_complete --> requires_escalation: Complete Checkout (escalation)
+    ready_for_complete --> complete_in_progress: Complete Checkout (async)
+    ready_for_complete --> completed: Complete Checkout (sync)
+
+    complete_in_progress --> requires_escalation: continue_url
+    complete_in_progress --> completed
+
+    requires_escalation --> completed: continue_url
+
+    canceled
+    note right of canceled
+        Session invalid/expired
+        (from any active state)
+    end note
 ```
 
 ### Status Values
@@ -523,7 +516,7 @@ items are unavailable:
 <!-- ucp:example schema=common/types/error_response op=read -->
 ```json
 {
-  "ucp": { "version": "2026-01-11", "status": "error" },
+  "ucp": { "version": "{{ ucp_version }}", "status": "error" },
   "messages": [
     {
       "type": "error",
@@ -730,11 +723,11 @@ This example is illustrative. It uses a negotiated vendor extension,
 `com.example.identity.student_verification`, that declares a single Action type
 under a key of the same name in `actions` and defines the instance `config` and
 verification transport. It composes that extension with `context.eligibility`, a
-provisional [Discount](../../discount.md), an [Action](#actions), and
+provisional [Discount](../extensions/discount.md), an [Action](#actions), and
 `messages`.
 
 The provisional discount fields (`provisional`, `eligibility`) belong to the
-[Discount extension](../../discount.md#eligibility-claims) and are available only when
+[Discount extension](../extensions/discount.md#eligibility-claims) and are available only when
 that extension is active for the checkout.
 
 **1. Claim accepted, discount provisional, verification Action outstanding.**
@@ -1053,12 +1046,30 @@ To be invoked by the platform when the user has expressed purchase intent
 product data (price/title etc.) provided by the business through the feeds
 **SHOULD** match the actual attributes returned in the response.
 
-When the [Cart](../cart/index.md) capability is negotiated, the request payload
-should accept an additional `cart_id` field for cart-to-checkout conversion. See
-[Cart → Cart-to-Checkout Conversion](../cart/index.md#cart-to-checkout-conversion) for
-the field contract.
+The create request initializes the checkout from one of two item sources: the
+`line_items` provided inline, or the contents of a [Cart](../cart/index.md)
+identified by `cart_id`. The Platform **MUST** provide `line_items` or
+`cart_id`, and **MAY** provide both. Neither field is required on its own; the
+create request schema requires at least one of them. When both are present,
+the cart contents are authoritative and the Business ignores the overlapping
+checkout fields; see
+[Cart → Cart-to-Checkout Conversion](../cart/index.md#cart-to-checkout-conversion)
+for the conversion contract, including precedence, idempotent conversion, and
+cart lifecycle.
 
-{{ method_fields('create_checkout', 'rest.openapi.json', 'shopping/checkout') }}
+The `cart_id` source is available only when the Cart capability is negotiated.
+The Platform **MUST NOT** provide `cart_id` otherwise. The Business **MUST**
+reject a create request that provides `cart_id` when the Cart capability is
+not negotiated, and **MUST NOT** ignore `cart_id` and initialize the checkout
+from the inline `line_items` instead. Schema validation establishes only that
+the request names an item source; it does not establish that the Cart
+capability is negotiated, that the cart exists, or that the Buyer may access
+it.
+
+The Business **MUST** reject a create request that provides neither
+`line_items` nor `cart_id` as an invalid request, without creating a checkout.
+
+{{ method_fields('create_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 
 ### Get Checkout
 
@@ -1071,7 +1082,7 @@ checkout.
 The platform will honor the TTL provided by the business via `expires_at` at the
 time of checkout session creation.
 
-{{ method_fields('get_checkout', 'rest.openapi.json', 'shopping/checkout') }}
+{{ method_fields('get_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 
 ### Update Checkout
 
@@ -1083,13 +1094,20 @@ general replacement rule does not apply during `complete_in_progress` because
 Update Checkout is not permitted; see
 [Accepted completion](#accepted-completion) for the frozen operation contract.
 
-{{ method_fields('update_checkout', 'rest.openapi.json', 'shopping/checkout') }}
+For `line_items`, see [Nested Line Items — Submission](#submission).
+
+{{ method_fields('update_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 
 ### Complete Checkout
 
-This is the final checkout placement call. To be invoked when the user has
+This is the final checkout placement call. To be invoked when the Buyer has
 committed to pay and place an order for the chosen items. Complete Checkout
 completes checkout and places the order from `ready_for_complete`.
+
+**Complete Checkout is a command, not an update.** It finalizes the checkout
+without changing its purchase terms. Changes to those terms **MUST** happen
+through Update Checkout before completion. This invariant ensures that the act
+of placing an order cannot also change what the Buyer authorized.
 
 The response is the checkout object:
 
@@ -1124,7 +1142,7 @@ to construct the order representation (i.e. information like `line_items`,
 After the order is placed, other details will be updated through subsequent
 events as the order, and its associated items, move through the supply chain.
 
-{{ method_fields('complete_checkout', 'rest.openapi.json', 'shopping/checkout') }}
+{{ method_fields('complete_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 
 ### Cancel Checkout
 
@@ -1134,7 +1152,7 @@ already canceled or completed), then businesses **SHOULD** send back an error
 indicating the operation is not allowed. Any checkout session with a status
 that is not equal to `completed` or `canceled` **SHOULD** be cancelable.
 
-{{ method_fields('cancel_checkout', 'rest.openapi.json', 'shopping/checkout') }}
+{{ method_fields('cancel_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 
 ## Transport Bindings
 
@@ -1212,6 +1230,235 @@ requirements.
 
 {{ schema_fields('types/line_item_resp', 'shopping/checkout') }}
 
+#### Nested Line Items
+
+`line_items[]` is flat. A line item carrying `parent_id` is a component of the
+line item with that `id`; the parent and its components together form a bundle
+— one purchasable unit, priced as a whole, composed of individually
+identifiable products. `parent_id` denotes Business-composed, non-additive
+bundle containment; Buyer-selectable additive add-ons (such as warranties or
+optional accessories) are out of scope for `parent_id`.
+
+In a Business response, the Business **MUST** set `parent_id` to reference the
+`id` of a different top-level line item in the same `line_items[]` array, and
+**MUST NOT** nest deeper than one level (a line item carrying `parent_id`
+**MUST NOT** be referenced as another line item's `parent_id`). If a Platform
+receives a Business response with an invalid nesting graph (an unresolvable
+`parent_id`, a self-reference, or nesting deeper than one level), the Platform
+**MUST NOT** treat that line as an additive top-level charge and **MUST NOT**
+autonomously complete the checkout; the Platform **SHOULD** reject the checkout
+or escalate to the Buyer via `continue_url` unless the session is canceled or
+abandoned.
+
+When displaying components, Platforms **SHOULD** group them under their parent
+unless the display surface does not support grouping, in which case Platforms
+**MUST NOT** present component totals as separate additive charges alongside
+the parent.
+
+A component's `quantity` is the total quantity across all units of the parent
+bundle.
+
+Components describe what the Buyer receives, not what the Buyer additionally
+pays. Component `totals[]` are an informational breakdown of the parent's
+`totals[]`, never additive to them — the same containment contract that governs
+[sub-lines](#sub-lines-lines) within a totals entry.
+
+A Business **MAY** leave component `totals[]` empty or zero (`item.price` `0`)
+for unpriced components (such as opaque fixed-price kits or `$0` included
+items; standalone comparison values **MAY** use `item.list_price`). When a
+Business populates non-zero component totals, component
+`totals[type=total].amount` values **SHOULD** sum to the bundle parent's
+`totals[type=subtotal].amount` unless rounding or unallocated pricing prevents
+an exact partition. Platforms **MUST NOT** treat component `totals[]` as
+additive or substitute them for parent or checkout `totals[]`.
+
+For example, a Business may discount an individual component and apply an
+additional discount to the bundle. The component's discounted total contributes
+to the bundle subtotal; the bundle discount then reduces that subtotal.
+
+Aggregation over `line_items[]` counts top-level lines (lines without
+`parent_id`) only. Businesses **MUST** exclude line items carrying `parent_id`
+from checkout `subtotal` and `items_discount`; Platforms **MUST** exclude them
+from any verification sum over `line_items[]`.
+
+##### Referencing
+
+Because `line_items[]` is flat, JSONPath targets (`messages[].path`,
+`policies[].applies_to`) address only the specific line they select; targeting
+a parent line does not automatically cover its components.
+
+In fulfillment and Order references, a Business **MAY** reference either parent
+or component IDs (for example, component IDs for split shipments), and
+**MUST NOT** double-count a bundle:
+
+* A Business **MUST NOT** mix a parent with its components anywhere across
+  `fulfillment.methods[]` and `available_methods[]` together, anywhere within a
+  method's `groups[]`, or anywhere within Order `fulfillment.expectations[]`.
+  `methods[]` and `available_methods[]` share one granularity so Platforms can
+  reassign `line_item_ids` from `available_methods[]` into `methods[]`.
+* Within a single Order `fulfillment.events[]` or `adjustments[]` entry, a
+  Business **MUST NOT** mix a parent with its components.
+
+A `methods[]` entry **MAY** reference the parent while its nested `groups[]`
+reference components. On Checkout updates, Platforms **SHOULD** preserve
+Business-assigned `fulfillment.methods[].line_item_ids` unless intentionally
+reassigning fulfillment.
+
+##### Submission
+
+Update operations perform a full replacement of `line_items[]`. Platforms
+**SHOULD** send top-level line items (lines without `parent_id`) only, unless
+echoing `line_items[]` from a prior response. Businesses **MUST** ignore
+schema-valid line items carrying `parent_id` on update and **MUST NOT** reject
+an otherwise valid request solely because they appear. The Business is
+authoritative for bundle composition and returns the resulting component
+structure in every response.
+
+Bundles are formed in one of two directions, both converging on the same
+steady state:
+
+| Formation | Platform sends                         | Business returns                               |
+| --------- | -------------------------------------- | ---------------------------------------------- |
+| Expand    | The bundle product as one line item    | The parent plus its components                 |
+| Merge     | The constituent products as line items | A parent whose components are those line items |
+
+After the first response, subsequent requests address the parent: its `id` and
+`quantity` are the handle for the bundle. Platforms **SHOULD** preserve the
+parent's `id` on updates unless replacing or removing the bundle, and
+Businesses **MUST** accept a returned parent's `id` and `item.id` on subsequent
+updates (including for dynamically merged bundles). Multiple top-level parent
+lines (with distinct `id`s) **MAY** share the same `item.id` (for example, when
+a promotion splits a quantity across paid and discounted lines), each with its
+own components; the Business remains authoritative for splitting or coalescing
+lines on every response. Sending a returned parent `id` is an update handle,
+not a guarantee that line `id`s remain stable across responses — in particular,
+a Business **MAY** reassign component `id`s whenever it recomposes a bundle, so
+Platforms **SHOULD NOT** key cross-request state off component `id`s.
+
+##### Example
+
+A two-component bundle. Components break down the parent's amounts; the
+checkout-level `subtotal` counts the parent only.
+
+<!-- ucp:example schema=shopping/checkout op=read -->
+```json
+{
+  "ucp": { "version": "{{ ucp_version }}", "status": "success", "payment_handlers": {} },
+  "id": "chk_abc123",
+  "status": "incomplete",
+  "currency": "USD",
+  "line_items": [
+    {
+      "id": "li_kit",
+      "item": { "id": "prod_starter_kit", "title": "Coffee Starter Kit", "price": 5300 },
+      "quantity": 1,
+      "totals": [
+        { "type": "subtotal", "amount": 5300 },
+        { "type": "items_discount", "display_text": "Bundle Savings", "amount": -500 },
+        { "type": "total", "amount": 4800 }
+      ]
+    },
+    {
+      "id": "li_mug",
+      "parent_id": "li_kit",
+      "item": { "id": "prod_mug", "title": "Ceramic Mug", "price": 2000 },
+      "quantity": 1,
+      "totals": [
+        { "type": "subtotal", "amount": 2000 },
+        { "type": "items_discount", "amount": -200 },
+        { "type": "total", "amount": 1800 }
+      ]
+    },
+    {
+      "id": "li_beans",
+      "parent_id": "li_kit",
+      "item": { "id": "prod_beans", "title": "House Blend, 1kg", "price": 3500 },
+      "quantity": 1,
+      "totals": [
+        { "type": "subtotal", "amount": 3500 },
+        { "type": "total", "amount": 3500 }
+      ]
+    }
+  ],
+  "totals": [
+    { "type": "subtotal", "display_text": "Subtotal", "amount": 5300 },
+    { "type": "items_discount", "display_text": "Item Discounts", "amount": -500 },
+    { "type": "total", "display_text": "Total", "amount": 4800 }
+  ],
+  "links": []
+}
+```
+
+Component totals sum to the bundle subtotal: `1800 + 3500 == 5300`. The mug's
+`200` discount is already reflected in that subtotal. The additional bundle
+discount gives `5300 - 500 == 4800`; the checkout counts the parent only. When
+the [Discount extension](../extensions/discount.md) is active,
+`discounts.applied[]` attributes the `500` bundle discount on `li_kit` (shown as
+`-500` in `totals[]`); the mug's `200` discount is a component breakdown already
+reflected in `li_kit`'s `subtotal` and does not appear in `discounts.applied[]`.
+
+Raising the bundle quantity. The Platform sends the parent only:
+
+<!-- ucp:example schema=shopping/checkout op=update direction=request -->
+```json
+{
+  "line_items": [
+    { "id": "li_kit", "item": { "id": "prod_starter_kit" }, "quantity": 2 }
+  ]
+}
+```
+
+The Business returns the recomposed bundle:
+
+<!-- ucp:example schema=shopping/checkout op=read -->
+```json
+{
+  "ucp": { "version": "{{ ucp_version }}", "status": "success", "payment_handlers": {} },
+  "id": "chk_abc123",
+  "status": "incomplete",
+  "currency": "USD",
+  "line_items": [
+    {
+      "id": "li_kit",
+      "item": { "id": "prod_starter_kit", "title": "Coffee Starter Kit", "price": 5300 },
+      "quantity": 2,
+      "totals": [
+        { "type": "subtotal", "amount": 10600 },
+        { "type": "items_discount", "display_text": "Bundle Savings", "amount": -1000 },
+        { "type": "total", "amount": 9600 }
+      ]
+    },
+    {
+      "id": "li_mug",
+      "parent_id": "li_kit",
+      "item": { "id": "prod_mug", "title": "Ceramic Mug", "price": 2000 },
+      "quantity": 2,
+      "totals": [
+        { "type": "subtotal", "amount": 4000 },
+        { "type": "items_discount", "amount": -400 },
+        { "type": "total", "amount": 3600 }
+      ]
+    },
+    {
+      "id": "li_beans",
+      "parent_id": "li_kit",
+      "item": { "id": "prod_beans", "title": "House Blend, 1kg", "price": 3500 },
+      "quantity": 2,
+      "totals": [
+        { "type": "subtotal", "amount": 7000 },
+        { "type": "total", "amount": 7000 }
+      ]
+    }
+  ],
+  "totals": [
+    { "type": "subtotal", "display_text": "Subtotal", "amount": 10600 },
+    { "type": "items_discount", "display_text": "Item Discounts", "amount": -1000 },
+    { "type": "total", "display_text": "Total", "amount": 9600 }
+  ],
+  "links": []
+}
+```
+
 ### Link
 
 {{ schema_fields('types/link', 'shopping/checkout') }}
@@ -1268,7 +1515,7 @@ this response root (e.g., `$.line_items[0]`). See
 
 #### Selected Payment Instrument
 
-{{ extension_schema_fields('types/payment_instrument.json#/$defs/selected_payment_instrument', 'shopping/checkout') }}
+{{ extension_schema_fields('../common/types/payment_instrument.json#/$defs/selected_payment_instrument', 'shopping/checkout', direction='request') }}
 
 ### Payment Credential
 
@@ -1277,6 +1524,27 @@ this response root (e.g., `$.line_items[0]`). See
 ### Postal Address
 
 {{ schema_fields('postal_address', 'shopping/checkout') }}
+
+The optional `company` field names the company or organization associated with
+the address, such as a recipient's workplace or a company on a billing address.
+It is independent of the contact's `first_name` and `last_name` and does not
+identify a purchasing account or establish membership in that organization.
+The same field is available wherever Postal Address is used, including shipping
+destinations and payment-instrument billing addresses.
+
+<!-- ucp:example schema=common/types/postal_address op=update direction=request -->
+```json
+{
+  "first_name": "Jane",
+  "last_name": "Doe",
+  "company": "Example Company",
+  "street_address": "123 Main St",
+  "address_locality": "Springfield",
+  "address_region": "IL",
+  "postal_code": "62701",
+  "address_country": "US"
+}
+```
 
 ### Response
 
@@ -1340,15 +1608,15 @@ escalate and ask for buyer review via `continue_url`.
 
 #### Well-Known Types
 
-| Type              | Sign | Default label    | Meaning                                   |
-| ----------------- | ---- | ---------------- | ----------------------------------------- |
-| `subtotal`        | +    | Subtotal         | Sum of line item prices                   |
-| `discount`        | −    | Discount         | Order or line-item level discount         |
-| `items_discount`  | −    | Item Discounts   | Rollup of line-item discounts             |
-| `fulfillment`     | +    | Shipping         | Shipping, delivery, or pickup charges     |
-| `tax`             | +    | Tax              | Tax charges                               |
-| `fee`             | +    | Fee              | Fees and surcharges                       |
-| `total`           | =    | Total            | Authoritative grand total (exactly one)   |
+| Type              | Sign | Default label    | Meaning                                                      |
+| ----------------- | ---- | ---------------- | ------------------------------------------------------------ |
+| `subtotal`        | +    | Subtotal         | Sum of line item prices; nested components excluded          |
+| `discount`        | −    | Discount         | Order or line-item level discount                            |
+| `items_discount`  | −    | Item Discounts   | Rollup of line-item discounts; nested components excluded    |
+| `fulfillment`     | +    | Shipping         | Shipping, delivery, or pickup charges                        |
+| `tax`             | +    | Tax              | Tax charges                                                  |
+| `fee`             | +    | Fee              | Fees and surcharges                                          |
+| `total`           | =    | Total            | Authoritative grand total (exactly one)                      |
 
 When `display_text` is provided, platforms MUST use it. When omitted on a
 well-known type, platforms SHOULD use the default label above. The sign
@@ -1359,6 +1627,12 @@ convention for well-known types is schema-enforced: subtractive types
 The `type` field is an open string — businesses MAY use values beyond the
 well-known set. Unknown types MUST include `display_text` (schema-enforced)
 and the sign on the amount is self-describing.
+
+Sums over `line_items[]` count top-level lines (lines without `parent_id`)
+only. Because lines carrying `parent_id` are a breakdown of their parent,
+Businesses **MUST NOT** include them in `subtotal` or `items_discount`, and
+Platforms **MUST NOT** include them in verification sums over `line_items[]`
+(see [Nested Line Items](#nested-line-items)).
 
 #### Repeating Types
 
@@ -1389,6 +1663,18 @@ when provided.
   { "type": "tax",         "display_text": "Federal Tax", "amount": 332 },
   { "type": "tax",         "display_text": "State Tax",   "amount": 465 },
   { "type": "total",       "display_text": "Total",       "amount": 7446 }
+]
+```
+
+**Tax-inclusive total with itemized VAT rates:**
+
+<!-- ucp:example schema=shopping/checkout target=$.totals op=read -->
+```json
+[
+  { "type": "subtotal", "display_text": "Subtotal (net)", "amount": 6000 },
+  { "type": "tax",      "display_text": "VAT 20%",        "amount": 800 },
+  { "type": "tax",      "display_text": "VAT 5.5%",       "amount": 110 },
+  { "type": "total",    "display_text": "Total",          "amount": 6910 }
 ]
 ```
 

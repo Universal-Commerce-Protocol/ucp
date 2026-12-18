@@ -52,21 +52,24 @@ Carts support:
 
 ## Cart-to-Checkout Conversion
 
-When the cart capability is negotiated, platforms can convert a cart to checkout
-by providing `cart_id` in the Create Checkout request. The cart contents
-(`line_items`, `context`, `buyer`) initialize the checkout session.
+When the Cart capability is negotiated, the Platform converts a cart to a
+checkout by providing `cart_id` in the Create Checkout request. The cart
+contents (`line_items`, `context`, `buyer`) initialize the checkout session.
 
 <!-- ucp:example schema=shopping/cart def=checkout op=create direction=request -->
 ```json
 {
-  "cart_id": "cart_abc123",
-  "line_items": []
+  "cart_id": "cart_abc123"
 }
 ```
 
-Business MUST use cart contents and MUST ignore overlapping fields in checkout payload.
-The `cart_id` parameter is only available when the cart capability is advertised
-in the business profile.
+The Platform **MAY** omit `line_items`, or send an empty array
+(`"line_items": []`), when it provides `cart_id`. The Business **MUST** use the
+cart contents and **MUST** ignore overlapping fields in the checkout payload.
+All other input and negotiation requirements of
+[Create Checkout](../checkout/index.md#create-checkout) apply to the request.
+`cart_id` is a checkout initialization input only; the Business does not return
+it in checkout responses.
 
 **Idempotent conversion:**
 
@@ -210,9 +213,10 @@ does not exist, has expired, or was canceled.
 
 ### Update Cart
 
-Performs a full replacement of the cart session. The platform **MUST** send
+Performs a full replacement of the cart session. The Platform **MUST** send
 the entire cart resource. The provided resource replaces the existing cart
-state on the business side.
+state on the Business side. For `line_items`, Cart follows
+[Checkout's nested line item submission rules](../checkout/index.md#submission).
 
 * [REST Binding](rest.md#update-cart)
 * [MCP Binding](mcp.md#update_cart)
@@ -235,6 +239,9 @@ consistent data structures when converting a cart to a checkout session.
 {{ extension_schema_fields('ucp.json#/$defs/response_cart_schema', 'shopping/cart') }}
 
 ### Line Item
+
+The same nesting contract applies to cart and checkout. See
+[Nested Line Items](../checkout/index.md#nested-line-items) for bundle semantics.
 
 #### Line Item Create Request
 

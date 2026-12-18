@@ -71,7 +71,7 @@ Businesses advertise REST transport availability through their UCP profile at
 
 Maps to the [Catalog Search](search.md) capability.
 
-{{ method_fields('search_catalog', 'rest.openapi.json', 'shopping/catalog/rest') }}
+{{ method_fields('search_catalog', 'shopping/rest.openapi.json', 'shopping/catalog/rest') }}
 
 #### Example
 
@@ -201,7 +201,7 @@ for supported identifiers, resolution behavior, and client correlation requireme
 The request body contains an array of identifiers and optional context that
 applies to all lookups in the batch.
 
-{{ method_fields('lookup_catalog', 'rest.openapi.json', 'shopping/catalog/rest') }}
+{{ method_fields('lookup_catalog', 'shopping/rest.openapi.json', 'shopping/catalog/rest') }}
 
 #### Example: Batch Lookup with Context
 
@@ -353,7 +353,7 @@ messages indicating which identifiers were not found.
 Maps to the [Catalog Lookup](lookup.md#get-product-get_product) capability. Returns a singular
 `product` object (not an array) for full product detail page rendering.
 
-{{ method_fields('get_product', 'rest.openapi.json', 'shopping/catalog/rest') }}
+{{ method_fields('get_product', 'shopping/rest.openapi.json', 'shopping/catalog/rest') }}
 
 #### Example: With Option Selection
 
@@ -409,7 +409,94 @@ on option values and returns variants matching the selection.
           {
             "type": "image",
             "url": "https://cdn.example.com/products/runner-pro-blue.jpg",
-            "alt_text": "Runner Pro in Blue"
+            "alt_text": "Runner Pro in Blue",
+            "width": 1600,
+            "height": 1600,
+            "sources": [
+              {
+                "url": "https://cdn.example.com/products/runner-pro-blue.avif",
+                "mime_type": "image/avif",
+                "format": "avif",
+                "width": 1600,
+                "height": 1600
+              },
+              {
+                "url": "https://cdn.example.com/products/runner-pro-blue.jpg",
+                "mime_type": "image/jpeg",
+                "format": "jpg",
+                "width": 1600,
+                "height": 1600
+              }
+            ]
+          },
+          {
+            "type": "video",
+            "url": "https://cdn.example.com/products/runner-pro-demo-720p.mp4",
+            "name": "Runner Pro flex demo",
+            "alt_text": "Runner Pro shoe flexing to show sole cushioning",
+            "duration": 24,
+            "preview": {
+              "url": "https://cdn.example.com/products/runner-pro-demo-poster.jpg",
+              "width": 1280,
+              "height": 720
+            },
+            "sources": [
+              {
+                "url": "https://cdn.example.com/products/runner-pro-demo-720p.mp4",
+                "mime_type": "video/mp4",
+                "format": "mp4",
+                "width": 1280,
+                "height": 720,
+                "filesize": 4200000
+              },
+              {
+                "url": "https://cdn.example.com/products/runner-pro-demo-1080p.mp4",
+                "mime_type": "video/mp4",
+                "format": "mp4",
+                "width": 1920,
+                "height": 1080,
+                "filesize": 8480000
+              },
+              {
+                "url": "https://cdn.example.com/products/runner-pro-demo.m3u8",
+                "mime_type": "application/vnd.apple.mpegurl",
+                "format": "m3u8"
+              }
+            ]
+          },
+          {
+            "type": "model_3d",
+            "url": "https://cdn.example.com/products/runner-pro.glb",
+            "alt_text": "Runner Pro 3D model",
+            "preview": {
+              "url": "https://cdn.example.com/products/runner-pro-3d-thumb.jpg"
+            },
+            "sources": [
+              {
+                "url": "https://cdn.example.com/products/runner-pro.glb",
+                "mime_type": "model/gltf-binary",
+                "format": "glb",
+                "filesize": 4200000
+              },
+              {
+                "url": "https://cdn.example.com/products/runner-pro.usdz",
+                "mime_type": "model/vnd.usdz+zip",
+                "format": "usdz",
+                "filesize": 5100000
+              }
+            ]
+          },
+          {
+            "type": "external_video",
+            "url": "https://videos.example.com/embed/123",
+            "name": "Runner Pro trail review",
+            "alt_text": "Reviewer running a trail in the Runner Pro",
+            "duration": 212,
+            "preview": {
+              "url": "https://cdn.example.com/products/runner-pro-review-poster.jpg",
+              "width": 1280,
+              "height": 720
+            }
           }
         ],
         "options": [
@@ -514,14 +601,11 @@ with the same identifier.
 The following headers are defined for the HTTP binding and apply to all
 operations unless otherwise noted.
 
-{{ header_fields('search_catalog', 'rest.openapi.json') }}
+{{ header_fields('search_catalog', 'shopping/rest.openapi.json') }}
 
 ### Specific Header Requirements
 
-* **UCP-Agent**: All requests **MUST** include the `UCP-Agent` header
-    containing the platform profile URI using Dictionary Structured Field syntax
-    ([RFC 8941](https://datatracker.ietf.org/doc/html/rfc8941){target="_blank"}).
-    Format: `profile="https://platform.example/profile"`.
+{{ header_requirements('ucp_agent') }}
 
 ## Error Handling
 
@@ -588,6 +672,14 @@ Business outcomes use the standard HTTP 200 status with messages in the response
 
 {{ extension_schema_fields('catalog_lookup.json#/$defs/detail_product', 'shopping/catalog/rest') }}
 
+### Catalog Search Response {: #catalog-search-search-response }
+
+{{ extension_schema_fields('catalog_search.json#/$defs/search_response', 'shopping/catalog/rest') }}
+
+### Catalog Lookup Response {: #catalog-lookup-lookup-response }
+
+{{ extension_schema_fields('catalog_lookup.json#/$defs/lookup_response', 'shopping/catalog/rest') }}
+
 ### Get Product Response {: #catalog-lookup-get-product-response }
 
 {{ extension_schema_fields('catalog_lookup.json#/$defs/get_product_response', 'shopping/catalog/rest') }}
@@ -602,6 +694,7 @@ A conforming REST transport implementation **MUST**:
 
 1. Implement endpoints for each catalog capability advertised in the business's UCP profile, per their respective capability requirements ([Search](search.md), [Lookup](lookup.md)). Each capability may be adopted independently. When the Lookup capability is advertised, both `/catalog/lookup` and `/catalog/product` MUST be available.
 2. Return products with valid `Price` objects (amount + currency).
-3. Support cursor-based pagination with default limit of 10.
+3. Support cursor-based pagination for Search according to the shared
+    pagination contract (see [Pagination](search.md#pagination)).
 4. Return HTTP 200 for lookup requests; unknown identifiers result in fewer products returned (MAY include informational `not_found` messages).
 5. Return HTTP 400 with `request_too_large` error for requests exceeding batch size limits.

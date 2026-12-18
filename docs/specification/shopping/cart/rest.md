@@ -313,7 +313,6 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
     Content-Type: application/json
 
     {
-      "id": "cart_abc123",  // deprecated: id is provided in URL path
       "line_items": [
         {
           "item": {
@@ -472,21 +471,11 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
 The following headers are defined for the HTTP binding and apply to all
 operations unless otherwise noted.
 
-{{ header_fields('create_cart', 'rest.openapi.json') }}
+{{ header_fields('create_cart', 'shopping/rest.openapi.json') }}
 
 ### Specific Header Requirements
 
-* **UCP-Agent**: All requests **MUST** include the `UCP-Agent` header
-    containing the platform profile URI using Dictionary Structured Field syntax
-    ([RFC 8941](https://datatracker.ietf.org/doc/html/rfc8941){target="_blank"}).
-    Format: `profile="https://platform.example/profile"`.
-* **Idempotency-Key**: Operations that modify state **SHOULD** support
-    idempotency. When provided, the server **MUST**:
-    1. Store the key with the operation result for at least 24 hours.
-    2. Return the cached result for duplicate keys whose request body matches the original.
-    3. Return `409 Conflict` if the key is reused with a mismatched body.
-    See [Message Signatures — Idempotency Key Requirements](../../signatures.md#replay-protection)
-    for the full payload-matching contract.
+{{ header_requirements('ucp_agent', 'idempotency_key') }}
 
 ## Protocol Mechanics
 

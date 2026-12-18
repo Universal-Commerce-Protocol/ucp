@@ -4,11 +4,18 @@ repos:
   - repo: local
     hooks:
       - id: block-corporate-registries
-        name: Block corporate registries in uv.lock
-        entry: '(?i)(pkgs\.shopify\.io|us-npm\.pkg\.dev)'
+        name: Block non-public registries in uv.lock
+        entry: '(?i)(registry\s*=\s*"https?://(?!pypi\.org)|pkgs\.shopify\.io|\.pkg\.dev|codeartifact|amazonaws\.com|visualstudio\.com|dev\.azure\.com)'
         language: pygrep
         files: ^uv\.lock$
-        description: "Avoid corporate URLs (PR #108, #368). Fix: 'uv lock --refresh'."
+        description: "Avoid corporate/private URLs in uv.lock. Packages must resolve from pypi.org. Fix: 'uv lock --refresh'."
+      - id: https-url-tests
+        name: HTTPS URL regression tests
+        entry: uv run --frozen python scripts/test_https_urls.py
+        language: system
+        pass_filenames: false
+        files: ^(source/|scripts/test_https_urls\.py$)
+        stages: [pre-commit, pre-push]
       # Docs-example validator. Requires the ucp-schema binary on PATH;
       # install with `cargo install ucp-schema`. CI runs the full-corpus
       # check on every PR as the mandatory backstop
@@ -43,6 +50,34 @@ repos:
         language: system
         pass_filenames: false
         files: ^scripts/(validate_examples|test_validate_examples)\.py$
+        stages: [pre-commit, pre-push]
+      - id: schema-tables-tests
+        name: Schema table macro tests
+        entry: uv run --frozen python scripts/test_schema_tables.py
+        language: system
+        pass_filenames: false
+        files: ^(main\.py|scripts/test_schema_tables\.py|source/schemas/ucp\.json|docs/specification/reference\.md)$
+        stages: [pre-commit, pre-push]
+      - id: extension-authoring-examples
+        name: Extension authoring worked examples
+        entry: uv run --frozen python scripts/test_extension_authoring_examples.py
+        language: system
+        pass_filenames: false
+        files: ^(docs/specification/extension-authoring\.md|scripts/test_extension_authoring_examples\.py|source/schemas/)
+        stages: [pre-commit, pre-push]
+      - id: check-links-tests
+        name: Link checker unit tests
+        entry: uv run --frozen python scripts/test_check_links.py
+        language: system
+        pass_filenames: false
+        files: ^scripts/(check_links|test_check_links)\.py$
+        stages: [pre-commit, pre-push]
+      - id: service-responses-tests
+        name: Service response error contract tests
+        entry: uv run --frozen python scripts/test_service_responses.py
+        language: system
+        pass_filenames: false
+        files: ^(source/|scripts/test_service_responses\.py$)
         stages: [pre-commit, pre-push]
   - repo: https://github.com/streetsidesoftware/cspell-cli
     rev: v9.3.3
@@ -85,13 +120,14 @@ repos:
         args: [--config, .github/linters/.markdownlint.json]
   # CSS: Stylelint
   - repo: https://github.com/thibaudcolas/pre-commit-stylelint
-    rev: v14.4.0
+    rev: v17.15.0
     hooks:
+      # Rules in .stylelintrc.json are copied directly from
+      # stylelint-config-standard@40.0.0 and recommended@18.0.0.
+      # Do not replace them with "extends": without a root node_modules
+      # folder, Stylelint cannot find shared config packages on fresh clones.
       - id: stylelint
-        args: ["--fix", "**/*.css"]
-        additional_dependencies:
-          - stylelint
-          - stylelint-config-standard
+        args: ["--fix"]
   # CSS: Prettier (Formatting)
   - repo: https://github.com/pre-commit/mirrors-prettier
     rev: v3.1.0

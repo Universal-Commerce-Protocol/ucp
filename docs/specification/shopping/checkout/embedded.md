@@ -133,7 +133,7 @@ indicate ECP availability and allowed delegations for a specific session.
 ```json
 {
     "id": "checkout_abc123",
-    "status": "open",
+    "status": "incomplete",
     "continue_url": "https://merchant.example.com/checkout/abc123",
     "ucp": {
         "version": "{{ ucp_version }}",
@@ -1145,7 +1145,7 @@ new data with existing state.
 
 **Example Success Response:**
 
-<!-- ucp:example schema=shopping/checkout op=read direction=response extract=$.result.checkout.payment target=$.payment -->
+<!-- ucp:example schema=shopping/checkout op=complete direction=request extract=$.result.checkout.payment target=$.payment -->
 ```json
 {
     "jsonrpc": "2.0",
@@ -1209,7 +1209,7 @@ new data with existing state.
     solely on the message.
 2. **Auth:** host performs User Authorization via the Payment Handler.
 3. **AP2 Integration (Optional):** If `ucp.ap2_mandate` is active (see
-    **[AP2 extension](https://ap2-extension.org/)**), the host generates the
+    **[AP2 extension](../../payment/extensions/ap2-mandates.md)**), the host generates the
     `payment_mandate` here using trusted user interface.
 
 ## Fulfillment Extension
@@ -1303,6 +1303,7 @@ method.
                     {
                         "id": "method_1",
                         "type": "shipping",
+                        "line_item_ids": ["li_1"],
                         "selected_destination_id": "address_123",
                         "destinations": [
                             {
@@ -1350,6 +1351,7 @@ rather than attempting to merge the new data with existing state.
                     {
                         "id": "method_1",
                         "type": "shipping",
+                        "line_item_ids": ["li_1"],
                         "selected_destination_id": "address_789",
                         "destinations": [
                             {
@@ -1422,7 +1424,7 @@ to send `ec.window.open_request` when the buyer activates a link. When delegated
 
 **Embedded Checkout responsibilities**:
 
-- **MUST** send `ec.window.open_request` when the buyer activates a link
+- **MUST** send `ec.window.open_request` when the buyer activates an HTTPS link
     presented by the business
 
 **Host responsibilities**:
@@ -1455,7 +1457,7 @@ Requests the host to handle a link activated by the buyer within the checkout.
 - **Direction:** Embedded Checkout → Host
 - **Type:** Request
 - **Payload:**
-    - `url` (string, uri, **REQUIRED**): The URL of the resource to present.
+    - `url` (string, HTTPS URL, **REQUIRED**): The URL of the resource to present.
 
 **Example Message:**
 
@@ -1572,15 +1574,15 @@ confirmation details.
 Represents a specific method of payment (e.g., a specific credit card, bank
 account, or wallet credential) available to the buyer.
 
-{{ schema_fields('payment_instrument', 'embedded-checkout') }}
+{{ schema_fields('payment_instrument_req', 'embedded-checkout') }}
 
 #### Selected Payment Instrument
 
-{{ extension_schema_fields('types/payment_instrument.json#/$defs/selected_payment_instrument', 'embedded-checkout') }}
+{{ extension_schema_fields('../common/types/payment_instrument.json#/$defs/selected_payment_instrument', 'embedded-checkout', direction='request') }}
 
 ### Card Payment Instrument
 
-{{ schema_fields('types/card_payment_instrument', 'embedded-checkout') }}
+{{ schema_fields('types/card_payment_instrument_req', 'embedded-checkout') }}
 
 ### Payment Credential
 

@@ -41,8 +41,9 @@ A valid search request MUST include at least one of: a `query` string,
 one or more `filters`, or an extension-defined input. When `query` is
 omitted, the request represents a browse operation — the business returns
 products matching the provided filters without text-relevance ranking.
-Extensions MAY define additional inputs (e.g., visual similarity,
-product references).
+Extensions MAY define additional inputs (e.g., visual similarity, or the
+product references defined by the
+[Catalog Recommendations](../extensions/recommendations.md) extension).
 
 Implementations MUST validate that incoming requests contain at least one
 recognized input and SHOULD reject empty or invalid requests with an
@@ -63,16 +64,19 @@ merchants MAY support additional custom filters via `additionalProperties`.
 
 ## Pagination
 
-Cursor-based pagination for list operations. Cursors are opaque strings
-that implementations MAY encode as stateless keyset tokens.
+Cursor-based pagination for list operations. Cursors are opaque strings. A
+Business **MAY** encode them as stateless keyset tokens.
 
 ### Page Size
 
-The `limit` parameter is a requested page size, not a guaranteed count.
-Implementations SHOULD accept a page size of at least 10. When the
-requested limit exceeds the implementation's maximum, implementations
-MAY clamp to their maximum silently — returning fewer results without
-error. Clients MUST NOT assume the response size equals the requested limit.
+The `limit` parameter is a requested page size, not a guaranteed result
+count. When `limit` is omitted, the Business **MUST** apply a default page
+size. A default of 10 is **RECOMMENDED**, but the Business **MAY** choose
+another value.
+
+The Business **MAY** return fewer results than the requested or default page
+size, including when enforcing its maximum page size. A Platform **MUST NOT**
+assume that the response count equals either value.
 
 ### Pagination Request
 

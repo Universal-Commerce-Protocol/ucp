@@ -53,7 +53,7 @@ Businesses advertise MCP transport availability through their UCP profile at
       "dev.ucp.shopping.fulfillment": [
         {
           "version": "{{ ucp_version }}",
-          "spec": "https://ucp.dev/{{ ucp_version }}/specification/fulfillment",
+          "spec": "https://ucp.dev/{{ ucp_version }}/specification/shopping/extensions/fulfillment",
           "schema": "https://ucp.dev/{{ ucp_version }}/schemas/shopping/fulfillment.json",
           "extends": "dev.ucp.shopping.checkout"
         }
@@ -67,7 +67,7 @@ Businesses advertise MCP transport availability through their UCP profile at
           "spec": "https://example.vendor.com/specs/delegate-payment",
           "schema": "https://example.vendor.com/schemas/delegate-payment-config.json",
           "available_instruments": [
-            {"type": "card", "constraints": {"brands": ["visa", "mastercard"]}}
+            {"type": "card", "constraints": {"properties": {"brand": {"enum": ["visa", "mastercard"]}}}}
           ],
           "config": {}
         }
@@ -111,7 +111,7 @@ additional metadata fields.
 
 ## Tools
 
-UCP Capabilities map 1:1 to MCP Tools.
+In an MCP binding, each exposed UCP operation maps to one MCP tool.
 
 ### Identifier Pattern
 
@@ -141,10 +141,10 @@ Maps to the [Create Checkout](index.md#create-checkout) operation.
 * `checkout` ([Checkout](index.md#create-checkout)): **Required**. Contains
     the initial checkout session data and optional extensions.
     * Extensions (Optional):
-        * `dev.ucp.shopping.buyer_consent`: [Buyer Consent](../../buyer-consent.md)
-        * `dev.ucp.shopping.fulfillment`: [Fulfillment](../../fulfillment.md)
-        * `dev.ucp.shopping.discount`: [Discount](../../discount.md)
-        * `dev.ucp.shopping.ap2_mandate`: [AP2 Mandates](../../ap2-mandates.md)
+        * `dev.ucp.shopping.buyer_consent`: [Buyer Consent](../extensions/buyer-consent.md)
+        * `dev.ucp.shopping.fulfillment`: [Fulfillment](../extensions/fulfillment.md)
+        * `dev.ucp.shopping.discount`: [Discount](../extensions/discount.md)
+        * `dev.ucp.common.payment.ap2_mandate`: [AP2 Mandates](../../payment/extensions/ap2-mandates.md)
 
 #### Output Schema
 
@@ -296,7 +296,7 @@ Maps to the [Create Checkout](index.md#create-checkout) operation.
                       {
                         "id": "standard",
                         "title": "Standard Shipping",
-                        "description": "Arrives in 5-7 business days",
+                        "description": { "plain": "Arrives in 5-7 business days" },
                         "totals": [
                           {
                             "type": "total",
@@ -307,7 +307,7 @@ Maps to the [Create Checkout](index.md#create-checkout) operation.
                       {
                         "id": "express",
                         "title": "Express Shipping",
-                        "description": "Arrives in 2-3 business days",
+                        "description": { "plain": "Arrives in 2-3 business days" },
                         "totals": [
                           {
                             "type": "total",
@@ -355,7 +355,7 @@ Maps to the [Create Checkout](index.md#create-checkout) operation.
       "id": 1,
       "result": {
         "structuredContent": {
-          "ucp": { "version": "2026-01-11", "status": "error" },
+          "ucp": { "version": "{{ ucp_version }}", "status": "error" },
           "messages": [
             {
               "type": "error",
@@ -395,16 +395,19 @@ Checkout is `complete_in_progress`. Duplicate requests remain subject to
 new `update_checkout` request in that state, it **MUST** leave the Checkout
 unchanged and return the current Checkout with a recoverable error Message.
 
+For identity-linked business-populated response values, see
+[Business-Populated Response Values](../../common/identity-linking/index.md#business-populated-response-values).
+
 #### Input Schema
 
 * `id` (String): **Required**. The ID of the checkout session to update.
 * `checkout` ([Checkout](index.md#update-checkout)): **Required**.
     Contains the updated checkout session data.
     * Extensions (Optional):
-        * `dev.ucp.shopping.buyer_consent`: [Buyer Consent](../../buyer-consent.md)
-        * `dev.ucp.shopping.fulfillment`: [Fulfillment](../../fulfillment.md)
-        * `dev.ucp.shopping.discount`: [Discount](../../discount.md)
-        * `dev.ucp.shopping.ap2_mandate`: [AP2 Mandates](../../ap2-mandates.md)
+        * `dev.ucp.shopping.buyer_consent`: [Buyer Consent](../extensions/buyer-consent.md)
+        * `dev.ucp.shopping.fulfillment`: [Fulfillment](../extensions/fulfillment.md)
+        * `dev.ucp.shopping.discount`: [Discount](../extensions/discount.md)
+        * `dev.ucp.common.payment.ap2_mandate`: [AP2 Mandates](../../payment/extensions/ap2-mandates.md)
 
 #### Output Schema
 
@@ -555,7 +558,7 @@ unchanged and return the current Checkout with a recoverable error Message.
                       {
                         "id": "standard",
                         "title": "Standard Shipping",
-                        "description": "Arrives in 5-7 business days",
+                        "description": { "plain": "Arrives in 5-7 business days" },
                         "totals": [
                           {
                             "type": "total",
@@ -566,7 +569,7 @@ unchanged and return the current Checkout with a recoverable error Message.
                       {
                         "id": "express",
                         "title": "Express Shipping",
-                        "description": "Arrives in 2-3 business days",
+                        "description": { "plain": "Arrives in 2-3 business days" },
                         "totals": [
                           {
                             "type": "total",
@@ -615,6 +618,9 @@ Maps to the [Complete Checkout](index.md#complete-checkout) operation.
 * `id` (String): **Required**. The ID of the checkout session.
 * `checkout` ([Checkout](index.md#complete-checkout)): **Required**.
     Contains payment credentials and other finalization data to execute the transaction.
+    * Extensions (Optional):
+        * `dev.ucp.shopping.buyer_consent`: [Buyer Consent](../extensions/buyer-consent.md)
+        * `dev.ucp.common.payment.ap2_mandate`: [AP2 Mandates](../../payment/extensions/ap2-mandates.md)
 
 #### Output Schema
 
@@ -713,7 +719,7 @@ JSON-RPC `result` with `structuredContent` containing the UCP envelope and `mess
   "id": 1,
   "result": {
     "structuredContent": {
-      "ucp": { "version": "2026-01-11", "status": "error" },
+      "ucp": { "version": "{{ ucp_version }}", "status": "error" },
       "messages": [
         {
           "type": "error",

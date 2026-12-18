@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# cspell:ignore shema directon
+# cspell:ignore shema directon skiped
 """Contract conformance tests for validate_examples.py.
 
 Each test asserts one claim from the contract documented in
@@ -10,8 +10,8 @@ broke.
 
 Two layers of testing exist for the validator:
 
-  - **The doc corpus is the integration test.** All 268 ```json blocks
-    across 39 spec docs are validated on every CI run. This proves
+  - **The doc corpus is the integration test.** All annotated ```json
+    blocks across the spec docs are validated on every CI run. This proves
     real-world examples conform to the contract.
 
   - **This file is the unit test layer.** It proves the contract is
@@ -31,6 +31,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 # Import the validator module under test
 sys.path.insert(0, str(Path(__file__).parent))
@@ -168,6 +169,167 @@ def test_layer1_to_layer2() -> None:
 # -----------------------------------------------------------
 
 
+def test_handler_version_templates() -> None:
+  """Provider declarations use configured dates, not the UCP placeholder."""
+  raw = json.dumps(
+    {
+      "google": {
+        "version": "{{ gpay_handler_version }}",
+        "spec": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/",
+        "schema": (
+          "https://pay.google.com/gp/p/ucp/"
+          "{{ gpay_handler_version }}/schemas/config.json"
+        ),
+      },
+      "shop": {
+        "version": "{{ shop_pay_handler_version }}",
+        "spec": (
+          "https://shopify.dev/ucp/shop-pay-handler/"
+          "{{ shop_pay_handler_version }}/spec.md"
+        ),
+        "schema": (
+          "https://shopify.dev/ucp/shop-pay-handler/"
+          "{{ shop_pay_handler_version }}/schema.json"
+        ),
+      },
+      "ucp": "{{ ucp_version }}",
+      "unknown": "{{ other_var }}",
+    }
+  )
+  with tempfile.TemporaryDirectory() as directory:
+    config = Path(directory) / "mkdocs.yml"
+    for google, shop in (
+      ("2030-01-23", "2031-04-08"),
+      ("2032-02-29", "2031-04-08"),
+    ):
+      config.write_text(
+        'extra:\n  ucp_version: "draft"\n'
+        f'  gpay_handler_version: "{google}" # provider release\n'
+        f"  shop_pay_handler_version: '{shop}'\n"
+        "theme:\n  name: material\n",
+        encoding="utf-8",
+      )
+      result = json.loads(v.expand_templates(raw, config))
+      for provider, version in (("google", google), ("shop", shop)):
+        declaration = result[provider]
+        _check(
+          f"handler_template[{provider},{version}]",
+          declaration["version"] == version
+          and f"/{version}/" in declaration["spec"]
+          and f"/{version}/" in declaration["schema"],
+          repr(declaration),
+        )
+      _check(
+        "handler_templates_keep_ucp_independent",
+        result["ucp"] == v.UCP_VERSION_PLACEHOLDER,
+      )
+      _check(
+        "handler_templates_keep_unknown_literal",
+        result["unknown"] == "{{ other_var }}",
+      )
+
+    invalid_configs = {
+      "missing": "extra:\n  ucp_version: draft\n",
+      "outside_extra": 'theme:\n  gpay_handler_version: "2030-01-23"\n',
+      "nested": 'extra:\n  nested:\n    gpay_handler_version: "2030-01-23"\n',
+      "not_a_date": 'extra:\n  gpay_handler_version: "draft"\n',
+      "invalid_calendar_date": 'extra:\n  gpay_handler_version: "2030-02-30"\n',
+      "unquoted": "extra:\n  gpay_handler_version: 2030-01-23\n",
+      "duplicate": (
+        'extra:\n  gpay_handler_version: "2030-01-23"\n'
+        '  gpay_handler_version: "2031-01-23"\n'
+      ),
+    }
+    for name, text in invalid_configs.items():
+      config.write_text(text, encoding="utf-8")
+      try:
+        v.expand_templates('"{{ gpay_handler_version }}"', config)
+        rejected = False
+      except ValueError:
+        rejected = True
+      _check(f"handler_template_rejects[{name}]", rejected)
+
+    config.unlink()
+    _check(
+      "non_handler_templates_need_no_config",
+      v.expand_templates('"{{ ucp_version }}"', config)
+      == json.dumps(v.UCP_VERSION_PLACEHOLDER),
+    )
+
+  block = {
+    "file": "example.md",
+    "line": 1,
+    "content": '{"version": "{{ gpay_handler_version }}"}',
+    "annotation": v.parse_annotation("schema=profile"),
+  }
+  for error in (
+    ValueError("invalid date"),
+    FileNotFoundError("missing config"),
+  ):
+    with patch.object(v, "_handler_version", side_effect=error):
+      result = v.process_block(block, Path(), Path())
+    _check(
+      f"handler_config_error_reported[{type(error).__name__}]",
+      result.status == "error" and "invalid version template" in result.message,
+      result.message,
+    )
+
+
+def test_text_reduction_preserves_strings() -> None:
+  """Authoring conveniences only transform text outside JSON strings."""
+  values = [
+    "Size [...] guide",
+    "Notes {...}",
+    'Quoted "[...]" and // text',
+    "Path " + "\\" * 2 + " // not a comment",
+  ]
+  values.extend("Path " + "\\" * count for count in range(1, 5))
+  for index, value in enumerate(values):
+    payload = {"title": value, "url": "https://example.com/help"}
+    raw = json.dumps(payload)
+    for transform in (v.strip_line_comments, v.lower_ellipsis_to_sentinels):
+      _check(
+        f"{transform.__name__}_preserves_string[{index}]",
+        transform(raw) == raw,
+      )
+    try:
+      parsed = v.parse_example(raw + " // author note\n")
+      ok, detail = parsed == payload, repr(parsed)
+    except json.JSONDecodeError as error:
+      ok, detail = False, str(error)
+    _check(f"parse_preserves_string[{index}]", ok, detail)
+
+  raw = (
+    '{"title": "[...] {...}", "items": [ ... ], // note\n "details": { ... }}'
+  )
+  try:
+    parsed = v.parse_example(raw)
+    ok = parsed == {
+      "title": "[...] {...}",
+      "items": ["..."],
+      "details": {"...": "..."},
+    }
+    detail = repr(parsed)
+  except json.JSONDecodeError as error:
+    ok, detail = False, str(error)
+  _check("strings_and_authoring_syntax_compose", ok, detail)
+
+  for raw in (
+    '{"title": "unterminated // note}',
+    '{"title": "line\nbreak"}',
+    '{"title": "bad\\q"}',
+    '{"title": "text",}',
+    '{"title": "text" /* note */}',
+    '{"items": [1, ..., 2]}',
+  ):
+    try:
+      v.parse_example(raw)
+      rejected = False
+    except json.JSONDecodeError:
+      rejected = True
+    _check(f"invalid_json_still_rejected[{raw!r}]", rejected)
+
+
 def test_parse_example_keeps_sentinels() -> None:
   """parse_example returns the parsed tree with sentinels intact.
 
@@ -261,6 +423,29 @@ def test_annotation_parsing() -> None:
   )
 
   # Unknown attribute key rejected via reserved _error
+  # skip must be a whole word. Each typo below carries a valid reason=, so
+  # only a whole-word check can reject them — a reason-only guard cannot.
+  for typo in (
+    'skiped reason="oops"',
+    'skip_the_check reason="oops"',
+    'skipping validation reason="oops"',
+  ):
+    ann = v.parse_annotation(typo)
+    _check(
+      f"annotation_skip_typo_with_reason_not_skipped[{typo}]",
+      ann.get("skip") is None,
+      f"got {ann!r}",
+    )
+
+  # A bare or empty reason= is not auditable and must not skip.
+  for bad in ("skip", 'skip reason=""'):
+    ann = v.parse_annotation(bad)
+    _check(
+      f"annotation_skip_missing_reason_rejected[{bad}]",
+      ann.get("_error") is not None and ann.get("skip") is None,
+      f"got {ann!r}",
+    )
+
   ann = v.parse_annotation("shema=foo")  # typo
   _check(
     "annotation_unknown_key_rejected",
@@ -374,6 +559,270 @@ def test_extract_blocks() -> None:
     "extract_unannotated_block_yielded_with_no_annotation",
     len(blocks) == 1 and blocks[0]["annotation"] is None,
     f"got {blocks!r}",
+  )
+
+  # Attributes after the language do not hide a json fence
+  md = "```json {.yaml .no-copy}\n{}\n```\n"
+  blocks = v.extract_blocks(_write_md(md))
+  _check(
+    "extract_json_fence_with_attributes_yielded",
+    len(blocks) == 1 and blocks[0]["annotation"] is None,
+    f"got {blocks!r}",
+  )
+
+  # ...and the fence's close is not read as the opening of a new fence,
+  # which would swallow the block that follows
+  md = (
+    '<!-- ucp:example skip reason="x" -->\n'
+    "```json {.yaml .no-copy}\n{}\n```\n"
+    "\n"
+    "<!-- ucp:example schema=foo -->\n"
+    "```json\n{}\n```\n"
+  )
+  blocks = v.extract_blocks(_write_md(md))
+  _check(
+    "extract_block_after_attribute_fence_yielded",
+    len(blocks) == 2
+    and blocks[0]["annotation"].get("skip") is True
+    and blocks[1]["annotation"]["schema"] == "foo",
+    f"got {blocks!r}",
+  )
+
+  # Attributes on a non-json fence leave it a non-json fence
+  md = (
+    "```text {.no-copy}\n"
+    "<!-- ucp:example schema=ignored -->\n"
+    "```\n"
+    "\n"
+    '<!-- ucp:example skip reason="x" -->\n'
+    "```json\n{}\n```\n"
+  )
+  blocks = v.extract_blocks(_write_md(md))
+  _check(
+    "extract_annotation_inside_attribute_fence_ignored",
+    len(blocks) == 1 and blocks[0]["annotation"].get("skip") is True,
+    f"got {blocks!r}",
+  )
+
+  # A line that starts with an inline code span is prose, not a fence
+  md = (
+    "```x``` is an inline code span.\n"
+    "\n"
+    '<!-- ucp:example skip reason="x" -->\n'
+    "```json\n{}\n```\n"
+  )
+  blocks = v.extract_blocks(_write_md(md))
+  _check(
+    "extract_inline_code_span_line_is_not_a_fence",
+    len(blocks) == 1 and blocks[0]["annotation"].get("skip") is True,
+    f"got {blocks!r}",
+  )
+
+
+def test_reads_are_utf8() -> None:
+  """Docs are UTF-8 whatever the locale of the machine reading them."""
+  with tempfile.TemporaryDirectory() as td:
+    path = Path(td) / "doc.md"
+    # Written as bytes on purpose: this is what is in the repository, and it
+    # must be read the same way on a machine whose locale is not UTF-8.
+    path.write_bytes(
+      (
+        "<!-- ucp:example schema=foo -->\n```json\n"
+        '{"note": "an em dash \u2014 and a quote \u201cx\u201d"}\n'
+        "```\n"
+      ).encode()
+    )
+    try:
+      blocks = v.extract_blocks(path)
+      ok = len(blocks) == 1 and "\u2014" in blocks[0]["content"]
+      detail = f"got {blocks!r}"
+    except UnicodeDecodeError as error:
+      ok, detail = False, f"read with the locale encoding: {error}"
+  _check("extract_blocks_reads_utf8", ok, detail)
+
+
+def test_missing_binary_says_how_to_install() -> None:
+  """A missing ucp-schema is an install instruction, not a traceback."""
+  original = v.subprocess.run
+
+  def absent(*args, **kwargs):
+    raise FileNotFoundError(2, "No such file or directory")
+
+  v.subprocess.run = absent
+  try:
+    v.run_ucp_schema(["resolve", "x"], capture_output=True, text=True)
+    ok, detail = False, "no error raised"
+  except RuntimeError as error:
+    ok = "cargo install ucp-schema" in str(error)
+    detail = f"got {error!r}"
+  except FileNotFoundError as error:
+    ok, detail = False, f"raw FileNotFoundError reached the caller: {error}"
+  finally:
+    v.subprocess.run = original
+  _check("missing_ucp_schema_explains_itself", ok, detail)
+
+
+# -----------------------------------------------------------
+# Coverage walker
+# -----------------------------------------------------------
+
+
+def test_required_anyof_coverage() -> None:
+  """Authored keys satisfy one required-key alternative per anyOf layer."""
+  source_alternatives = {
+    "type": "object",
+    "anyOf": [
+      {"required": ["line_items"]},
+      {"required": ["cart_id"]},
+    ],
+  }
+  for name, example, expected in (
+    ("inline", {"line_items": []}, True),
+    ("cart", {"cart_id": "cart_123"}, True),
+    ("neither", {"buyer": {}}, False),
+    ("both", {"line_items": [], "cart_id": "cart_123"}, True),
+    ("elided_inline", {"line_items": "..."}, True),
+  ):
+    errors = v.check_coverage(example, source_alternatives)
+    _check(
+      f"coverage_required_anyof[{name}]",
+      bool(errors) is not expected,
+      f"got {errors!r}",
+    )
+
+  neutral = {
+    "type": "object",
+    "anyOf": [{}, {"required": ["line_items"]}],
+  }
+  _check(
+    "coverage_required_anyof_neutral_branch",
+    not v.check_coverage({}, neutral),
+  )
+  true_neutral = {
+    "type": "object",
+    "anyOf": [True, {"required": ["line_items"]}],
+  }
+  _check(
+    "coverage_required_anyof_true_branch_is_neutral",
+    not v.check_coverage({}, true_neutral),
+  )
+  false_alternative = {
+    "type": "object",
+    "anyOf": [False, {"required": ["line_items"]}],
+  }
+  _check(
+    "coverage_required_anyof_false_branch_rejects_neither",
+    bool(v.check_coverage({}, false_alternative)),
+  )
+  _check(
+    "coverage_required_anyof_false_branch_accepts_inline",
+    not v.check_coverage({"line_items": []}, false_alternative),
+  )
+
+  pure_alternatives = {
+    "anyOf": [
+      {"required": ["line_items"]},
+      {"required": ["cart_id"]},
+    ],
+  }
+  _check(
+    "coverage_required_pure_anyof_rejects_neither",
+    bool(v.check_coverage({}, pure_alternatives)),
+  )
+  _check(
+    "coverage_required_pure_anyof_accepts_either",
+    not v.check_coverage({"cart_id": "cart_123"}, pure_alternatives),
+  )
+
+  layered = {
+    "allOf": [
+      {
+        "anyOf": [
+          {"required": ["line_items"]},
+          {"required": ["cart_id"]},
+        ]
+      }
+    ],
+  }
+  _check(
+    "coverage_required_anyof_in_allof_layer",
+    bool(v.check_coverage({"buyer": {}}, layered)),
+  )
+  _check(
+    "coverage_required_anyof_in_allof_layer_satisfied",
+    not v.check_coverage({"cart_id": "cart_123"}, layered),
+  )
+
+
+def test_nested_allof_coverage() -> None:
+  """Required fields and child schemas survive nested allOf composition."""
+  schema = {
+    "required": ["child"],
+    "properties": {
+      "child": {"type": "object", "required": ["id"]},
+    },
+    "anyOf": [{"required": ["line_items"]}, {"required": ["cart_id"]}],
+  }
+  for depth in range(3):
+    complete = {"child": {"id": "c1"}, "cart_id": "cart_1"}
+    for name, example, expected in (
+      ("complete", complete, True),
+      ("missing_child", {"cart_id": "cart_1"}, False),
+      ("missing_child_id", {"child": {}, "cart_id": "cart_1"}, False),
+      ("missing_alternative", {"child": {"id": "c1"}}, False),
+      ("elided_child", {"child": "...", "cart_id": "cart_1"}, True),
+    ):
+      errors = v.check_coverage(example, schema)
+      _check(
+        f"nested_allof_coverage[{depth}/{name}]",
+        bool(errors) is not expected,
+        f"got {errors!r}",
+      )
+    schema = {"allOf": [schema]}
+
+  _check(
+    "nested_allof_required_only",
+    bool(v.check_coverage({}, {"allOf": [{"required": ["id"]}]})),
+  )
+
+
+def test_nested_allof_scaffold_coverage() -> None:
+  """Scaffolds cannot hide missing inherited fields in a real composition."""
+  if not _has_ucp_schema():
+    _check("nested_allof_scaffold_coverage", False, "ucp-schema not on PATH")
+    return
+  seed = v.load_scaffold(
+    "shopping/purchase_options", "response", "get_product", _SCAFFOLDS_DIR
+  )
+  for field in (None, "id", "title", "price_range", "variants"):
+    payload = json.loads(json.dumps(seed))
+    if field:
+      del payload["product"][field]
+    result = _process(
+      "<!-- ucp:example schema=shopping/purchase_options "
+      "def=get_product_response op=get_product -->\n"
+      f"```json\n{json.dumps(payload)}\n```\n"
+    )
+    _check(
+      f"nested_allof_scaffold[{field or 'complete'}]",
+      result.status == "ok"
+      if field is None
+      else result.status == "fail"
+      and f'coverage: $.product: missing required field "{field}"'
+      in result.message,
+      f"got {result.status}: {result.message}",
+    )
+
+  seed["product"]["title"] = "..."
+  result = _process(
+    "<!-- ucp:example schema=shopping/purchase_options "
+    "def=get_product_response op=get_product -->\n"
+    f"```json\n{json.dumps(seed)}\n```\n"
+  )
+  _check(
+    "nested_allof_scaffold_elided_field",
+    result.status == "ok",
+    f"got {result.status}: {result.message}",
   )
 
 
@@ -556,6 +1005,37 @@ def test_process_block_integration() -> None:
     f"got {result.status}: {result.message}",
   )
 
+  # When extract= ends with target=, values shown next to the target are
+  # validated too, while the rest of the fragment still comes from the scaffold.
+  sibling_md = (
+    "<!-- ucp:example schema=profile def=business_schema extract=$.ucp.payment_handlers target=$.ucp.payment_handlers -->\n"  # noqa: E501
+    '```json\n{ "ucp": { "version": VERSION, "payment_handlers": { "com.example.handler": [{ "id": "h1", "version": "{{ ucp_version }}" }] }, "...": "..." } }\n```\n'  # noqa: E501
+  )
+  result = _process(sibling_md.replace("VERSION", '"2026-13"'))
+  _check(
+    "process_extract_target_invalid_sibling_fails",
+    result.status == "fail" and "/ucp/version" in result.message,
+    f"got {result.status}: {result.message}",
+  )
+  result = _process(sibling_md.replace("VERSION", '"{{ ucp_version }}"'))
+  _check(
+    "process_extract_target_valid_sibling_fragment_ok",
+    result.status == "ok",
+    f"got {result.status}: {result.message}",
+  )
+
+  # def= without target= still validates only the extracted subtree.
+  md = (
+    "<!-- ucp:example schema=common/identity_linking def=scope_policy extract=$.policy -->\n"  # noqa: E501
+    '```json\n{ "note": 42, "policy": { "description": { "plain": "Manage orders" } } }\n```\n'  # noqa: E501
+  )
+  result = _process(md)
+  _check(
+    "process_extract_def_without_target_ignores_siblings",
+    result.status == "ok",
+    f"got {result.status}: {result.message}",
+  )
+
   # Missing extract= path is a hard annotation/runtime error, not skip/fail.
   md = (
     "<!-- ucp:example schema=profile def=business_schema extract=$.missing target=$.ucp.payment_handlers -->\n"  # noqa: E501
@@ -581,17 +1061,376 @@ def test_process_block_integration() -> None:
     f"got {result.status}: {result.message}",
   )
 
-  # Empty body trivially valid
+  # Only no-body read/cancel requests retain the empty-body shortcut.
+  for op in ("read", "cancel"):
+    md = (
+      "<!-- ucp:example schema=shopping/checkout "
+      f"op={op} direction=request -->\n"
+      "```json\n{}\n```\n"
+    )
+    result = _process(md)
+    _check(
+      f"process_empty_no_body_request_ok[{op}]",
+      result.status == "ok",
+      f"got {result.status}: {result.message}",
+    )
+
+  # Responses are authored payloads, even when empty, and must not bypass
+  # coverage merely because a scaffold could fill the missing fields.
   md = (
-    "<!-- ucp:example schema=shopping/checkout op=cancel direction=request -->\n"  # noqa: E501
+    "<!-- ucp:example schema=shopping/checkout op=read direction=response -->\n"
     "```json\n{}\n```\n"
   )
   result = _process(md)
   _check(
-    "process_empty_body_ok",
+    "process_empty_response_not_blindly_accepted",
+    result.status == "fail" and "coverage:" in result.message,
+    f"got {result.status}: {result.message}",
+  )
+
+  # Explicit def=/target= validation is never hidden by the request shortcut.
+  scoped_examples = (
+    (
+      "def",
+      "schema=shopping/cart def=checkout op=read direction=request",
+    ),
+    (
+      "target",
+      "schema=shopping/checkout target=$.line_items op=read direction=request",
+    ),
+  )
+  for scope, annotation in scoped_examples:
+    result = _process(
+      f"<!-- ucp:example {annotation} -->\n```json\n{{}}\n```\n"
+    )
+    _check(
+      f"process_empty_explicit_{scope}_not_shortcut",
+      result.status != "ok",
+      f"got {result.status}: {result.message}",
+    )
+
+
+def test_extension_validation() -> None:
+  """Fields an extension adds are validated against that extension.
+
+  Capability schemas are open, so a checkout example carrying
+  `fulfillment` passes the checkout schema whatever `fulfillment`
+  contains. The validator must also check it against the fulfillment
+  extension's composition of checkout.
+  """
+  capabilities, extensions = v.load_extensions(_SCHEMA_BASE)
+  checkout_exts = dict(extensions.get("dev.ucp.shopping.checkout", []))
+  _check(
+    "extensions_index_capability_path",
+    capabilities.get("dev.ucp.shopping.checkout") == "shopping/checkout",
+    f"got {capabilities.get('dev.ucp.shopping.checkout')!r}",
+  )
+  _check(
+    "extensions_index_fulfillment_fields",
+    "fulfillment" in checkout_exts.get("shopping/fulfillment", ()),
+    f"got {sorted(checkout_exts)}",
+  )
+  _check(
+    "extensions_index_excludes_capability_itself",
+    "shopping/checkout" not in checkout_exts,
+  )
+
+  if not _has_ucp_schema():
+    _check(
+      "extension_validation_integration",
+      False,
+      "SKIPPED: ucp-schema binary not on PATH",
+    )
+    return
+
+  def option(description: str) -> str:
+    return (
+      "<!-- ucp:example schema=shopping/checkout op=read target=$.fulfillment -->\n"  # noqa: E501
+      "```json\n"
+      '{ "methods": [ { "id": "m1", "type": "shipping", "line_item_ids": ["li_1"], '  # noqa: E501
+      '"groups": [ { "id": "g1", "line_item_ids": ["li_1"], "options": [ '
+      f'{{ "id": "o1", "title": "Standard", "description": {description}, '
+      '"totals": [ { "type": "total", "amount": 500 } ] } ] } ] } ] }\n'
+      "```\n"
+    )
+
+  result = _process(option('"Arrives soon"'))
+  _check(
+    "extension_field_type_error_fails",
+    result.status == "fail"
+    and "extension shopping/fulfillment:" in result.message
+    and "/description" in result.message,
+    f"got {result.status}: {result.message}",
+  )
+
+  result = _process(option('{ "plain": "Arrives soon" }'))
+  _check(
+    "extension_field_valid_ok",
     result.status == "ok",
     f"got {result.status}: {result.message}",
   )
+
+  md = (
+    "<!-- ucp:example schema=shopping/checkout op=read target=$.fulfillment -->\n"  # noqa: E501
+    '```json\n{ "methods": [ { "id": "m1", "type": "shipping" } ] }\n```\n'
+  )
+  result = _process(md)
+  _check(
+    "extension_missing_required_fails",
+    result.status == "fail" and '"line_item_ids"' in result.message,
+    f"got {result.status}: {result.message}",
+  )
+
+  md = (
+    "<!-- ucp:example schema=shopping/checkout op=read target=$.fulfillment -->\n"  # noqa: E501
+    "```json\n"
+    '{ "methods": [ { "id": "m1", "type": "shipping", "line_item_ids": ["li_1"], "groups": [ ... ] } ] }\n'  # noqa: E501
+    "```\n"
+  )
+  result = _process(md)
+  _check(
+    "extension_elided_paths_suppressed",
+    result.status == "ok",
+    f"got {result.status}: {result.message}",
+  )
+
+
+def test_checkout_item_source_process_block() -> None:
+  """Authored checkout create examples provide an item source before merge."""
+  if not _has_ucp_schema():
+    _check(
+      "checkout_item_source_process_block",
+      False,
+      "SKIPPED: ucp-schema binary not on PATH",
+    )
+    return
+
+  annotations = (
+    "schema=shopping/checkout op=create direction=request",
+    "schema=shopping/cart def=checkout op=create direction=request",
+  )
+  examples = (
+    ("buyer_only", '{"buyer": {"email": "buyer@example.com"}}', False),
+    ("empty", "{}", False),
+    ("cart_only", '{"cart_id": "cart_abc123"}', True),
+    ("inline", '{"line_items": []}', True),
+    (
+      "both",
+      '{"cart_id": "cart_abc123", "line_items": []}',
+      True,
+    ),
+    ("elided_source", '{"line_items": "..."}', True),
+  )
+  for annotation in annotations:
+    schema_name = "cart_def" if "def=" in annotation else "base"
+    for example_name, payload, expected in examples:
+      md = f"<!-- ucp:example {annotation} -->\n```json\n{payload}\n```\n"
+      result = _process(md)
+      _check(
+        f"process_checkout_create_source[{schema_name}/{example_name}]",
+        (result.status == "ok") == expected,
+        f"got {result.status}: {result.message}",
+      )
+
+
+def test_checkout_item_source() -> None:
+  """Checkout owns the create-only line_items or cart_id requirement."""
+  if not _has_ucp_schema():
+    _check(
+      "checkout_item_source", False, "SKIPPED: ucp-schema binary not on PATH"
+    )
+    return
+
+  items = [{"item": {"id": "item_123"}, "quantity": 1}]
+  for schema_path, schema_def in (
+    ("shopping/checkout", None),
+    ("shopping/cart", "checkout"),
+  ):
+    resolved = v.resolve_schema(schema_path, "request", "create", _SCHEMA_BASE)
+    schema = resolved if schema_def is None else resolved["$defs"][schema_def]
+    body = schema if schema_def is None else schema["allOf"][0]
+    _check(
+      f"checkout_create_source_disjunction[{schema_path}]",
+      [branch.get("required", []) for branch in body.get("anyOf", [])]
+      == [["line_items"], ["cart_id"]],
+    )
+    # Validate complete resolved schemas directly, without process_block's
+    # empty-body shortcut or scaffold merge masking absent item sources.
+    for name, payload, expected in (
+      ("empty", {}, False),
+      ("buyer_only", {"buyer": {"email": "buyer@example.com"}}, False),
+      ("unknown_source_only", {"unknown_source": "source_123"}, False),
+      ("cart_id_only", {"cart_id": "cart_abc123"}, True),
+      ("inline_items", {"line_items": items}, True),
+      ("inline_empty_items", {"line_items": []}, True),
+      (
+        "legacy_empty_items",
+        {"cart_id": "cart_abc123", "line_items": []},
+        True,
+      ),
+      (
+        "overlapping_items",
+        {"cart_id": "cart_abc123", "line_items": items},
+        True,
+      ),
+      (
+        "extension_items",
+        {"line_items": items, "unknown_source": "source_123"},
+        True,
+      ),
+      ("null_items", {"cart_id": "cart_abc123", "line_items": None}, False),
+      ("non_array_items", {"cart_id": "cart_abc123", "line_items": {}}, False),
+      (
+        "malformed_item",
+        {"cart_id": "cart_abc123", "line_items": [None]},
+        False,
+      ),
+      ("null_cart_id", {"cart_id": None, "line_items": items}, False),
+      ("non_string_cart_id", {"cart_id": 123, "line_items": items}, False),
+    ):
+      valid, errors = v.validate_payload(
+        payload,
+        schema_path,
+        "request",
+        "create",
+        _SCHEMA_BASE,
+        schema_def=schema_def,
+      )
+      _check(
+        f"checkout_create[{schema_path}/{name}]",
+        valid == expected,
+        f"valid={valid}, errors={errors}",
+      )
+
+  complete = v.load_scaffold(
+    "shopping/checkout", "request", "complete", _SCAFFOLDS_DIR
+  )
+  assert complete is not None and set(complete) == {"payment"}
+  for op in ("create", "update", "complete", "read"):
+    base = v.resolve_schema("shopping/checkout", "request", op, _SCHEMA_BASE)
+    cart = v.resolve_schema("shopping/cart", "request", op, _SCHEMA_BASE)
+    for name, schema_path, schema_def, schema in (
+      ("base", "shopping/checkout", None, base),
+      ("cart_composed", "shopping/cart", "checkout", cart["$defs"]["checkout"]),
+    ):
+      bodies = [schema] if name == "base" else schema["allOf"]
+      body = bodies[0]
+      properties = body.get("properties", {})
+      required = body.get("required", [])
+      _check(
+        f"checkout_{op}_line_items_projection[{name}]",
+        ("line_items" in properties) == (op != "complete")
+        and ("line_items" in required) == (op in ("update", "read")),
+        f"properties={list(properties)}, required={required}",
+      )
+      _check(
+        f"checkout_{op}_cart_id_projection[{name}]",
+        ("cart_id" in properties) == (op == "create")
+        and any("cart_id" in b.get("properties", {}) for b in bodies)
+        == (op == "create"),
+      )
+      if op != "create":
+        _check(
+          f"checkout_{op}_source_unconstrained[{name}]",
+          all(
+            not b.get("required") and not b.get("properties")
+            for b in body.get("anyOf", [])
+          ),
+        )
+        # Read retains the shared schema's existing item requirement
+        # and line IDs; the new source branches must not add constraints.
+        op_items = [{"id": "line_123", **items[0]}] if op == "read" else items
+        for label, payload, expected in (
+          ("seed", complete if op == "complete" else {}, op == "complete"),
+          ("items", {"line_items": op_items}, op != "complete"),
+          ("cart_only", {"cart_id": "cart_abc123"}, False),
+        ):
+          valid, errors = v.validate_payload(
+            payload,
+            schema_path,
+            "request",
+            op,
+            _SCHEMA_BASE,
+            schema_def=schema_def,
+          )
+          _check(
+            f"checkout_{op}[{name}/{label}]",
+            valid == expected,
+            f"valid={valid}, errors={errors}",
+          )
+
+  for op in ("create", "update"):
+    cart = v.resolve_schema("shopping/cart", "request", op, _SCHEMA_BASE)
+    _check(
+      f"cart_{op}_line_items_required",
+      "line_items" in cart.get("required", []),
+    )
+    valid, errors = v.validate_payload(
+      {}, "shopping/cart", "request", op, _SCHEMA_BASE
+    )
+    _check(f"cart_{op}_missing_items_rejected", not valid, str(errors))
+
+  response = v.load_scaffold(
+    "shopping/checkout", "response", "read", _SCAFFOLDS_DIR
+  )
+  assert response is not None
+  for op in ("create", "read", "update", "complete", "cancel"):
+    base = v.resolve_schema("shopping/checkout", "response", op, _SCHEMA_BASE)
+    cart = v.resolve_schema("shopping/cart", "response", op, _SCHEMA_BASE)
+    for name, schema_path, schema_def, schema in (
+      ("base", "shopping/checkout", None, base),
+      ("cart_composed", "shopping/cart", "checkout", cart["$defs"]["checkout"]),
+    ):
+      body = schema if name == "base" else schema["allOf"][0]
+      bodies = [schema] if name == "base" else schema["allOf"]
+      _check(
+        f"checkout_{op}_response_cart_id_projection[{name}]",
+        all("cart_id" not in b.get("properties", {}) for b in bodies),
+      )
+      # Omitted contract fields remain tolerated as unknown extra properties.
+      for cart_id in ("cart_abc123", None, 123):
+        valid, errors = v.validate_payload(
+          {**response, "cart_id": cart_id},
+          schema_path,
+          "response",
+          op,
+          _SCHEMA_BASE,
+          schema_def=schema_def,
+        )
+        _check(
+          f"checkout_{op}_response_unknown_cart_id[{name}/{cart_id!r}]",
+          valid,
+          str(errors),
+        )
+      _check(
+        f"checkout_{op}_response_items_required[{name}]",
+        "line_items" in body.get("required", []),
+      )
+      valid, errors = v.validate_payload(
+        response,
+        schema_path,
+        "response",
+        op,
+        _SCHEMA_BASE,
+        schema_def=schema_def,
+      )
+      _check(f"checkout_{op}_response_seed_valid[{name}]", valid, str(errors))
+      missing_items = {
+        k: value for k, value in response.items() if k != "line_items"
+      }
+      valid, errors = v.validate_payload(
+        missing_items,
+        schema_path,
+        "response",
+        op,
+        _SCHEMA_BASE,
+        schema_def=schema_def,
+      )
+      _check(
+        f"checkout_{op}_response_missing_items_rejected[{name}]",
+        not valid,
+        str(errors),
+      )
 
 
 def test_resolve_schema_cache_key() -> None:
@@ -626,6 +1465,424 @@ def test_resolve_schema_cache_key() -> None:
     v._schema_cache.clear()
 
 
+def test_validate_payload_passes_def_flag() -> None:
+  """def= and extension validation pass --def against the source schema file.
+
+  Slicing a single entry out of a bundled schema's $defs strips sibling
+  embedded resources (such as hoisted cyclic schemas in Draft 2020-12
+  compound documents). Passing --def to `ucp-schema validate --schema`
+  keeps the enclosing $defs in scope.
+  """
+  original_run = v.run_ucp_schema
+  calls: list[list[str]] = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args)
+    if args[0] == "resolve":
+      payload = {
+        "name": "dev.ucp.shopping.checkout",
+        "type": "object",
+        "properties": {"id": {"type": "string"}},
+        "$defs": {"checkout": {"type": "object"}},
+      }
+      return v.subprocess.CompletedProcess(
+        args, 0, stdout=json.dumps(payload), stderr=""
+      )
+    return v.subprocess.CompletedProcess(
+      args, 0, stdout=json.dumps({"valid": True, "errors": []}), stderr=""
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    valid, errors = v.validate_payload(
+      {"id": "c1"},
+      "shopping/cart",
+      "request",
+      "create",
+      _SCHEMA_BASE,
+      schema_def="checkout",
+    )
+    _check("validate_payload_def_ok", valid and not errors, str(errors))
+    _check(
+      "validate_payload_def_uses_source_schema_and_flag",
+      len(calls) == 1
+      and calls[0][0] == "validate"
+      and "--schema" in calls[0]
+      and calls[0][calls[0].index("--schema") + 1]
+      == str(_SCHEMA_BASE / "shopping/cart.json")
+      and "--def" in calls[0]
+      and calls[0][calls[0].index("--def") + 1] == "checkout",
+      f"got {calls!r}",
+    )
+
+    calls.clear()
+    ext_failures = v.validate_extensions(
+      {"fulfillment": {}},
+      "shopping/checkout",
+      None,
+      {"name": "dev.ucp.shopping.checkout"},
+      "response",
+      "read",
+      _SCHEMA_BASE,
+    )
+    validate_calls = [c for c in calls if c[0] == "validate"]
+    _check("validate_extensions_def_ok", not ext_failures, str(ext_failures))
+    _check(
+      "validate_extensions_passes_capability_def_flag",
+      len(validate_calls) == 1
+      and validate_calls[0][validate_calls[0].index("--schema") + 1]
+      == str(_SCHEMA_BASE / "shopping/fulfillment.json")
+      and "--def" in validate_calls[0]
+      and validate_calls[0][validate_calls[0].index("--def") + 1]
+      == "dev.ucp.shopping.checkout",
+      f"got {calls!r}",
+    )
+  finally:
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+def test_parallel_validation_keeps_order_and_single_resolve() -> None:
+  """Concurrent blocks preserve document order and resolve once per key.
+
+  Block results are reassembled in document order, so a failing block must
+  still be reported at its authored position rather than at whatever time
+  a worker finished. Resolution is shared across workers, so N blocks that
+  name the same schema must still spawn exactly one resolve.
+  """
+  original_run = v.run_ucp_schema
+  resolve_calls: list[str] = []
+  import time
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    if args[0] == "resolve":
+      resolve_calls.append(args[1])
+      # Widen the miss window: without a per-key lock every worker that
+      # checked the cache before the first result landed resolves again.
+      time.sleep(0.05)
+      payload: dict = {"title": "Checkout", "type": "object"}
+      return v.subprocess.CompletedProcess(
+        args, 0, stdout=json.dumps(payload), stderr=""
+      )
+    return v.subprocess.CompletedProcess(
+      args, 0, stdout=json.dumps({"valid": True, "errors": []}), stderr=""
+    )
+
+  def block(line: int) -> dict:
+    return {
+      "file": "docs/specification/x.md",
+      "line": line,
+      "content": "{}",
+      "annotation": {
+        "schema": "shopping/checkout",
+        "direction": "response",
+        "op": "read",
+      },
+      "error": None,
+    }
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    import concurrent.futures
+
+    blocks = [block(line) for line in range(1, 17)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+      results = list(
+        pool.map(
+          lambda b: v.process_block(
+            b, Path("source/schemas"), Path("scaffolds")
+          ),
+          blocks,
+        )
+      )
+
+    _check(
+      "parallel_resolve_once_per_key",
+      len(resolve_calls) == 1,
+      f"resolve spawned {len(resolve_calls)} times",
+    )
+    _check(
+      "parallel_preserves_block_order",
+      [r.line for r in results] == [b["line"] for b in blocks]
+      and all(r.status == "ok" for r in results),
+      f"got {[r.status for r in results]}",
+    )
+  finally:
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+def test_schema_cache_independent_keys() -> None:
+  """Different cold keys enter the resolver before either one completes."""
+  import concurrent.futures
+  import threading
+
+  original_run = v.run_ucp_schema
+  first_started = threading.Event()
+  second_started = threading.Event()
+  release_first = threading.Event()
+  calls: list[str] = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args[1])
+    if args[1].endswith("first.json"):
+      first_started.set()
+      release_first.wait()
+    else:
+      second_started.set()
+    return v.subprocess.CompletedProcess(
+      args, 0, stdout='{"type": "object"}', stderr=""
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      first = pool.submit(
+        v.resolve_schema, "first", "response", "read", Path("source/schemas")
+      )
+      try:
+        _check("schema_cache_first_started", first_started.wait(timeout=10))
+        second = pool.submit(
+          v.resolve_schema, "second", "response", "read", Path("source/schemas")
+        )
+        _check(
+          "schema_cache_independent_keys_overlap",
+          second_started.wait(timeout=10),
+        )
+      finally:
+        release_first.set()
+      _check(
+        "schema_cache_independent_results", first.result() == second.result()
+      )
+    _check("schema_cache_independent_calls", len(calls) == 2)
+  finally:
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+def test_schema_cache_hit_during_other_resolve() -> None:
+  """Cached reads complete while a different key is still resolving."""
+  import concurrent.futures
+  import threading
+
+  original_run = v.run_ucp_schema
+  cold_started = threading.Event()
+  release_cold = threading.Event()
+  calls = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args[1])
+    if args[1].endswith("cold.json"):
+      cold_started.set()
+      release_cold.wait()
+    return v.subprocess.CompletedProcess(
+      args, 0, stdout='{"type": "object"}', stderr=""
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    base = Path("source/schemas")
+    cached = v.resolve_schema("warm", "response", "read", base)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      cold = pool.submit(v.resolve_schema, "cold", "response", "read", base)
+      try:
+        _check("schema_cache_cold_started", cold_started.wait(timeout=10))
+        hit = pool.submit(v.resolve_schema, "warm", "response", "read", base)
+        try:
+          _check(
+            "schema_cache_hit_not_blocked", hit.result(timeout=10) is cached
+          )
+        except concurrent.futures.TimeoutError:
+          _check("schema_cache_hit_not_blocked", False)
+      finally:
+        release_cold.set()
+      _check("schema_cache_cold_completed", cold.result() == cached)
+    _check("schema_cache_hit_no_extra_resolve", len(calls) == 2)
+  finally:
+    release_cold.set()
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+def test_schema_cache_failure_can_retry() -> None:
+  """Failed resolves neither cache an error nor leave the key blocked."""
+  original_run = v.run_ucp_schema
+  calls = []
+
+  def fake_run(args: list[str], **kwargs: object) -> object:
+    calls.append(args)
+    return v.subprocess.CompletedProcess(
+      args,
+      1 if len(calls) == 1 else 0,
+      stdout='{"type": "object"}',
+      stderr="failed",
+    )
+
+  v._schema_cache.clear()
+  v.run_ucp_schema = fake_run
+  try:
+    try:
+      v.resolve_schema("retry", "response", "read", Path("source/schemas"))
+      _check("schema_cache_error_propagates", False)
+    except RuntimeError as error:
+      _check("schema_cache_error_propagates", "failed" in str(error))
+    result = v.resolve_schema(
+      "retry", "response", "read", Path("source/schemas")
+    )
+    _check(
+      "schema_cache_failure_retry",
+      result == {"type": "object"} and len(calls) == 2,
+    )
+    v.resolve_schema("retry", "response", "read", Path("source/schemas"))
+    _check("schema_cache_retry_cached", len(calls) == 2)
+  finally:
+    v.run_ucp_schema = original_run
+    v._schema_cache.clear()
+
+
+# -----------------------------------------------------------
+# JSONPath subset: bare, indexed and bracket-quoted segments
+# -----------------------------------------------------------
+
+
+def test_jsonpath_quoted_keys() -> None:
+  """Keys that are not bare-legal are reachable in bracket-quoted form.
+
+  UCP uses reverse-domain identifiers and scope tokens as object keys
+  (`dev.ucp.common.identity_linking`, `dev.ucp.shopping.order:read`).
+  Their dots and colons cannot appear in a bare segment, so extract=
+  and target= must accept the quoted form to address them at all.
+  """
+  doc = {
+    "capabilities": {
+      "dev.ucp.common.identity_linking": [{"config": {"scopes": {}}}]
+    },
+    "config": {
+      "scopes": {"dev.ucp.shopping.order:read": {"description": "d"}},
+      "providers": {"com.example.attestor": [{"type": "wallet_attestation"}]},
+    },
+    "messages": [{"code": "identity_optional"}],
+  }
+
+  # Bare and indexed paths are unchanged.
+  _check(
+    "jsonpath_bare_unchanged",
+    v.jsonpath_get(doc, "$.messages")[0]["code"] == "identity_optional",
+  )
+  _check(
+    "jsonpath_index_unchanged",
+    v.jsonpath_get(doc, "$.messages[0]")["code"] == "identity_optional",
+  )
+  _check("jsonpath_root_unchanged", v.jsonpath_get(doc, "$") is doc)
+
+  # Dotted key, with and without a trailing index.
+  _check(
+    "jsonpath_quoted_dotted_key",
+    v.jsonpath_get(doc, "$.config.providers['com.example.attestor'][0]")["type"]
+    == "wallet_attestation",
+  )
+  _check(
+    "jsonpath_quoted_capability_name",
+    v.jsonpath_get(doc, "$.capabilities['dev.ucp.common.identity_linking'][0]")[
+      "config"
+    ]
+    == {"scopes": {}},
+  )
+
+  # Colon-bearing scope token, and the double-quoted spelling.
+  _check(
+    "jsonpath_quoted_scope_token",
+    v.jsonpath_get(doc, "$.config.scopes['dev.ucp.shopping.order:read']")[
+      "description"
+    ]
+    == "d",
+  )
+  _check(
+    "jsonpath_quoted_double_quotes",
+    v.jsonpath_get(doc, '$.config.scopes["dev.ucp.shopping.order:read"]')[
+      "description"
+    ]
+    == "d",
+  )
+
+  # target= writes through the same parser.
+  target = {
+    "config": {"providers": {"com.example.attestor": [{"type": "oauth2"}]}}
+  }
+  v.jsonpath_set(
+    target,
+    "$.config.providers['com.example.attestor'][0]",
+    {"type": "wallet_attestation"},
+  )
+  _check(
+    "jsonpath_set_quoted_key",
+    target["config"]["providers"]["com.example.attestor"][0]["type"]
+    == "wallet_attestation",
+  )
+
+  # Elision paths are reported as JSON Pointers against the same subset.
+  _check(
+    "jsonpath_pointer_quoted_key",
+    v.jsonpath_to_pointer("$.config.providers['com.example.attestor'][0]")
+    == "/config/providers/com.example.attestor/0",
+  )
+
+  # Unparsable segments still raise rather than silently mis-navigating.
+  try:
+    v.jsonpath_get(doc, "$.config.providers.com.example.attestor")
+    _check("jsonpath_unquoted_dotted_key_raises", False, "expected KeyError")
+  except KeyError:
+    _check("jsonpath_unquoted_dotted_key_raises", True)
+
+
+def test_pointer_escaping() -> None:
+  """Quoted keys may hold `/` or `~`; pointers escape them per RFC 6901.
+
+  ucp-schema reports error paths with `~` as `~0` and `/` as `~1`
+  (`{"a/b": {"n": "x"}}` failing on `n` is reported at `/a~1b/n`), so
+  elision paths built from target= and from elided keys must use the same
+  form, or a suppressed error would be reported and vice versa.
+  """
+  _check(
+    "pointer_escapes_slash",
+    v.jsonpath_to_pointer("$.x['a/b'][0]") == "/x/a~1b/0",
+  )
+  _check(
+    "pointer_escapes_tilde",
+    v.jsonpath_to_pointer("$.x['c~d']") == "/x/c~0d",
+  )
+  # `~` first, so a literal `~1` in a key is not read back as `/`.
+  _check(
+    "pointer_escapes_tilde_before_slash",
+    v.jsonpath_to_pointer("$['~1']") == "/~01",
+  )
+  _check(
+    "pointer_leaves_dots_and_colons",
+    v.jsonpath_to_pointer("$['dev.ucp.shopping.order:read']")
+    == "/dev.ucp.shopping.order:read",
+  )
+
+  _, paths = v.strip_ellipsis({"a/b": "...", "c~d": {"n": "..."}})
+  _check(
+    "strip_ellipsis_escapes_keys",
+    paths == {"/a~1b", "/c~0d/n"},
+    f"got {sorted(paths)}",
+  )
+
+  # The two halves joined, as process_block does for target=, give the
+  # path ucp-schema itself reports.
+  target_pointer = v.jsonpath_to_pointer("$['a/b']")
+  _, rel = v.strip_ellipsis({"n": "..."})
+  _check(
+    "pointer_joined_matches_validator_form",
+    {f"{target_pointer}{r}" for r in rel} == {"/a~1b/n"},
+  )
+
+
 # -----------------------------------------------------------
 # Main
 # -----------------------------------------------------------
@@ -635,15 +1892,32 @@ def main() -> int:
   """Run all contract tests and report. Exit 0 on pass, 1 on failure."""
   print("Running validate_examples contract tests...\n")
   test_layer1_to_layer2()
+  test_handler_version_templates()
+  test_text_reduction_preserves_strings()
   test_parse_example_keeps_sentinels()
   test_strip_ellipsis_records_paths()
   test_string_ellipsis_in_array()
   test_array_ellipsis_paths_use_stripped_indices()
   test_annotation_parsing()
   test_extract_blocks()
+  test_reads_are_utf8()
+  test_missing_binary_says_how_to_install()
+  test_required_anyof_coverage()
+  test_nested_allof_coverage()
+  test_nested_allof_scaffold_coverage()
   test_scaffold_resolution()
+  test_jsonpath_quoted_keys()
+  test_pointer_escaping()
   test_resolve_schema_cache_key()
+  test_validate_payload_passes_def_flag()
+  test_parallel_validation_keeps_order_and_single_resolve()
+  test_schema_cache_independent_keys()
+  test_schema_cache_hit_during_other_resolve()
+  test_schema_cache_failure_can_retry()
   test_process_block_integration()
+  test_extension_validation()
+  test_checkout_item_source_process_block()
+  test_checkout_item_source()
   return _report()
 
 

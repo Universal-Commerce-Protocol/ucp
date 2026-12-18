@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/instrument_group.json",
+  "title": "Instrument Group",
+  "description": "A constraint within an allowed combination that defines which instrument types can fill this group and how many are permitted.",
+  "type": "object",
+  "required": ["types"],
+  "properties": {
+    "types": {
+      "type": "array",
+      "description": "Instrument types accepted by this group (OR logic). Any listed type qualifies.",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "min": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Minimum number of instruments required from this group. Defaults to 0 (optional)."
+    },
+    "max": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "Maximum number of instruments allowed from this group. Defaults to 1. MUST be greater than or equal to `min`."
+    },
+    "schedule_type": {
+      "type": "string",
+      "description": "Timing class of the payment schedules this group's instruments may fund, in the vocabulary of a payment schedule's `type`. `immediate` is the only value with defined meaning: the group funds what is due at completion, and an instrument assigned to it is never charged after completion, for any purpose. Absent, the group funds any schedule."
+    }
+  }
+}

@@ -40,10 +40,29 @@ nav:
       - Schema Authoring: documentation/schema-authoring.md
       - Versioning: versioning.md
       - Announcements: documentation/announcements.md
+      - Contributing: documentation/contributing.md
   - Specification:
       - Overview: specification/overview/index.md
+      - Getting Started: specification/getting-started.md
+      - Extension Authoring: specification/extension-authoring.md
+      - Glossary: specification/glossary.md
       - Common:
+          - Feed Capability: specification/common/feed/index.md
           - Identity Linking: specification/common/identity-linking/index.md
+          - Location Capability:
+              - Overview: specification/common/location/index.md
+              - Search: specification/common/location/search.md
+              - Lookup: specification/common/location/lookup.md
+              - Transports:
+                  - REST: specification/common/location/rest.md
+                  - MCP: specification/common/location/mcp.md
+          - Ask Capability:
+              - Overview: specification/common/ask/index.md
+              - Transports:
+                  - REST: specification/common/ask/rest.md
+                  - MCP: specification/common/ask/mcp.md
+          - Extensions:
+              - Loyalty: specification/common/extensions/loyalty.md
       - Shopping:
           - Checkout Capability:
               - Overview: specification/shopping/checkout/index.md
@@ -52,12 +71,6 @@ nav:
                   - MCP: specification/shopping/checkout/mcp.md
                   - A2A: specification/shopping/checkout/a2a.md
                   - Embedded: specification/shopping/checkout/embedded.md
-              - AP2 Mandates Extension: specification/ap2-mandates.md
-              - Buyer Consent Extension: specification/buyer-consent.md
-              - Discounts Extension: specification/discount.md
-              - Fulfillment Extension: specification/fulfillment.md
-              - Loyalty Extension: specification/loyalty.md
-              - Payment Terms Extension: specification/payment-terms.md
           - Cart Capability:
               - Overview: specification/shopping/cart/index.md
               - Transports:
@@ -69,23 +82,56 @@ nav:
               - Overview: specification/shopping/catalog/index.md
               - Search: specification/shopping/catalog/search.md
               - Lookup: specification/shopping/catalog/lookup.md
+              - Feed: specification/shopping/catalog/feed.md
               - Transports:
                   - REST: specification/shopping/catalog/rest.md
                   - MCP: specification/shopping/catalog/mcp.md
+          - Ask Capability: specification/shopping/ask/index.md
           - Order Capability:
               - Overview: specification/shopping/order/index.md
               - Transports:
                   - REST: specification/shopping/order/rest.md
                   - MCP: specification/shopping/order/mcp.md
+          - Extensions:
+              - Fulfillment: specification/shopping/extensions/fulfillment.md
+              - Discounts: specification/shopping/extensions/discount.md
+              - Buyer Consent:
+                  specification/shopping/extensions/buyer-consent.md
+              - Return Policy:
+                  specification/shopping/extensions/return-policy.md
+              - Purchase Options:
+                  specification/shopping/extensions/purchase-options.md
+              - Recommendations:
+                  specification/shopping/extensions/recommendations.md
           - Playground: specification/shopping/playground.md
+      - Lodging:
+          - Booking Capability:
+              - Overview: specification/lodging/booking/index.md
+              - Transports:
+                  - REST: specification/lodging/booking/rest.md
+                  - MCP: specification/lodging/booking/mcp.md
+          - Extensions:
+              - Cancellation Policy: specification/lodging/extensions/cancellation-policy.md
+      - Food:
+          - Checkout Capability:
+              - Overview: specification/food/checkout/index.md
+              - Transports:
+                  - REST: specification/food/checkout/rest.md
+                  - MCP: specification/food/checkout/mcp.md
+          - Extensions:
+              - Fulfillment: specification/food/extensions/fulfillment.md
+              - Tip: specification/food/extensions/tip.md
       - Payment:
-          - Payment Authentication:
-              - Overview: specification/payment/authentication.md
-              - Device Data Collection:
-                  specification/payment/actions/device-data-collection.md
-              - 3DS Challenge:
-                  specification/payment/actions/three-ds-challenge.md
-          - Split Payments: specification/payment/split-payments.md
+          - Extensions:
+              - AP2 Mandates Extension: specification/payment/extensions/ap2-mandates.md
+              - Payment Authentication:
+                  - Overview: specification/payment/extensions/authentication.md
+                  - Device Data Collection:
+                      specification/payment/extensions/actions/device-data-collection.md
+                  - 3DS Challenge:
+                      specification/payment/extensions/actions/three-ds-challenge.md
+              - Payment Terms Extension: specification/payment/extensions/terms.md
+              - Split Payments Extension: specification/payment/extensions/split-payments.md
           - Payment Handlers:
               - Guide: specification/payment/guide.md
               - Template: specification/payment/template.md
@@ -98,6 +144,7 @@ nav:
                   - Encrypted Credential:
                       specification/payment/examples/encrypted-credential-payment-handler.md
       - Signatures: specification/signatures.md
+      - Embedded Protocol: specification/embedded-protocol.md
       - Reference: specification/reference.md
 
 repo_name: UCP on GitHub # Override repo name to be shorter on site header.
@@ -116,6 +163,8 @@ extra_css:
 #Global Constants
 extra:
   ucp_version: "draft"
+  gpay_handler_version: "2026-01-23"
+  shop_pay_handler_version: "2026-04-08"
   ucp_url: https://ucp.dev
   analytics:
     provider: google
@@ -277,26 +326,52 @@ plugins:
         specification/identity-linking.md:
           specification/common/identity-linking/index.md
         # Payment
+        specification/ap2-mandates.md:
+          specification/payment/extensions/ap2-mandates.md
         specification/payment-authentication.md:
-          specification/payment/authentication.md
+          specification/payment/extensions/authentication.md
         specification/payment-handler-guide.md:
           specification/payment/guide.md
         specification/payment-handler-template.md:
           specification/payment/template.md
         specification/split-payments.md:
-          specification/payment/split-payments.md
+          specification/payment/extensions/split-payments.md
+        specification/payment-terms.md:
+          specification/payment/extensions/terms.md
         specification/tokenization-guide.md:
           specification/payment/tokenization.md
         specification/payment-actions/device-data-collection.md:
-          specification/payment/actions/device-data-collection.md
+          specification/payment/extensions/actions/device-data-collection.md
         specification/payment-actions/three-ds-challenge.md:
-          specification/payment/actions/three-ds-challenge.md
+          specification/payment/extensions/actions/three-ds-challenge.md
         specification/examples/processor-tokenizer-payment-handler.md:
           specification/payment/examples/processor-tokenizer-payment-handler.md
         specification/examples/platform-tokenizer-payment-handler.md:
           specification/payment/examples/platform-tokenizer-payment-handler.md
         specification/examples/encrypted-credential-handler.md:
           specification/payment/examples/encrypted-credential-payment-handler.md
+        # Payment Extensions: currently-published paths under specification/payment/,
+        # superseded by the payment/extensions/ subtree. Distinct from the flat
+        # pre-vertical URLs above, which are also still served.
+        specification/payment/authentication.md:
+          specification/payment/extensions/authentication.md
+        specification/payment/split-payments.md:
+          specification/payment/extensions/split-payments.md
+        specification/payment/actions/device-data-collection.md:
+          specification/payment/extensions/actions/device-data-collection.md
+        specification/payment/actions/three-ds-challenge.md:
+          specification/payment/extensions/actions/three-ds-challenge.md
+        # Common Extensions
+        specification/loyalty.md:
+          specification/common/extensions/loyalty.md
+        # Shopping Extensions
+        specification/buyer-consent.md:
+          specification/shopping/extensions/buyer-consent.md
+        specification/discount.md:
+          specification/shopping/extensions/discount.md
+        specification/fulfillment.md:
+          specification/shopping/extensions/fulfillment.md
+
   - llmstxt:
       full_output: llms-full.txt
       markdown_description: |
@@ -310,6 +385,9 @@ plugins:
         - [Latest Stable UCP
           Specification Index](https://ucp.dev/latest/llms.txt):
           Standardized specifications for production deployments.
+        - [UCP Specification Index
+          (2026-08-25)](https://ucp.dev/2026-08-25/llms.txt):
+          Stable spec release version 2026-08-25.
         - [UCP Specification Index
           (2026-04-08)](https://ucp.dev/2026-04-08/llms.txt):
           Stable spec release version 2026-04-08.
@@ -346,20 +424,78 @@ plugins:
           - documentation/announcements.md: >-
               General announcements, release notes, and community updates for
               the Universal Commerce Protocol.
+          - documentation/contributing.md: >-
+              Guidelines for contributing to the Universal Commerce Protocol,
+              including the Enhancement Proposal (EP) lifecycle, capability
+              maturity levels, and repository workflows.
         Specification:
           - specification/overview/index.md: >-
               Master technical specification of UCP, discovery mechanisms,
               secure transports, capability negotiation, and error taxonomies.
+          - specification/getting-started.md: >-
+              Step-by-step developer guide for building a UCP checkout server
+              in Python (FastAPI) or Node.js (Express).
+          - specification/extension-authoring.md: >-
+              End-to-end guide for businesses and platforms publishing UCP
+              extensions under their own namespace: naming and authority
+              binding, schema composition, versioning, hosting, negotiation,
+              and local testing.
           - specification/glossary.md: >-
               Definitions of the protocol, commerce, payment, regulatory, and
               standards terms and acronyms used throughout the specification,
               including Capability, Extension, Action, Platform, Business, and
               Merchant of Record.
         Common:
+          - specification/common/feed/index.md: >-
+              Bulk record publication via the Feed Capability, specifying feed
+              endpoint discovery, the feed list, immutable snapshot manifests,
+              file formats, refresh etiquette, and supplemental feeds; record
+              types are defined by extensions such as Catalog Feed.
           - specification/common/identity-linking/index.md: >-
               User authentication via the Identity Linking Capability,
               specifying direct B2C/B2B OAuth 2.0 flows (with PKCE and
               RFC 9207) to unlock personalized commerce data.
+          - specification/common/extensions/loyalty.md: >-
+              Loyalty Extension, enabling high-fidelity member benefit
+              recognition during catalog, cart, and checkout by defining schemas
+              for memberships, tiers, benefits, and reward earning forecasts
+              while managing provisional eligibility claims and enforcing
+              data-minimization privacy rules.
+        Location Capability:
+          - specification/common/location/index.md: >-
+              Core Location Capability, detailing physical Location discovery,
+              spatial relations, item availability, operating hours, and
+              amenities.
+          - specification/common/location/search.md: >-
+              Location discovery via the Location Search capability, specifying
+              text queries, spatial relations, and structured filters.
+          - specification/common/location/lookup.md: >-
+              Direct Location retrieval via the Location Lookup capability,
+              specifying identifiers and optional spatial relations and
+              filters.
+          - specification/common/location/rest.md: >-
+              HTTP REST transport binding for the Location Capability,
+              detailing search and lookup endpoints with JSON payload examples.
+          - specification/common/location/mcp.md: >-
+              Model Context Protocol (MCP) transport binding for the Location
+              Capability, mapping discovery operations to JSON-RPC tools with
+              metadata validation rules.
+        Ask Capability:
+          - specification/common/ask/index.md: >-
+              Core Ask Capability (`dev.ucp.common.ask`), defining
+              natural-language Q&A about a business's resources, policies, and
+              services, grounded in any business resource across verticals and
+              returning a read-only, non-authoritative answer with optional
+              related links.
+          - specification/common/ask/rest.md: >-
+              HTTP REST transport binding for the Ask Capability on the Common
+              service, detailing the `POST /ask` endpoint, request and response
+              payloads, and the non-authoritative answer contract.
+          - specification/common/ask/mcp.md: >-
+              Model Context Protocol (MCP) transport binding for the Ask
+              Capability on the Common service, mapping the `ask_business` tool
+              to JSON-RPC with metadata validation rules and related-link
+              conventions.
         Message Signatures:
           - specification/signatures.md: >-
               Implementation details for RFC 9421 HTTP Message Signatures and
@@ -392,33 +528,6 @@ plugins:
               per-session delegation negotiation, URL parameters, native UI
               event mappings, W3C Payment Request conceptual alignment, and
               core lifecycle messages.
-          - specification/ap2-mandates.md: >-
-              AP2 Mandates Extension, detailing secure, cryptographically bound
-              checkout commitments (using SD-JWT+kb digital credentials and
-              detached JWS signatures) between business, platform, and payment
-              providers.
-          - specification/buyer-consent.md: >-
-              Buyer Consent Extension, defining data schemas for transmitting
-              buyer privacy choices (analytics, marketing, personalization) to
-              assist with privacy compliance (CCPA/GDPR).
-          - specification/discount.md: >-
-              Discount Extension, covering discount code discovery, applied
-              discounts, allocation method stacking orders, rejected code
-              message handling, and automatic or provisional eligibility
-              promotions.
-          - specification/fulfillment.md: >-
-              Fulfillment extension for checkouts, defining delivery methods,
-              pickup destinations, and method-agnostic UI rendering contracts.
-          - specification/loyalty.md: >-
-              Loyalty Extension, enabling high-fidelity member benefit
-              recognition during catalog, cart, and checkout by defining schemas
-              for memberships, tiers, benefits, and reward earning forecasts
-              while managing provisional eligibility claims and enforcing
-              data-minimization privacy rules.
-          - specification/payment-terms.md: >-
-              Payment Terms Extension, enabling checkout payment schedules for
-              immediate and deferred payments such as deposits, installments,
-              and lodging balance-at-check-in flows.
         Cart Capability:
           - specification/shopping/cart/index.md: >-
               Pre-purchase Cart Capability, detailing item collection, state
@@ -459,6 +568,11 @@ plugins:
               Direct item retrieval via the Lookup Catalog capability,
               specifying variant resolution logic, batch identifiers,
               and interactive option selection.
+          - specification/shopping/catalog/feed.md: >-
+              Bulk catalog materialization via the Catalog Feed capability,
+              an extension of the common Feed Capability whose records are
+              catalog Products, specifying record identity, market context,
+              Search Filters on manifests, and supplemental feeds.
           - specification/shopping/catalog/rest.md: >-
               HTTP REST transport binding for the Catalog Capability,
               detailing search, batch lookup, and product detail
@@ -467,6 +581,11 @@ plugins:
               Model Context Protocol (MCP) transport binding for the Catalog
               Capability, mapping discovery operations to JSON-RPC tools with
               metadata validation rules.
+        Ask Capability (Shopping):
+          - specification/shopping/ask/index.md: >-
+              Thin integration guide mapping Shopping concerns (products,
+              carts, checkouts, orders) onto their owning structured
+              capabilities while using the Common Ask capability unchanged.
         Order Capability:
           - specification/shopping/order/index.md: >-
               Post-purchase tracking via the Order Capability, detailing line
@@ -479,20 +598,109 @@ plugins:
               Model Context Protocol (MCP) transport binding for the Order
               Capability, detailing the JSON-RPC tool interface and parameters
               for fetching order states.
+        Shopping Extensions:
+          - specification/shopping/extensions/fulfillment.md: >-
+              Fulfillment extension for checkouts, defining delivery methods,
+              pickup destinations, and method-agnostic UI rendering contracts.
+          - specification/shopping/extensions/discount.md: >-
+              Discount Extension, covering discount code discovery, applied
+              discounts, allocation method stacking orders, rejected code
+              message handling, and automatic or provisional eligibility
+              promotions.
+          - specification/shopping/extensions/buyer-consent.md: >-
+              Buyer Consent Extension, defining data schemas for transmitting
+              buyer privacy choices (analytics, marketing, personalization) to
+              assist with privacy compliance (CCPA/GDPR).
+          - specification/shopping/extensions/return-policy.md: >-
+              Return Policy Extension, defining the
+              dev.ucp.shopping.policy.return type on the core policies
+              primitive with machine-readable return terms: an explicit
+              eligibility statement (a return window with anchor, no time
+              limit, or returns not accepted), supported resolutions, return
+              channels, and typed return fees optionally scoped to channels,
+              across catalog, cart, checkout, and order.
+          - specification/shopping/extensions/purchase-options.md: >-
+              Purchase Options Extension, letting a business advertise the
+              ways a variant can be bought (once, or as a subscription) as
+              purchase_options[] on catalog variants and cart or checkout
+              lines, a platform select one by
+              selected_purchase_option_id, and the Order preserve the selected
+              option. An option's schedules state the recurring orders it
+              results in; the extension also defines the
+              dev.ucp.shopping.policy.subscription policy type, its required
+              buyer disclosure, and the Platform obligations that come with it.
+          - specification/shopping/extensions/recommendations.md: >-
+              Catalog Recommendations Extension, adding relation and
+              references to catalog search so a platform can ask for items
+              similar to, complementary to, or substitutes for products or
+              variants it already knows. Businesses advertise supported
+              anchored relations in config.relations and search
+              reference support in config.search; results reuse the catalog
+              search response.
+        Lodging Booking Capability:
+          - specification/lodging/booking/index.md: >-
+              Core Booking Capability specification detailing necessary data
+              exchange and payment processing for finalizing reservations on
+              a pre-selected room inventory.
+          - specification/lodging/booking/rest.md: >-
+              HTTP REST transport binding for Booking operations, including
+              endpoints for session creation, modification, retrieval, and
+              cancellation.
+          - specification/lodging/booking/mcp.md: >-
+              Model Context Protocol (MCP) transport binding for
+              Booking operations, mapping reservation session management to
+              JSON-RPC tools for AI booking agents.
+        Lodging Extensions:
+          - specification/lodging/extensions/cancellation-policy.md: >-
+              Lodging Cancellation Policy Extension, defining the
+              dev.ucp.lodging.policy.cancellation type on the core policies[]
+              primitive with a machine-readable refundability classification and
+              a human-readable penalty schedule for lodging reservations.
+        Food Checkout Capability:
+          - specification/food/checkout/index.md: >-
+              Core Food Checkout Capability specification detailing checkout
+              operations, dish line items, food establishment context, and payment
+              processing for online food orders.
+          - specification/food/checkout/rest.md: >-
+              HTTP REST transport binding for Food Checkout operations, including
+              endpoints for checkout creation, modification, retrieval, and
+              cancellation.
+          - specification/food/checkout/mcp.md: >-
+              Model Context Protocol (MCP) transport binding for Food Checkout
+              operations, mapping food checkout session management to JSON-RPC tools
+              for AI food ordering agents.
+        Food Extensions:
+          - specification/food/extensions/fulfillment.md: >-
+              Food Fulfillment Extension, defining delivery and pickup fulfillment
+              methods, delivery addresses, and food establishment pickup locations
+              for online food orders.
+          - specification/food/extensions/tip.md: >-
+              Food Tip Extension, defining Business-suggested tip options,
+              buyer-selected preset or custom gratuity amounts, and resolution
+              into checkout totals for online food orders.
         Payment:
-          - specification/payment/authentication.md: >-
+          - specification/payment/extensions/ap2-mandates.md: >-
+              AP2 Mandates Extension, detailing secure, cryptographically bound
+              checkout commitments (using SD-JWT+kb digital credentials and
+              detached JWS signatures) between business, platform, and payment
+              providers.
+          - specification/payment/extensions/authentication.md: >-
               Payment Authentication Extension, defining negotiation,
               payment-handler association, lifecycle, trust, and embedded
               notifications for standard payment authentication Actions.
-          - specification/payment/actions/device-data-collection.md: >-
+          - specification/payment/extensions/actions/device-data-collection.md: >-
               Standard Action type for running invisible device-data collection
               surfaces during payment processing.
-          - specification/payment/actions/three-ds-challenge.md: >-
+          - specification/payment/extensions/actions/three-ds-challenge.md: >-
               Standard Action type for presenting buyer-facing 3DS challenges.
-          - specification/payment/split-payments.md: >-
+          - specification/payment/extensions/split-payments.md: >-
               Split Payments Extension, defining multiple payment instrument
               allocation, settlement rules, and amount distribution across
               payment handlers.
+          - specification/payment/extensions/terms.md: >-
+              Payment Terms Extension, enabling checkout payment schedules for
+              immediate and deferred payments such as deposits, installments,
+              and lodging balance-at-check-in flows.
           - specification/payment/guide.md: >-
               Architectural framework and standard vocabulary for specifying UCP
               payment handlers, covering configuration declarations and
