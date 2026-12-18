@@ -1004,6 +1004,10 @@ listed scope operate at whatever access level the business permits — public,
 agent-authenticated, or otherwise. The business defines the access policy
 for non-scoped operations; UCP does not prescribe a default.
 
+This capability defines one well-known scope:
+`dev.ucp.common.identity_linking:browser_session`, which gates
+[Browser Sessions](#browser-sessions).
+
 ### Scope Token Format
 
 Scope tokens follow the convention `{capability-name}:{scope-name}`:
@@ -1285,6 +1289,290 @@ field conveys the business's value prompt to the platform (e.g.,
 }
 ```
 
+## Browser Sessions
+
+User identity tokens authenticate API calls, not browser navigation. When a
+platform drives a top-level browser surface (such as an agent browser, browser
+assistant, or WebView) to open a
+[Shopping Permalink](../../permalink.md) or a
+[Checkout Continue URL](../../shopping/checkout/index.md#continue-url), this
+optional exchange sets a first-party web session cookie for the linked user
+without putting tokens in `GET` URLs or pushing credentials through cross-site
+form `POST` requests (which enable login CSRF,
+[RFC 9700 §4.7](https://datatracker.ietf.org/doc/html/rfc9700#section-4.7){ target="_blank" },
+and withhold `SameSite=Lax` cookies). Instead, the target browser first loads a
+single-use code tied to a browser-binding cookie, the platform binds its user
+identity token to that code on a back-channel `POST`, and the browser submits
+the form back to the same origin. This flow does not run inside an embedded
+(`iframe`) checkout.
+
+### Scope and Endpoint Discovery
+
+* **Well-known scope:** A business supporting browser sessions **MUST** list
+    `dev.ucp.common.identity_linking:browser_session` in `config.scopes` and
+    `scopes_supported`. Because a web session confers full storefront account
+    access (unlike operation-scoped API tokens, aside from actions gated on
+    recent authentication), the consent screen **MUST** disclose that this
+    scope grants full website access, and `scope_policy.description` **SHOULD**
+    state the same (see
+    [Per-Scope Policy and Metadata](#per-scope-policy-and-metadata)). Platforms
+    **SHOULD** request this scope only when they implement this flow and the
+    business publishes an endpoint.
+* **Accelerated IdP consent:** Because the
+    [Accelerated IdP Flow](#accelerated-idp-flow) skips the business consent
+    page, platforms **MUST** obtain user consent for full website access before
+    requesting `dev.ucp.common.identity_linking:browser_session` there.
+    Businesses control availability through per-scope policy (such as `min_acr`).
+* **Protected Resource Metadata:** Each supported origin publishes
+    `ucp_browser_session_endpoint` at
+    `{origin}/.well-known/oauth-protected-resource`
+    ([RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728){ target="_blank" }),
+    where `resource` **MUST** match the browsed origin (`scheme://host[:port]`,
+    no trailing slash) byte-for-byte
+    ([RFC 9728 §3.3](https://datatracker.ietf.org/doc/html/rfc9728#section-3.3){ target="_blank" }).
+    A business declaring this scope **MUST** publish the endpoint on at least
+    one designated origin it operates (its profile origin, permalink endpoint
+    origin, or hosted-checkout origin) and **MAY** publish it on others. If
+    it issues DPoP-bound tokens, it **MUST** also list
+    `dpop_signing_alg_values_supported` in every metadata document carrying the
+    endpoint (see [Signaling](#signaling)).
+* **Endpoint URL:** `ucp_browser_session_endpoint` (written `{endpoint}` below)
+    **MUST** be an absolute `https` URL with a non-empty authority, a non-root
+    path, and no userinfo, query, fragment, whitespace, backslash, or trailing
+    slash, and **MUST** be same-origin with `resource`. Paths beneath
+    `{endpoint}/` are reserved.
+* **Origin checks (platforms):** Platforms **MUST NOT** follow redirects when
+    fetching protected resource metadata and **MUST NOT** use an endpoint whose
+    metadata or URL fails any rule above (comparing URLs in browser-serialized
+    form: lowercase scheme and host, no default port). Before sending a token to
+    `{endpoint}/authorize`, the platform **MUST** confirm both that
+    `authorization_servers` lists the token's issuer (byte-for-byte) and that
+    the business itself designated that origin (its profile origin, permalink
+    `config.endpoint` origin, or a `continue_url` origin it returned).
+    Platforms **SHOULD** finish these checks and refresh any near-expiry token
+    before Step 1.
+
+### Session Handoff Flow
+
+```text
+Browser (Platform-Controlled)      Platform Backend          Business ({endpoint})
+            |                             |                           |
+            |--- (1) GET {endpoint} --------------------------------->|
+            |<-- 200 HTML <form><code> + __Host-ucp_bsc --------------|
+            |                             |                           |
+            |-- read code from DOM ------>|                           |
+            |                             |-- (2) POST .../authorize->|
+            |                             |   Authorization + JSON    |
+            |                             |<-- 204 No Content --------|
+            |                             |                           |
+            |--- (3) Same-origin POST {endpoint} (code + cookie) ---->|
+            |<-- 303 Location: {origin}{continue_to} + session cookie-|
+```
+
+**Step 1 (Load code page):** The platform opens `{endpoint}` as a top-level
+`GET` with no query parameters (businesses **MUST** ignore unrecognized query
+parameters). Platforms **SHOULD** run one handoff at a time per origin and
+browser profile, since a second `GET` replaces the binding cookie. The Step 1
+response **MUST NOT** redirect and **MUST NOT** create, alter, or clear any
+storefront session or account-state cookie. It returns `200 OK` (`text/html`) with no auto-submit, one
+`<form method="post">` (default `enctype` and `target`) whose resolved `action`
+equals `{endpoint}`, and one enabled, non-empty `<input type="hidden" name="code">`
+inside it. `code` **MUST** carry at least 128 bits of entropy, use only
+URL-unreserved characters (`A-Z`, `a-z`, `0-9`, `-`, `.`, `_`, `~`), expire
+within 60 seconds, and be single-use. The response **MUST** set a `__Host-`
+cookie (`Secure`, `Path=/`, no `Domain`) with `HttpOnly`, explicit
+`SameSite=Strict` or `SameSite=Lax` (omitted `SameSite` risks cross-site `POST`
+transmission), and lifetime no longer than `code`, plus
+`Cache-Control: no-store`, `Content-Security-Policy: frame-ancestors 'none'`,
+and `Cross-Origin-Opener-Policy: same-origin`. The page **SHOULD** omit
+scripts, third-party subresources, and other form controls, and send
+`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (omitting
+`form-action`, because browsers can enforce it on redirects after submission
+and block a `continue_to` target that redirects to another origin)
+and `Referrer-Policy: same-origin` (so same-origin Step 3 submissions do not
+send `Origin: null`).
+
+*Implementation note (non-normative):* To keep Step 1 stateless, businesses can
+derive `code` = `nonce || exp || MAC(k, nonce || exp)` and cookie =
+`MAC(k', code)`. Step 2 checks the `code` MAC without cookies and stores state
+only then (write-once with remaining TTL); Step 3 checks the cookie against
+`code` and atomically gets-and-deletes it (or writes a short-lived tombstone
+keyed on a valid `code` MAC if Step 3 arrives first).
+
+**Step 2 (Authorize code):** After confirming Step 1 returned `200 OK`, landed
+on `{endpoint}`, and has one matching form and `code` input, the platform's
+backend (never page JavaScript) reads `code` from that page and sends
+`POST {endpoint}/authorize` with `application/json`, the user token for that
+browser profile, and `{"code": "...", "continue_to": "..."}` (`continue_to`
+optional, path and query). Platforms **MUST NOT** follow redirects from
+`{endpoint}/authorize`.
+
+**Step 3 (Submit form same-origin):** On `2xx`, the browser submits the Step 1
+form (`POST {endpoint}`, `application/x-www-form-urlencoded`), sending the
+binding cookie and any existing site session cookies.
+
+### Authorization Request and Responses
+
+`{endpoint}/authorize` is an OAuth protected resource, not a UCP operation:
+`UCP-Agent` and capability negotiation are not required, and message signatures
+are optional (if signed alongside DPoP, see
+[Sender-Constrained Tokens](#sender-constrained-tokens)). In this version it
+accepts the business's user identity tokens.
+
+* **Auth and CSRF checks:** The business **MUST** require the `application/json`
+    media type, ignore cookies, and authenticate solely via `Authorization`.
+    Beyond standard token checks, it **MUST** require
+    `dev.ucp.common.identity_linking:browser_session`, apply per-scope policy,
+    and reject tokens whose `aud` does not identify a resource server it operates
+    for the accounts on this origin (`aud` need not match the browsed origin's
+    `resource`; a shared AS **MUST** issue business-specific `aud` values).
+    Businesses **SHOULD** ignore unrecognized JSON fields.
+* **Replay and code reuse:** Because DPoP proofs do not cover the request body,
+    businesses accepting DPoP at `{endpoint}/authorize` **MUST** reject reused
+    `jti` values for the same key within the proof window. A duplicate `POST`
+    naming an already-authorized `code` **MUST** return `400` and invalidate
+    that `code`.
+* **Destination (`continue_to`):** `continue_to` is an optional JSON string
+    holding an already percent-encoded path and optional query on `{endpoint}`'s
+    origin. At Step 2 the business **MUST** validate it without percent-decoding:
+
+    1. Reject unless it starts with one `/` (not `//`), uses only ASCII
+       characters with valid `%XX` escapes, and contains no backslash,
+       whitespace, control characters, or `#`.
+    2. Resolve it against `{endpoint}`'s origin using RFC 3986 dot-segment
+       removal.
+    3. Reject unless the result is same-origin with `{endpoint}`, its path does
+       not start with `//`, and it is neither `{endpoint}` nor beneath
+       `{endpoint}/`.
+    4. Store the path and query unchanged alongside `(client_id, sub, grant)`.
+
+    Non-string values fail with `400`; invalid strings authorize and fall back
+    to the default destination (never `400`). Platforms targeting a same-origin
+    permalink or `continue_url` pass its path and query unchanged.
+
+| Outcome | Status | Response contract | Code state | Platform action |
+| :--- | :--- | :--- | :--- | :--- |
+| Authorized | `2xx` (`204` in this version) | No required body; ignore any body | Bound to `(client_id, sub, grant, continue_to)` | Submit Step 3 form |
+| Token absent, invalid, expired, or revoked | `401` | Challenges per [Error Handling](#error-handling) (`realm` = issuer, `resource_metadata` = origin metadata) with an `identity_required` message in the UCP error body | Unchanged | Refresh token or re-link |
+| DPoP proof bad or nonce required | `401` | Challenges per [Proof Errors](#proof-errors); **MUST NOT** carry `identity_required` | Unchanged | Retry Step 2 on same code with new proof |
+| Missing scope or scope policy failed | `403` | Challenge per [`insufficient_scope`](#insufficient_scope) naming `dev.ucp.common.identity_linking:browser_session` | Unchanged | Incremental auth, then restart Step 1 |
+| Wrong media type, bad body, or bad/expired/reused code | `400` | UCP error response body with `code: "invalid_request"`; **MUST NOT** carry `identity_required` | Unchanged; invalidated if already authorized | Restart Step 1 (do not retry code or re-link) |
+
+Platforms act on the HTTP status code and `WWW-Authenticate` header alone;
+response bodies are informational.
+
+### Session Redemption and Account State
+
+Redemption is `POST {endpoint}` (`application/x-www-form-urlencoded`) only: a
+`GET` **MUST NOT** redeem a code, and query-string `code` values **MUST** be
+ignored. The business **MUST** reject the request unless the binding cookie
+matches `code` and `code` is authorized and unexpired.
+
+* **Consume and clear:** On every Step 3 `POST`, regardless of outcome, the
+    business **MUST** atomically consume `code` and clear the binding cookie
+    (repeating `Path=/; Secure`, omitting `Domain`).
+* **Guest or anonymous session:** The business **MUST** rotate the session ID to
+    prevent fixation, set its standard session cookie (cookie host scope is its
+    choice; platforms may rely on the session only on `{endpoint}`'s origin),
+    and handle anonymous cart state per its normal sign-in policy.
+* **Same account already signed in:** The business **MAY** keep that session
+    unchanged (it is not grant-derived and survives grant revocation) or rotate
+    into a derived session.
+* **Different account already signed in:** The business **MUST NOT** replace the
+    session or send the browser to `continue_to`. It **MUST** keep the
+    existing session and return a `409 Conflict` error page. On `409`, the
+    platform **MUST** abandon the handoff, **SHOULD** tell the buyer why, and
+    **MUST NOT** open `continue_to` or automate actions on that origin in that
+    session without explicit buyer confirmation (after which it may open a
+    required `continue_url`).
+* **Responses and outcome check:** On success, the business **MUST** return
+    `303 See Other` (never `307`/`308`) with an absolute `Location` on
+    `{endpoint}`'s origin, `Cache-Control: no-store`, and
+    `Referrer-Policy: no-referrer`. On failure (including `409`), it **MUST NOT**
+    set a session cookie or auto-navigate (redirect, `<meta>` refresh, or
+    script), and returns a non-empty `text/html` body with
+    `Cache-Control: no-store`,
+    `Content-Security-Policy: frame-ancestors 'none'`, and
+    `Referrer-Policy: no-referrer`. The platform reads the outcome from the
+    `POST {endpoint}` status itself (not a later page load); on `4xx` other than
+    `409`, it **MAY** retry Step 1 once or open the destination signed out.
+
+### Revocation and Session Boundaries
+
+* **Grant revocation:** Step 2 records the authorizing grant (the refresh-token
+    family, or the access token when no refresh token is issued, as in the
+    [Accelerated IdP Flow](#accelerated-idp-flow)). When that grant is revoked
+    (via RFC 7009 on the refresh or access token, account unlink, or business
+    termination), the business **MUST** invalidate pending codes and end active
+    derived browser sessions. Derived sessions **SHOULD NOT** outlive their
+    grant (for IdP-chained tokens without refresh tokens, bounded by `exp`; see
+    [Token Lifecycle](#token-lifecycle)).
+* **Not recent authentication:** Derived browser sessions **MUST NOT** satisfy
+    recent-authentication or step-up checks (such as changing passwords,
+    recovery contacts, or saved payment instruments) and **SHOULD NOT** mark a
+    device as trusted.
+
+### Browser Session Example
+
+Step 1 (`GET` code page and browser-binding cookie):
+
+```http
+GET /ucp/browser-session HTTP/1.1
+Host: merchant.example.com
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
+Cross-Origin-Opener-Policy: same-origin
+Referrer-Policy: same-origin
+Set-Cookie: __Host-ucp_bsc=<binding>; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=60
+```
+
+```html
+<!doctype html>
+<form method="post" action="https://merchant.example.com/ucp/browser-session">
+  <input type="hidden" name="code" value="<one-time-code>">
+</form>
+```
+
+Step 2 (back-channel authorization):
+
+```http
+POST /ucp/browser-session/authorize HTTP/1.1
+Host: merchant.example.com
+Content-Type: application/json
+Authorization: DPoP <token>
+DPoP: <dpop-proof>
+
+{
+  "code": "<one-time-code>",
+  "continue_to": "/buy/sku_123:1"
+}
+
+HTTP/1.1 204 No Content
+Cache-Control: no-store
+```
+
+Step 3 (same-origin form submission and redirect):
+
+```http
+POST /ucp/browser-session HTTP/1.1
+Host: merchant.example.com
+Origin: https://merchant.example.com
+Content-Type: application/x-www-form-urlencoded
+Cookie: __Host-ucp_bsc=<binding>
+
+code=<one-time-code>
+
+HTTP/1.1 303 See Other
+Location: https://merchant.example.com/buy/sku_123:1
+Cache-Control: no-store
+Referrer-Policy: no-referrer
+Set-Cookie: __Host-ucp_bsc=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0
+Set-Cookie: __Host-sid=<session-id>; Path=/; Secure; HttpOnly; SameSite=Lax
+```
+
 ## Security Considerations
 
 * **PKCE.** PKCE (`S256`) is REQUIRED for all authorization code flows.
@@ -1405,6 +1693,26 @@ field conveys the business's value prompt to the platform (e.g.,
   authority for the email's domain. That exception narrows these risks
   but does not remove them: address recycling or reassignment by the
   mailbox provider remains the business's to assess per domain.
+* **Browser session token sensitivity.** A token carrying
+  `dev.ucp.common.identity_linking:browser_session` equals a full website
+  session credential: anyone holding it can sign in to their own browser.
+  Businesses **SHOULD** require DPoP-bound tokens for this scope (see
+  [Sender-Constrained Tokens](#sender-constrained-tokens)).
+* **Browser session code source and isolation.** Platforms **MUST** read `code`
+  exclusively from the Step 1 form DOM on `{endpoint}`, never from untrusted
+  inputs such as URL parameters, tool payloads, buyer messages, or model
+  context, and **SHOULD** omit `code` from model context. Platforms **MUST NOT**
+  expose user tokens to page JavaScript, **MUST** authorize codes only with the
+  token of the user that browser profile acts for, and **MUST NOT** let a
+  profile holding a derived session act for another user.
+* **Browser session cookie downgrade.** Proof-of-possession ends at
+  `{endpoint}/authorize`. The binding cookie keeps handoff credentials out of
+  other browsers, but the resulting session cookie remains a bearer credential
+  until Device Bound Session Credentials (DBSC) are widely supported.
+* **Buyer-owned browser boundaries.** When a platform drives the buyer's own
+  browser, the business cannot tell buyer actions from platform actions in a
+  derived session, and revoking the grant ends that derived session too
+  (pre-existing non-derived sessions are unaffected).
 
 ## Future Extensibility
 
@@ -1480,6 +1788,24 @@ do not serve public clients **MAY** omit `none`.
 authorization server can issue DPoP-bound tokens. The business offers
 them at resources whose metadata also lists it (see
 [Sender-Constrained Tokens](#sender-constrained-tokens)).
+
+### Protected Resource Metadata
+
+Example metadata hosted at `/.well-known/oauth-protected-resource` per
+[RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728){ target="_blank" }
+on a storefront origin that offers [Browser Sessions](#browser-sessions):
+
+<!-- ucp:example skip reason="OAuth metadata, not UCP payload" -->
+```json
+{
+  "resource": "https://merchant.example.com",
+  "authorization_servers": [
+    "https://merchant.example.com"
+  ],
+  "dpop_signing_alg_values_supported": ["<signing-algorithm>"],
+  "ucp_browser_session_endpoint": "https://merchant.example.com/ucp/browser-session"
+}
+```
 
 ### Business Profile (`/.well-known/ucp`)
 

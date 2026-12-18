@@ -225,3 +225,5 @@ WebMCP
 DPoP
 dpop
 algs
+# Browser sessions
+DBSC
