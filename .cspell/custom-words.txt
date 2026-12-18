@@ -221,3 +221,5 @@ vnd
 webm
 webmcp
 WebMCP
+# GS1 product data standards
+GDSN
