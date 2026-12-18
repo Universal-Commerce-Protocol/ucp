@@ -496,7 +496,9 @@ rules specific to UCP.
     sets `dpop_bound_access_tokens_required` to `true`. A platform that
     does not support DPoP, or supports no algorithm that both documents
     list, cannot present access tokens to such a resource and
-    **SHOULD NOT** start account linking for it.
+    **SHOULD NOT** start account linking for it. When the protected
+    resource metadata omits `dpop_signing_alg_values_supported`,
+    platforms **SHOULD NOT** send a DPoP proof for that resource.
 * Platforms **SHOULD** store DPoP private keys so that application code
     cannot read the key material, for example in a hardware or software
     security module
@@ -516,35 +518,18 @@ rules specific to UCP.
     Businesses **MUST** reject a DPoP-bound token presented with the
     `Bearer` scheme
     ([RFC 9449 §7.2](https://datatracker.ietf.org/doc/html/rfc9449#section-7.2){ target="_blank" }).
-* Businesses **MUST** accept a proof only for a short time after its
-    `iat`
-    ([RFC 9449 §11.1](https://datatracker.ietf.org/doc/html/rfc9449#section-11.1){ target="_blank" });
-    the window **SHOULD** be no longer than 60 seconds.
-* On a state-changing operation, on any transport, businesses
-    **SHOULD** reject a proof whose `jti` was already used with the same
-    key within that window. Where operations share one method and URL,
-    as on MCP, a proof first used on a read counts as used. A proof does
-    not cover the request body, so without this check a captured proof
-    can be replayed with a different body. Requiring message signatures
-    on those requests is an alternative: the signature covers the body
-    and the `DPoP` header, which ties the body to one proof (see
-    [Signed Requests](#signed-requests)).
-
-### Signed Requests
-
-A DPoP proof covers the method, the URL without its query, and the
-access token, but not the request body. On a request that carries both
-a DPoP proof and a message signature
-([Message Signatures](../../signatures.md#rest-request-signing)), the
-`DPoP` header is a required covered component, in addition to the
-headers listed in step 5 of the
-[Identity Resolution Algorithm](../../overview/index.md#identity-resolution-algorithm).
-
-* Platforms **MUST** cover the `DPoP` header in the signature, and sign
-    the request again whenever they replace the proof, for example
-    after a `use_dpop_nonce` challenge.
-* Businesses **MUST** skip a signature that does not cover it, as for
-    any other required component.
+* A business whose authorization server lists
+    `dpop_signing_alg_values_supported` **SHOULD NOT** issue a DPoP-bound
+    access token for a resource whose protected resource metadata omits
+    `dpop_signing_alg_values_supported`, and **SHOULD** issue `token_type`
+    `Bearer` instead
+    ([RFC 9449 §5](https://datatracker.ietf.org/doc/html/rfc9449#section-5){ target="_blank" }).
+* Proof lifetime limits, server-provided nonces, and `jti` replay
+    handling follow
+    [RFC 9449 §11.1](https://datatracker.ietf.org/doc/html/rfc9449#section-11.1){ target="_blank" }.
+    A DPoP proof binds the access token, HTTP method, and URI (without
+    query) and does not cover the request body
+    ([RFC 9449 §11.7](https://datatracker.ietf.org/doc/html/rfc9449#section-11.7){ target="_blank" }).
 
 ### Proof Errors
 
@@ -1384,16 +1369,16 @@ field conveys the business's value prompt to the platform (e.g.,
   so on a platform whose users share one client identity, a refresh
   token that reaches another user's context can be redeemed with a
   proof from any key.
-* **DPoP proof replay.** A proof does not cover the request body, and
-  an `Idempotency-Key` does not stop a captured proof from being
-  replayed with a different body. Rejecting a reused `jti`, or
-  requiring message signatures, closes this (see
-  [Sender-Constrained Tokens](#sender-constrained-tokens)). A business
-  that does neither accepts a captured token and proof until the
-  proof's window ends. On a transport where every operation of a
-  service uses one method and URL, such as MCP, `htm` and `htu` do not
-  distinguish operations, so the captured proof can authorize any of
-  them.
+* **DPoP proof replay.** A DPoP proof binds the access token, HTTP
+  method, and URI (without query); it does not cover the request body or
+  guarantee single execution
+  ([RFC 9449 §11.1](https://datatracker.ietf.org/doc/html/rfc9449#section-11.1){ target="_blank" },
+  [§11.7](https://datatracker.ietf.org/doc/html/rfc9449#section-11.7){ target="_blank" }).
+  Within the proof's acceptance window, a captured token and proof can be
+  replayed unless mitigated via short lifetimes, server-provided nonces,
+  or `jti` tracking per RFC 9449 §11.1. On a transport where every
+  operation of a service uses one method and URL, such as MCP, `htm` and
+  `htu` do not distinguish operations.
 * **JWT grant lifetime.** JWT authorization grants **MUST** be short-lived;
   the `exp` claim **SHOULD** be no more than 60 seconds after `iat`. Short
   lifetimes limit the window for grant theft and replay.
