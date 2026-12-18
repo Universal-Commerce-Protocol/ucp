@@ -147,6 +147,13 @@ class Traced(Platform):
     try:
       reply = await super().send(operation, body, id, key)
       record["reply"] = copy.deepcopy(reply)
+      if self.transport == "rest":
+        # A REST reply's status is one the service definition declares.
+        status = self.network.log[-1][1].status_code
+        declared = self.operations[operation][2]["responses"]
+        expect(
+          str(status) in declared, f"{operation}: HTTP {status} is not declared"
+        )
       return reply
     except RejectedError as rejection:
       record["rejected"] = rejection.body
@@ -267,13 +274,22 @@ class Bundle:
         )
 
   def check_consistent(self, what: str) -> None:
-    """Check that the OpenAPI components and the bundle hold the same types."""
+    """Check that the OpenAPI components and the bundle hold the same types.
+
+    Every reference in openapi.json must also resolve inside it.
+    """
     for name, schema in self.openapi["components"]["schemas"].items():
       text = json.dumps(schema).replace("#/components/schemas/", "#/$defs/")
       same = json.loads(text) == self.types.get(name)
       expect(
         same, f"{what}: {name} differs between openapi.json and types.json"
       )
+    refs = re.findall(r'"\$ref": "([^"]*)"', json.dumps(self.openapi))
+    for ref in sorted(set(refs)):
+      target = self.openapi if ref.startswith("#/") else None
+      for part in ref[2:].split("/"):
+        target = target.get(part) if isinstance(target, dict) else None
+      expect(target is not None, f"{what}: {ref} does not resolve")
 
 
 def check_envelope(call: dict, name: str, what: str) -> None:
