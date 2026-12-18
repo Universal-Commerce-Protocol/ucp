@@ -248,13 +248,13 @@ async def shop(platform: Platform, query: str, code: str = "WELCOME10"):
 
   # Pay with a payment handler the Business offered in this checkout.
   handler = next(iter(checkout.ucp.payment_handlers.values()))[0]
-  instrument = models.SelectedPaymentInstrument(
+  instrument = models.SelectedPaymentInstrumentCompleteRequest(
     id="instrument_1",
     handler_id=handler.id,
     type=handler.available_instruments[0].type,
     credential=models.PaymentCredential(type="token", token="mock_token"),
   )
-  payment = models.Payment(instruments=[instrument])
+  payment = models.PaymentCompleteRequest(instruments=[instrument])
   return await platform.call(
     "complete_checkout",
     models.CheckoutCompleteRequest(payment=payment),

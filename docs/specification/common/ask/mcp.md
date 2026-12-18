@@ -334,10 +334,14 @@ registry and JSON-RPC error code mappings.
 
 ### Business Outcomes
 
-All application-level outcomes return a successful JSON-RPC result with the UCP
-envelope and a populated `answer`. Per-answer warnings or info notes ride in
-the optional `messages` array. See
+Ask business outcomes return a successful JSON-RPC result with the UCP envelope
+and a populated `answer`. Per-answer warnings or info notes ride in the optional
+`messages` array. See
 [Ask Overview](index.md#messages-and-error-handling) for message semantics.
+
+Capability-negotiation failures instead return the core UCP error result without
+`answer`; see
+[Error Handling](../../overview/index.md#error-handling).
 
 #### Example: Answer with a Disclosure Warning
 
@@ -408,6 +412,7 @@ A conforming MCP transport implementation **MUST**:
    in-limits request; convey business outcomes through the `answer` and
    `messages` array, and use JSON-RPC errors only for transport-level issues
    (authentication, rate limiting, unavailability, malformed input).
-5. Return a populated `answer` on every successful response. A "can't answer"
+5. Return a populated `answer` for every Ask business outcome. A "can't answer"
    outcome is a populated `answer` that states the limitation plainly, **not**
-   an omitted field, error code, or JSON-RPC error.
+   an omitted field, error code, or JSON-RPC error. Capability-negotiation
+   failures instead return the core UCP error result without `answer`.

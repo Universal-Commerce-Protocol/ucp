@@ -76,6 +76,9 @@ Layer 3 — Semantic interpretation. Operates on the parsed tree:
 
   - If extract= is present, the indicated subtree is selected from
     the parsed displayed example before semantic validation.
+    When extract= ends with the same path as target=, the displayed
+    object around that path is also merged into the scaffold, so
+    values shown next to the target are validated.
 
   JSONPath subset used by extract= and target=: dot-separated bare
   names with an optional array index (`$.a.b[0]`), plus bracket-quoted
@@ -148,11 +151,16 @@ from pathlib import Path
 UCP_VERSION_PLACEHOLDER = "2026-08-25"
 
 ANNOTATION_RE = re.compile(r"^(\s*)<!--\s*ucp:example\s+(.*?)\s*-->")
-FENCE_OPEN_RE = re.compile(r"^(\s*)```json\s*$")
+# The language is the first word of the info string. Anything after it
+# (for example the attribute list in ```json {.yaml .no-copy}) does not
+# change what the block is, so it must not hide the fence.
+FENCE_OPEN_RE = re.compile(r"^(\s*)```json(?:\s+[^`]*)?$")
 FENCE_CLOSE_RE = re.compile(r"^(\s*)```\s*$")
 # Any fenced code block (json or otherwise). Annotations inside such
-# blocks are documentation of the contract, not real annotations.
-FENCE_ANY_OPEN_RE = re.compile(r"^(\s*)```(\S*)\s*$")
+# blocks are documentation of the contract, not real annotations. An info
+# string cannot contain a backtick, so a line that starts with an inline
+# code span (```x``` and then prose) does not open a fence.
+FENCE_ANY_OPEN_RE = re.compile(r"^(\s*)```([^\s`]*)(?:\s+[^`]*)?$")
 
 # Recognized annotation attribute keys. Unknown keys are rejected at
 # parse time to catch typos like `shema=` or `directon=`.
@@ -571,6 +579,21 @@ def jsonpath_get(obj, path: str):
   return current
 
 
+def enclosing_object(obj, extract_path: str, target_path: str | None):
+  """Return the displayed object that target= is relative to, if any."""
+  if not target_path:
+    return None
+  ext, tgt = split_path(extract_path), split_path(target_path)
+  if not tgt or len(ext) < len(tgt) or ext[-len(tgt) :] != tgt:
+    return None
+  host = obj
+  for name, idx in ext[: -len(tgt)]:
+    host = host[name]
+    if idx is not None:
+      host = host[int(idx)]
+  return host if isinstance(host, dict) else None
+
+
 def jsonpath_set(obj: dict, path: str, value):
   """Set a value at a JSONPath. Mutates obj."""
   segments = split_path(path)
@@ -772,10 +795,8 @@ def check_coverage(example, schema: dict, path: str = "$") -> list[str]:
 # -----------------------------------------------------------
 
 _schema_cache: dict[tuple, dict] = {}
-# Blocks are validated on worker threads, so two misses for the same key
-# would otherwise spawn the same resolve twice. Holding the lock across the
-# subprocess call keeps it to exactly one resolve per key.
 _schema_cache_lock = threading.Lock()
+_schema_key_locks: dict[tuple, threading.Lock] = {}
 
 UCP_SCHEMA_MISSING = (
   "ucp-schema not found on PATH. Install it with"
@@ -813,6 +834,14 @@ def resolve_schema(
   with _schema_cache_lock:
     if key in _schema_cache:
       return _schema_cache[key]
+    key_lock = _schema_key_locks.setdefault(key, threading.Lock())
+
+  # Only equal keys share an in-flight resolver; unrelated schemas may
+  # resolve concurrently and cached reads never wait for their subprocesses.
+  with key_lock:
+    with _schema_cache_lock:
+      if key in _schema_cache:
+        return _schema_cache[key]
 
     full_path = schema_base / f"{schema_path}.json"
     result = run_ucp_schema(
@@ -836,7 +865,8 @@ def resolve_schema(
         f" {result.stderr.strip()}"
       )
     schema = json.loads(result.stdout)
-    _schema_cache[key] = schema
+    with _schema_cache_lock:
+      _schema_cache[key] = schema
     return schema
 
 
@@ -851,6 +881,7 @@ def validate_payload(
   direction: str,
   op: str,
   schema_base: Path,
+  schema_def: str | None = None,
 ) -> tuple[bool, list[dict]]:
   """Validate a payload via ucp-schema validate."""
   full_schema = schema_base / f"{schema_path}.json"
@@ -859,17 +890,20 @@ def validate_payload(
     tmp_path = f.name
 
   try:
+    args = [
+      "validate",
+      tmp_path,
+      "--schema",
+      str(full_schema),
+      f"--{direction}",
+      "--op",
+      op,
+    ]
+    if schema_def:
+      args.extend(["--def", schema_def])
+    args.append("--json")
     result = run_ucp_schema(
-      [
-        "validate",
-        tmp_path,
-        "--schema",
-        str(full_schema),
-        f"--{direction}",
-        "--op",
-        op,
-        "--json",
-      ],
+      args,
       capture_output=True,
       text=True,
       cwd=str(schema_base.parent),
@@ -891,58 +925,6 @@ def validate_payload(
     return True, []
   finally:
     Path(tmp_path).unlink()
-
-
-def validate_payload_with_schema(
-  payload: dict,
-  schema_dict: dict,
-  direction: str,
-  op: str,
-  schema_base: Path,
-) -> tuple[bool, list[dict]]:
-  """Validate against an extracted schema dict."""
-  tmp_schema = None
-  tmp_payload = None
-  try:
-    with tempfile.NamedTemporaryFile(
-      mode="w", suffix=".json", delete=False
-    ) as f:
-      json.dump(schema_dict, f)
-      tmp_schema = f.name
-    with tempfile.NamedTemporaryFile(
-      mode="w", suffix=".json", delete=False
-    ) as f:
-      json.dump(payload, f)
-      tmp_payload = f.name
-    result = run_ucp_schema(
-      [
-        "validate",
-        tmp_payload,
-        "--schema",
-        tmp_schema,
-        f"--{direction}",
-        "--op",
-        op,
-        "--json",
-      ],
-      capture_output=True,
-      text=True,
-      cwd=str(schema_base.parent),
-    )
-    if result.stdout.strip():
-      output = json.loads(result.stdout)
-      return (
-        output.get("valid", False),
-        output.get("errors", []),
-      )
-    if result.returncode != 0:
-      return False, [{"path": "", "message": result.stderr.strip()}]
-    return True, []
-  finally:
-    if tmp_schema:
-      Path(tmp_schema).unlink()
-    if tmp_payload:
-      Path(tmp_payload).unlink()
 
 
 # -----------------------------------------------------------
@@ -1033,13 +1015,13 @@ def validate_extensions(
       continue
     if not (added - declared) & payload.keys():
       continue
-    composed = resolve_schema(ext_path, direction, op, schema_base)
-    valid, errors = validate_payload_with_schema(
+    valid, errors = validate_payload(
       payload,
-      composed["$defs"][capability],
+      ext_path,
       direction,
       op,
       schema_base,
+      schema_def=capability,
     )
     if not valid:
       failures.append((ext_path, errors))
@@ -1293,8 +1275,14 @@ def process_block(
     scaffold = {}
 
   if target_path:
-    # deep copy
-    merged = json.loads(json.dumps(scaffold))
+    # Siblings of the target shown in the block are validated too.
+    host = enclosing_object(parsed_example, extract_path, target_path)
+    if host is not None:
+      host, host_elided = strip_ellipsis(host)
+      merged = deep_merge(scaffold, host)
+      ellipsis_paths |= host_elided
+    else:
+      merged = json.loads(json.dumps(scaffold))
     try:
       jsonpath_set(merged, target_path, stripped)
     except (
@@ -1312,20 +1300,16 @@ def process_block(
   else:
     merged = deep_merge(scaffold, stripped)
 
-  # 9. Validate — use extracted $def schema if specified
+  # 9. Validate — pass --def so ucp-schema keeps enclosing $defs in scope
   try:
-    if schema_def:
-      valid, val_errors = validate_payload_with_schema(
-        merged, validation_schema, direction, op, schema_base
-      )
-    else:
-      valid, val_errors = validate_payload(
-        merged,
-        schema_path,
-        direction,
-        op,
-        schema_base,
-      )
+    valid, val_errors = validate_payload(
+      merged,
+      schema_path,
+      direction,
+      op,
+      schema_base,
+      schema_def=schema_def,
+    )
   except RuntimeError as e:
     return Result(file, line, "error", str(e), annotation)
 
