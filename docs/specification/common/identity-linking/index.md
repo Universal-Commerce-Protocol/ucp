@@ -1386,7 +1386,9 @@ transmission), and lifetime no longer than `code`, plus
 `Cache-Control: no-store`, `Content-Security-Policy: frame-ancestors 'none'`,
 and `Cross-Origin-Opener-Policy: same-origin`. The page **SHOULD** omit
 scripts, third-party subresources, and other form controls, and send
-`Content-Security-Policy: default-src 'none'; form-action 'self'; frame-ancestors 'none'`
+`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (omitting
+`form-action`, because browsers can enforce it on redirects after submission
+and block a `continue_to` target that redirects to another origin)
 and `Referrer-Policy: same-origin` (so same-origin Step 3 submissions do not
 send `Origin: null`).
 
@@ -1521,7 +1523,7 @@ Host: merchant.example.com
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=utf-8
 Cache-Control: no-store
-Content-Security-Policy: default-src 'none'; form-action 'self'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
 Cross-Origin-Opener-Policy: same-origin
 Referrer-Policy: same-origin
 Set-Cookie: __Host-ucp_bsc=<binding>; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=60
