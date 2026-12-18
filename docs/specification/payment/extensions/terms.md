@@ -226,7 +226,10 @@ which the reference below relies on, does not exist yet.
   when present, otherwise the `amount` of the schedule named by `schedule_id`,
   otherwise the Order or Booking total.
 * `schedule_id` is omitted when no schedule applies, such as a single transfer
-  for the whole Order with no accepted term.
+  for the whole Order with no accepted term. A Business **MUST** return at
+  most one instruction without `schedule_id`.
+* A payment has one instruction even when the Business accepts it into more
+  than one account: the Business returns the account it wants paid.
 * Unless the payee requires its own reference (factoring, collection
   accounts), `remittance_reference` **SHOULD** equal the invoice's `id` when
   `invoice_id` is present. Otherwise it **SHOULD** equal the Order's `label`
@@ -238,6 +241,10 @@ which the reference below relies on, does not exist yet.
 * Once the invoice is issued, `due_at` is the invoice's due date. Before that,
   it is the schedule's `due_at`, and it is omitted while the date depends on a
   later event, as [Due dates](#due-dates) requires.
+* `payee.name` is the name the payee's bank holds for the account, not a
+  trading or store name. Where the Buyer's bank checks the name before a
+  transfer, as under the EU's Verification of Payee or the UK's Confirmation
+  of Payee, any other name shows as a mismatch.
 * `payee` **MAY** differ from the Business, for example a factoring company or
   a pay-later provider that paid the Business upfront. A Platform **SHOULD**
   show the payee's name to the Buyer before the Buyer pays.
@@ -253,18 +260,29 @@ as long as the payment is outstanding, not only in the response that completes t
 Checkout. A Business **MUST** store each instruction when it first returns it,
 and serve that stored copy afterwards, rather than building it again from its
 current bank settings. Otherwise a later edit to those settings would change
-every outstanding instruction without anyone seeing it. A Platform **MUST NOT**
+every outstanding instruction without anyone seeing it. A change to those
+settings is not a change to a stored instruction while its account can still
+receive the payment: the Business keeps serving it, with no warning. When the
+account can no longer receive the payment, the Business **MUST** replace the
+instruction. The stored instruction is the one the Business stands behind, and
+payment details it shows the Buyer elsewhere, such as in an order email,
+**SHOULD** match it. A Platform **MUST NOT**
 start a payment against an instruction whose invoice the Business reports as
 not payable, for example one on hold.
 
 Invoice-redirection fraud usually keeps the payee's name and replaces the
-account. Once a Business has returned an instruction for a schedule or
-invoice, a change to its `account` or `payee` **MUST** be reported as a
+account. An instruction stays the same instruction while its `schedule_id`
+stays the same or, without `schedule_id`, while it is the one instruction for
+the whole Order or Booking. Adding `invoice_id` once the invoice is issued
+does not make it a new one. Once a Business has returned an instruction, a
+change to its `account` or `payee` **MUST** be reported as a
 `payment_instructions_changed` warning in `messages[]`, with `presentation:
 "disclosure"` and `path` set to the changed entry. This includes a Business
 replacing a stored instruction because its own account changed, such as a
-closed account. A Platform **MUST** get the Buyer's confirmation before an
-agent pays into a changed account.
+closed account. The Business **MUST** repeat the warning in every response
+while that payment is outstanding, so a Platform that did not read the Order
+or Booking in between still sees it. A Platform **MUST** get the Buyer's
+confirmation before an agent pays into a changed account.
 
 A Net 30 term financed by a pay-later provider. The provider paid the Business
 upfront, so the Buyer pays the provider, quoting the invoice:
