@@ -92,6 +92,27 @@
                 }
               }
             }
+          },
+          "200": {
+            "description": "No checkout session was created. The body is an error response whose messages say why.",
+            "headers": {
+              "Signature": {
+                "$ref": "#/components/headers/signature"
+              },
+              "Signature-Input": {
+                "$ref": "#/components/headers/signature_input"
+              },
+              "Content-Digest": {
+                "$ref": "#/components/headers/content_digest"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error_response"
+                }
+              }
+            }
           }
         }
       }
@@ -496,6 +517,9 @@
             "$ref": "../../schemas/common/types/error_response.json"
           }
         ]
+      },
+      "error_response": {
+        "$ref": "../../schemas/common/types/error_response.json"
       },
       "ucp": {
         "$ref": "../../schemas/ucp.json"
