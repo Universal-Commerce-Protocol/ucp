@@ -228,8 +228,8 @@ amenity.
 ### Context
 
 Buyer location and market context for the operations. All fields are optional
-hints for relevance and localization. Platforms **MAY** geo-detect context from
-request headers.
+hints for relevance and localization. Platforms **MAY** geo-detect locality
+fields from request headers; `geo` carries only a point the Buyer chose to share.
 
 Context signals are provisional—not authoritative data. A Business **MAY** use
 them to influence ranking, localization, or selection of a bounded default
