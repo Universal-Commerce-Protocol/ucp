@@ -257,14 +257,13 @@ vocabulary); runtime messages carry per-request advisories.
     ([RFC 9068 §4](https://datatracker.ietf.org/doc/html/rfc9068#section-4){ target="_blank" }).
     For a sender-constrained token, businesses **MUST** also verify the
     DPoP proof (see [Sender-Constrained Tokens](#sender-constrained-tokens)).
-* **MUST** emit a `WWW-Authenticate: Bearer` challenge per
-    [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3){ target="_blank" }
+* **MUST** emit a `WWW-Authenticate` challenge (`Bearer` per
+    [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3){ target="_blank" },
+    `DPoP`, or both)
     on `401 Unauthorized` (`identity_required`) and `403 Forbidden`
     (`insufficient_scope`) responses to user-authenticated operations.
     See [Error Handling](#error-handling) for the full normative
-    requirements.
-    When the resource supports DPoP, challenge scheme selection follows
-    [Error Handling](#error-handling).
+    requirements, including which scheme to use.
 * **MUST** implement token revocation
     ([RFC 7009](https://datatracker.ietf.org/doc/html/rfc7009){ target="_blank" }).
     Revoking a `refresh_token` **MUST** also immediately invalidate all
@@ -488,8 +487,9 @@ rules specific to UCP.
 * When the business's RFC 8414 metadata and the protected resource
     metadata both list `dpop_signing_alg_values_supported` and share an
     algorithm the platform supports, platforms **SHOULD** send a DPoP
-    proof with every token request (authorization code, refresh token,
-    and JWT bearer grants) and **SHOULD** bind the authorization code to
+    proof with every token request for that resource, including
+    requests for tokens that identify only the platform, and
+    **SHOULD** bind the authorization code to
     the key with `dpop_jkt`
     ([RFC 9449 §10](https://datatracker.ietf.org/doc/html/rfc9449#section-10){ target="_blank" }).
     Platforms **MUST** send proofs when the protected resource metadata
@@ -1311,16 +1311,15 @@ field conveys the business's value prompt to the platform (e.g.,
   an attacker that controls one authorization server can redirect a
   victim's authorization code to a different server.
 * **Authentication challenges.** Businesses **MUST** emit
-  `WWW-Authenticate: Bearer` challenges per
-  [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3){ target="_blank" }
+  `WWW-Authenticate` challenges (`Bearer` per
+  [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3){ target="_blank" },
+  `DPoP`, or both, as selected in [Error Handling](#error-handling))
   on `401` and `403` responses to user-authenticated operations. Platforms
   **MUST** process the structured `scope` and `error` parameters to drive
   authorization flow decisions; `error_description` is a human-readable
   hint only and **MUST NOT** be used for control-flow decisions. The
   `realm` parameter **MUST** match the business's issuer URI so platforms
   can correlate the challenge with the correct authorization server.
-  When the resource supports DPoP, challenge scheme selection follows
-  [Error Handling](#error-handling).
 * **`redirect_uri` exactness.** Businesses **MUST** enforce exact string
   matching for `redirect_uri`. Partial-match or prefix-match implementations
   are a common source of open redirect and token theft vulnerabilities.
@@ -1479,6 +1478,28 @@ do not serve public clients **MAY** omit `none`.
 `dpop_signing_alg_values_supported` is optional. It advertises that the
 authorization server can issue DPoP-bound tokens. The business offers
 them at resources whose metadata also lists it (see
+[Sender-Constrained Tokens](#sender-constrained-tokens)).
+
+### Protected Resource Metadata
+
+Example metadata hosted at `/.well-known/oauth-protected-resource` per
+[RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728){ target="_blank" },
+for a resource that requires DPoP-bound tokens:
+
+<!-- ucp:example skip reason="OAuth metadata, not UCP payload" -->
+```json
+{
+  "resource": "https://merchant.example.com",
+  "authorization_servers": ["https://merchant.example.com"],
+  "dpop_signing_alg_values_supported": ["<signing-algorithm>"],
+  "dpop_bound_access_tokens_required": true
+}
+```
+
+`dpop_signing_alg_values_supported` tells platforms that the resource
+verifies DPoP proofs. `dpop_bound_access_tokens_required` is optional
+and defaults to `false`: a resource that lists algorithms without it
+accepts both `Bearer` and DPoP-bound tokens (see
 [Sender-Constrained Tokens](#sender-constrained-tokens)).
 
 ### Business Profile (`/.well-known/ucp`)
