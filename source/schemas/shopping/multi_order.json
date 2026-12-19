@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/shopping/multi_order.json",
+  "name": "dev.ucp.shopping.multi_order",
+  "title": "Multi-Order Extension",
+  "description": "Lets one Business complete one checkout into several orders. The checkout shows the partition into order groups before completion; Complete Checkout produces exactly that partition and returns one order confirmation per group.",
+  "$defs": {
+    "group_line_item": {
+      "type": "object",
+      "description": "The quantity of one checkout line item placed in an order group.",
+      "required": ["id", "quantity"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID of a line item in the checkout's `line_items`."
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Quantity of that line item placed in this group. The quantities of one line item across all groups sum to the line item's quantity."
+        }
+      }
+    },
+    "order_group": {
+      "type": "object",
+      "description": "One future order and the charge that funds it.",
+      "required": ["id", "line_items", "totals"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Business-assigned group ID, stable while the group's membership is unchanged."
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-readable name of the group (e.g., 'Gala ticket', 'Donation')."
+        },
+        "basis": {
+          "type": "string",
+          "description": "Why the Business split here. Informational only; Platforms MUST NOT require it. Well-known values: `seller`, `fulfillment`, `merchant_account`.",
+          "examples": ["seller", "fulfillment", "merchant_account"]
+        },
+        "line_items": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/group_line_item" },
+          "description": "The checkout line items, and their quantities, that this group's order will contain."
+        },
+        "totals": {
+          "$ref": "../common/types/totals.json",
+          "description": "This group's charge. For each total type, the group entries sum across all groups to the checkout's entry of that type."
+        }
+      }
+    },
+    "order_confirmation": {
+      "title": "Order Confirmation (Multi-Order)",
+      "description": "Order confirmation for one order group.",
+      "allOf": [
+        { "$ref": "types/order_confirmation.json" },
+        {
+          "type": "object",
+          "required": ["group_id"],
+          "properties": {
+            "group_id": {
+              "type": "string",
+              "description": "The `order_groups[].id` this order materializes."
+            }
+          }
+        }
+      ]
+    },
+    "message": {
+      "title": "Message (Multi-Order)",
+      "description": "Checkout message that can name the order group it concerns.",
+      "allOf": [
+        { "$ref": "../common/types/message.json" },
+        {
+          "type": "object",
+          "properties": {
+            "order_group_id": {
+              "type": "string",
+              "description": "The `order_groups[].id` this message concerns. On a `payment_failed` error, the group whose charge failed."
+            }
+          }
+        }
+      ]
+    },
+    "dev.ucp.shopping.checkout": {
+      "title": "Checkout with Multi-Order",
+      "description": "Checkout extended with order groups and per-group order confirmations.",
+      "allOf": [
+        { "$ref": "checkout.json" },
+        {
+          "type": "object",
+          "properties": {
+            "order_groups": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/order_group" },
+              "description": "The partition Complete Checkout will produce: one group per order and charge. Present whenever the Business can compute it.",
+              "ucp_request": "omit"
+            },
+            "orders": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/order_confirmation" },
+              "description": "One order confirmation per order group. Present only when status is `completed`.",
+              "ucp_request": "omit"
+            },
+            "messages": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/message" },
+              "description": "Checkout messages; an entry can name the order group it concerns.",
+              "ucp_request": "omit"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
