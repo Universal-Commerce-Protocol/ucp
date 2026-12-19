@@ -1261,16 +1261,11 @@ def test_corpus_cross_file_refs_are_linked_or_named(macros: dict) -> None:
               req_txt,
             )
         if io_type in (None, "response"):
-          res_s = next(
-            (
-              op_obj["responses"][code]
-              .get("content", {})
-              .get("application/json", {})
-              .get("schema", {})
-              for code in ("200", "201")
-              if code in op_obj.get("responses", {})
-            ),
-            {},
+          res_s = (
+            main._success_response(op_obj)
+            .get("content", {})
+            .get("application/json", {})
+            .get("schema", {})
           )
           res_txt = (
             rendered.split("**Output**")[1]
@@ -1416,6 +1411,56 @@ def test_content_header_rows_follow_media_types() -> None:
     and get_rows == ["Accept"]
     and not error_rows,
     f"post={post_rows} get={get_rows} errors={error_rows}",
+  )
+
+
+def test_create_operation_documents_its_201_response(macros: dict) -> None:
+  """A create documents `201`, not the `200` it answers with on error."""
+  main = sys.modules["main"]
+
+  def response(field: str, header: str) -> dict:
+    schema = {"type": "object", "properties": {field: {"type": "string"}}}
+    return {
+      "description": field,
+      "headers": {header: {"description": header, "schema": {}}},
+      "content": {"application/json": {"schema": schema}},
+    }
+
+  spec = {
+    "openapi": "3.1.0",
+    "info": {"title": "create", "version": "1"},
+    "paths": {
+      "/things": {
+        "post": {
+          "operationId": "create_thing",
+          "responses": {
+            "201": response("thing_id", "Created-Header"),
+            "200": response("error_only", "Error-Header"),
+          },
+        }
+      }
+    },
+  }
+  original = main.OPENAPI_DIR
+  with tempfile.TemporaryDirectory() as tmp:
+    Path(tmp, "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+    main.OPENAPI_DIR = Path(tmp)
+    try:
+      fields = macros["method_fields"](
+        "create_thing", "spec.json", "shopping/checkout", "response"
+      )
+      headers = macros["header_fields"]("create_thing", "spec.json")
+    finally:
+      main.OPENAPI_DIR = original
+  received = headers.split("**Response Headers**")[-1]
+  _check(
+    "create_operation_documents_its_201_response",
+    "thing_id" in fields
+    and "error_only" not in fields
+    and "**Response Headers**" in headers
+    and "Created-Header" in received
+    and "Error-Header" not in received,
+    f"fields={fields!r} headers={headers!r}",
   )
 
 
@@ -2000,6 +2045,7 @@ def main() -> int:
   test_header_tables_list_each_header_once(macros)
   test_security_header_rows_follow_requirements()
   test_content_header_rows_follow_media_types()
+  test_create_operation_documents_its_201_response(macros)
   test_declared_header_parameter_keeps_single_row(macros)
   test_inline_object_subsection_extraction(macros)
   test_nested_inline_object_subsection_extraction(macros, internals)
