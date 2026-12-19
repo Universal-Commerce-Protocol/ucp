@@ -574,7 +574,7 @@ For identity-linked business-populated response values, see
             "display": {
               "brand": "mastercard",
               "last_digits": "5678",
-              "rich_text_description": "Google Pay •••• 5678"
+              "description": "Google Pay •••• 5678"
             }
           }
         ]
@@ -985,7 +985,7 @@ for status and `order` semantics.
             "display": {
               "brand": "mastercard",
               "last_digits": "5678",
-              "rich_text_description": "Google Pay •••• 5678"
+              "description": "Google Pay •••• 5678"
             }
           }
         ]
@@ -1313,7 +1313,7 @@ for status and `order` semantics.
             "display": {
               "brand": "mastercard",
               "last_digits": "5678",
-              "rich_text_description": "Google Pay •••• 5678"
+              "description": "Google Pay •••• 5678"
             }
           }
         ]
