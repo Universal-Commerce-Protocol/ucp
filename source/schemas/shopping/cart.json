@@ -77,7 +77,7 @@
       "ucp_request": "optional"
     },
     "currency": {
-      "type": "string",
+      "$ref": "../common/types/currency_code.json",
       "description": "ISO 4217 currency code. Determined by merchant based on context or geo-IP.",
       "ucp_request": "omit"
     },

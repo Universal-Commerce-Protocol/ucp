@@ -14,9 +14,8 @@
       "description": "Amount in ISO 4217 minor units. Use 0 for free items."
     },
     "currency": {
-      "type": "string",
-      "description": "ISO 4217 currency code (e.g., 'USD', 'EUR', 'GBP').",
-      "pattern": "^[A-Z]{3}$"
+      "$ref": "currency_code.json",
+      "description": "ISO 4217 currency code (e.g., 'USD', 'EUR', 'GBP')."
     }
   }
 }
