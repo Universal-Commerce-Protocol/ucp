@@ -95,6 +95,7 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version
     <!-- ucp:example schema=shopping/checkout op=create direction=request -->
     ```json
     POST /checkout-sessions HTTP/1.1
+    Request-Id: dd021ceb-13a7-4cc9-bc50-4de10fdb904a
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
 
@@ -249,6 +250,7 @@ include all previously set fields it intends to retain.
     <!-- ucp:example schema=shopping/checkout op=update direction=request -->
     ```json
     PUT /checkout-sessions/{id} HTTP/1.1
+    Request-Id: 32926b4f-dafe-4d29-a0be-915a63bbbe7d
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
 
@@ -383,6 +385,7 @@ For identity-linked business-populated response values, see
     <!-- ucp:example schema=shopping/checkout op=update direction=request -->
     ```json
     PUT /checkout-sessions/{id} HTTP/1.1
+    Request-Id: 6a092c79-29ec-48f3-a4bf-1f589280a9f5
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
 
@@ -591,6 +594,7 @@ Follow-up calls after initial `fulfillment` data to update selection.
     <!-- ucp:example schema=shopping/checkout op=update direction=request -->
     ```json
     PUT /checkout-sessions/{id} HTTP/1.1
+    Request-Id: ca02e60c-4a43-4c0d-b052-bcb4db6eb4d4
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
 
@@ -1453,6 +1457,7 @@ is present) per RFC 9421:
 POST /checkout-sessions HTTP/1.1
 Host: merchant.example.com
 Content-Type: application/json
+Request-Id: 18797a41-efea-404e-a315-ddb579826a27
 UCP-Agent: profile="https://platform.example/.well-known/ucp"
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 Content-Digest: sha-256=:X48E9q...:

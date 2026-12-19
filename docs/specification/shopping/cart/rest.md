@@ -106,6 +106,7 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
     <!-- ucp:example schema=shopping/cart op=create direction=request -->
     ```json
     POST /carts HTTP/1.1
+    Request-Id: 153ae14d-010d-4bb0-be17-3fefff44beeb
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
 
@@ -213,6 +214,7 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
 
     ```http
     GET /carts/{id} HTTP/1.1
+    Request-Id: 249d3195-3c7a-4bb9-ac85-5c43dae2fe90
     UCP-Agent: profile="https://platform.example/profile"
     ```
 
@@ -309,6 +311,7 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
     <!-- ucp:example schema=shopping/cart op=update direction=request -->
     ```json
     PUT /carts/{id} HTTP/1.1
+    Request-Id: bdd25ca5-33e7-4800-8ee1-5716d780eb38
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
 
@@ -414,6 +417,7 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
     <!-- ucp:example schema=shopping/cart op=cancel direction=request -->
     ```json
     POST /carts/{id}/cancel HTTP/1.1
+    Request-Id: 3f8f9294-5cf5-446d-9623-1139cddb8ea6
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
 

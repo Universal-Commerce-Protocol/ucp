@@ -99,6 +99,7 @@ Returns the current-state snapshot of an order.
 
     ```http
     GET /orders/order_abc123 HTTP/1.1
+    Request-Id: 36792b9a-e134-410a-8cbb-ee32e9b41e92
     UCP-Agent: profile="https://platform.example/.well-known/ucp"
     Accept: application/json
     Signature-Input: sig1=("@method" "@authority" "@path" "ucp-agent");created=1706800000;keyid="platform-2026"

@@ -81,6 +81,7 @@ already has (see [Scoping a Question](index.md#scoping-a-question)).
     POST /ask HTTP/1.1
     Host: business.example.com
     Content-Type: application/json
+    Request-Id: 899db9ef-93fb-416b-aadc-134162379b01
 
     {
       "query": "What is your return policy for these on sale?",
@@ -134,6 +135,7 @@ Turn 1, request — a new conversation (no `conversation`):
 POST /ask HTTP/1.1
 Host: business.example.com
 Content-Type: application/json
+Request-Id: 22b89b79-f011-4cc2-8ce4-befb116a0e43
 
 {
   "query": "Is this jacket warm enough for winter?",
@@ -169,6 +171,7 @@ POST /ask HTTP/1.1
 Host: business.example.com
 Content-Type: application/json
 Idempotency-Key: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+Request-Id: 9221cf68-c59e-40ab-8b2d-9ac6e3087bb8
 
 {
   "query": "And is it waterproof?",
