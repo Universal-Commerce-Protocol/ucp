@@ -4420,9 +4420,9 @@ UCP defines commerce semantics (which scopes mean what, which gate which operati
 
   Platforms **MUST** select the strongest method offered by the business that is compatible with the platform's deployment model.
 
-- **MUST** include user identity tokens in the HTTP `Authorization` header using the Bearer scheme: `Authorization: Bearer <access_token>` ([RFC 6750 §2.1](https://datatracker.ietf.org/doc/html/rfc6750#section-2.1)).
+- **MUST** include user identity tokens in the HTTP `Authorization` header using the scheme named by the token response's `token_type`: the Bearer scheme, `Authorization: Bearer <access_token>` ([RFC 6750 §2.1](https://datatracker.ietf.org/doc/html/rfc6750#section-2.1)), or, for sender-constrained tokens, the DPoP scheme with a DPoP proof (see [Sender-Constrained Tokens](#sender-constrained-tokens)).
 
-- **MUST** process `WWW-Authenticate: Bearer` challenges per [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3) on `401` and `403` responses to user-authenticated operations. Platforms **MUST** extract the `scope` parameter (when present) to construct subsequent authorization requests, and **SHOULD** follow the `resource_metadata` pointer ([RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728)) when present to discover the protecting authorization server.
+- **MUST** process `WWW-Authenticate: Bearer` challenges per [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3) on `401` and `403` responses to user-authenticated operations. Platforms **MUST** extract the `scope` parameter (when present) to construct subsequent authorization requests, and **SHOULD** follow the `resource_metadata` pointer ([RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728)) when present to discover the protecting authorization server. Platforms that support DPoP **MUST** process `DPoP` challenges in the same way (see [Sender-Constrained Tokens](#sender-constrained-tokens)).
 
 - **MUST** implement the OAuth 2.0 Authorization Code flow ([RFC 6749 §4.1](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1)) as the account linking mechanism.
 
@@ -4450,8 +4450,8 @@ UCP defines commerce semantics (which scopes mean what, which gate which operati
 - **MUST** enforce PKCE ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)) validation at the token endpoint for all authorization code exchanges. Requests without a valid `code_verifier` **MUST** be rejected.
 - **MUST** enforce exact string matching for the `redirect_uri` parameter during authorization requests to prevent open redirects and token theft. The `redirect_uri` in the token request **MUST** be identical to the one in the authorization request. **Exception — loopback redirects:** For redirect URIs targeting `127.0.0.1` or `[::1]`, businesses **MUST** ignore the port component and match on scheme, host, and path only, to accommodate native and desktop clients that obtain an ephemeral port from the OS at runtime ([RFC 8252 §7.3](https://datatracker.ietf.org/doc/html/rfc8252#section-7.3)).
 - **MUST** declare supported client authentication methods in `token_endpoint_auth_methods_supported` ([RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414)) and enforce one of the declared methods at the token endpoint. Businesses **SHOULD** support at least one asymmetric confidential-client method (`private_key_jwt` or `tls_client_auth`) and **MAY** support `none` for public clients per [RFC 8252](https://datatracker.ietf.org/doc/html/rfc8252). When `none` is advertised, businesses **MUST** require PKCE with `S256` and **MUST** reject any authorization code redemption that lacks a valid `code_verifier`. Requests that fail the negotiated authentication method **MUST** be rejected with `invalid_client`; requests that fail PKCE **MUST** be rejected with `invalid_grant`.
-- **MUST** validate user identity tokens on every user-authenticated request: verify `iss`, `aud` (the business's resource server identifier), `exp`, scopes, and `client_id` / `azp` (or equivalent) to confirm the token was issued to the authenticated platform client ([RFC 9068 §4](https://datatracker.ietf.org/doc/html/rfc9068#section-4)).
-- **MUST** emit a `WWW-Authenticate: Bearer` challenge per [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3) on `401 Unauthorized` (`identity_required`) and `403 Forbidden` (`insufficient_scope`) responses to user-authenticated operations. See [Error Handling](#error-handling) for the full normative requirements.
+- **MUST** validate user identity tokens on every user-authenticated request: verify `iss`, `aud` (the business's resource server identifier), `exp`, scopes, and `client_id` / `azp` (or equivalent) to confirm the token was issued to the authenticated platform client ([RFC 9068 §4](https://datatracker.ietf.org/doc/html/rfc9068#section-4)). For a sender-constrained token, businesses **MUST** also verify the DPoP proof (see [Sender-Constrained Tokens](#sender-constrained-tokens)).
+- **MUST** emit a `WWW-Authenticate` challenge (`Bearer` per [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3), `DPoP`, or both) on `401 Unauthorized` (`identity_required`) and `403 Forbidden` (`insufficient_scope`) responses to user-authenticated operations. See [Error Handling](#error-handling) for the full normative requirements, including which scheme to use.
 - **MUST** implement token revocation ([RFC 7009](https://datatracker.ietf.org/doc/html/rfc7009)). Revoking a `refresh_token` **MUST** also immediately invalidate all `access_token`s issued from it.
 - **MUST** support revocation requests authenticated with the same client credentials used at the token endpoint.
 - **MAY** declare trusted external identity providers in `config.providers` (see [Identity Providers](#identity-providers)). Businesses **MUST** only list providers they explicitly trust and **MUST NOT** list their own authorization server.
@@ -4528,7 +4528,7 @@ Platform                              Business AS
    |                                       |
    |<-- (5) Token Response ----------------|
    |       access_token, refresh_token     |
-   |       token_type=Bearer, scope        |
+   |       token_type, scope               |
 ```
 
 **Step 2 — Scope set:** Platforms derive the authorization scope set from the business's `config.scopes` map (see [Scope Derivation](#scope-derivation)). Platforms **MUST** request only the derived scope set — not a superset.
@@ -4536,6 +4536,124 @@ Platform                              Business AS
 **Step 3 — Validation:** The platform **MUST** verify that the `state` parameter matches the value sent in step 2, and that the `iss` parameter matches the authorization server's `issuer` URI from discovered metadata. If either check fails, the platform **MUST** discard the authorization response.
 
 **Step 4 — PKCE:** The `code_verifier` **MUST** correspond to the `code_challenge` sent in step 2. Businesses **MUST** reject token requests where `code_verifier` is absent or does not verify against the stored `code_challenge`.
+
+**Step 5 - Token type:** `token_type` is `Bearer` unless the business binds the token to a DPoP key, in which case it is `DPoP` (see [Sender-Constrained Tokens](#sender-constrained-tokens)).
+
+## Sender-Constrained Tokens
+
+User identity tokens are bearer tokens by default: any party that holds the token string can present it. A platform's client identity is typically shared by every user of the platform, so client authentication and `client_id` / `azp` checks bind a token to the platform, not to the user who linked the account. Businesses **MAY** bind user identity tokens to a key the platform holds, using DPoP ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449)). A DPoP-bound token carries the SHA-256 JWK thumbprint of that key in its `cnf.jkt` confirmation claim, so a copied token is unusable without a proof signed by the same key.
+
+Other binding mechanisms do not provide a per-user key. Certificate-bound tokens ([RFC 8705](https://datatracker.ietf.org/doc/html/rfc8705)) bind to the platform's client certificate, and the signing keys in a UCP profile identify the platform and are the same for every user. A DPoP key travels in the proof itself, so a platform can hold a distinct key for each user without publishing it.
+
+The requirements of RFC 9449 apply in full. This section adds only the rules specific to UCP.
+
+### Signaling
+
+- A business that issues DPoP-bound tokens **MUST** list `dpop_signing_alg_values_supported` in its RFC 8414 metadata ([RFC 9449 §5.1](https://datatracker.ietf.org/doc/html/rfc9449#section-5.1)) and in the protected resource metadata of each resource that accepts them ([RFC 9728 §2](https://datatracker.ietf.org/doc/html/rfc9728#section-2)). The resource's listing is what tells a platform that the resource verifies proofs; the authorization server's listing alone does not.
+- A business that requires DPoP-bound tokens at a protected resource **MUST** set `dpop_bound_access_tokens_required` to `true` in that resource's protected resource metadata ([RFC 9728 §2](https://datatracker.ietf.org/doc/html/rfc9728#section-2)). The requirement applies to every access token presented to that resource, including tokens that identify only the platform. Requests that carry no access token are unaffected.
+- A business that advertises neither issues `token_type` `Bearer`, and platforms that do not support DPoP link accounts as described in [Account Linking Flow](#account-linking-flow).
+
+### Platform Requirements
+
+- When the business's RFC 8414 metadata and the protected resource metadata both list `dpop_signing_alg_values_supported` and share an algorithm the platform supports, platforms **SHOULD** send a DPoP proof with every token request for that resource, including requests for tokens that identify only the platform, and **SHOULD** bind the authorization code to the key with `dpop_jkt` ([RFC 9449 §10](https://datatracker.ietf.org/doc/html/rfc9449#section-10)). Platforms **MUST** send proofs when the protected resource metadata sets `dpop_bound_access_tokens_required` to `true`. A platform that does not support DPoP, or supports no algorithm that both documents list, cannot present access tokens to such a resource and **SHOULD NOT** start account linking for it. When the protected resource metadata omits `dpop_signing_alg_values_supported`, platforms **SHOULD NOT** send a DPoP proof for that resource.
+- Platforms **SHOULD** store DPoP private keys so that application code cannot read the key material, for example in a hardware or software security module ([RFC 9449 §11.4](https://datatracker.ietf.org/doc/html/rfc9449#section-11.4)).
+
+### Business Requirements
+
+- A business that binds a token **MUST** return `token_type` `DPoP` and convey the bound key in the `cnf.jkt` claim, in the JWT access token or in its introspection response ([RFC 9449 §6](https://datatracker.ietf.org/doc/html/rfc9449#section-6)).
+- On every request that presents a DPoP-bound token, businesses **MUST** verify the proof ([RFC 9449 §4.3](https://datatracker.ietf.org/doc/html/rfc9449#section-4.3)), including that the SHA-256 JWK thumbprint of the proof's key equals the token's `cnf.jkt` and that `ath` matches the presented token. Businesses **MUST** reject a DPoP-bound token presented with the `Bearer` scheme ([RFC 9449 §7.2](https://datatracker.ietf.org/doc/html/rfc9449#section-7.2)).
+- A business whose authorization server lists `dpop_signing_alg_values_supported` **SHOULD NOT** issue a DPoP-bound access token for a resource whose protected resource metadata omits `dpop_signing_alg_values_supported`, and **SHOULD** issue `token_type` `Bearer` instead ([RFC 9449 §5](https://datatracker.ietf.org/doc/html/rfc9449#section-5)).
+- Proof lifetime limits, server-provided nonces, and `jti` replay handling follow [RFC 9449 §11.1](https://datatracker.ietf.org/doc/html/rfc9449#section-11.1). A DPoP proof binds the access token, HTTP method, and URI (without query) and does not cover the request body ([RFC 9449 §11.7](https://datatracker.ietf.org/doc/html/rfc9449#section-11.7)).
+
+### Proof Errors
+
+A request rejected solely because its DPoP proof is unacceptable (for example, it is malformed, outside the accepted `iat` window, reuses a `jti`, or lacks a required nonce) is not an `identity_required` condition: the account link is intact and the user is not involved.
+
+- Businesses **MUST** answer such a request with `401` and a `DPoP` challenge whose `error` is `invalid_dpop_proof`, or `use_dpop_nonce` with a `DPoP-Nonce` header ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1), [§9](https://datatracker.ietf.org/doc/html/rfc9449#section-9)). The response **MUST NOT** carry an `identity_required` message.
+- Platforms recover by sending a corrected proof, using the supplied nonce when one is given. Platforms **MUST NOT** restart account linking or prompt the user in response. The same applies to `use_dpop_nonce` at the token endpoint ([RFC 9449 §8](https://datatracker.ietf.org/doc/html/rfc9449#section-8)).
+- A proof signed by a key other than the one the token is bound to does not authenticate the request. Businesses handle it as an invalid token under [Error Handling](#error-handling), with `error="invalid_token"`.
+- Other challenges for resources that support or require DPoP follow the scheme selection rules in [Error Handling](#error-handling), and `DPoP` challenges **SHOULD** include `algs`.
+
+### Example
+
+Token request with a DPoP proof, and the bound token response:
+
+```http
+POST /oauth2/token HTTP/1.1
+Host: merchant.example.com
+Content-Type: application/x-www-form-urlencoded
+DPoP: <dpop-proof>
+
+grant_type=authorization_code
+&code=<auth-code>
+&redirect_uri=https://agent.example.com/callback
+&code_verifier=<verifier>
+&client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer
+&client_assertion=<client-assertion>
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+
+{
+  "access_token": "<token>",
+  "token_type": "DPoP",
+  "expires_in": 3600,
+  "refresh_token": "<refresh>",
+  "scope": "dev.ucp.shopping.order:read"
+}
+```
+
+Claims of the issued JWT access token:
+
+```json
+{
+  "iss": "https://merchant.example.com",
+  "aud": "https://merchant.example.com",
+  "sub": "user-7781",
+  "client_id": "platform-client-id",
+  "scope": "dev.ucp.shopping.order:read",
+  "exp": 1790903600,
+  "cnf": { "jkt": "<sha256-jwk-thumbprint-of-dpop-key>" }
+}
+```
+
+A user-authenticated request that presents the token:
+
+```http
+GET /orders/order_abc123 HTTP/1.1
+Host: merchant.example.com
+UCP-Agent: profile="https://agent.example.com/.well-known/ucp"
+Authorization: DPoP <token>
+DPoP: <dpop-proof>
+```
+
+The decoded DPoP proof for that request. Header:
+
+```json
+{
+  "typ": "dpop+jwt",
+  "alg": "<signing-algorithm>",
+  "jwk": {
+    "kty": "EC",
+    "crv": "<curve>",
+    "x": "<base64url-x-coordinate>",
+    "y": "<base64url-y-coordinate>"
+  }
+}
+```
+
+Claims:
+
+```json
+{
+  "jti": "<unique-proof-id>",
+  "htm": "GET",
+  "htu": "https://merchant.example.com/orders/order_abc123",
+  "iat": 1790900000,
+  "ath": "<base64url-sha256-of-access-token>"
+}
+```
 
 ## Identity Providers
 
@@ -4618,19 +4736,24 @@ This flow profiles the identity and authorization chaining pattern in [draft-iet
 ### Flow
 
 1. Platform discovers `config.providers` in the business's identity linking capability and selects a provider it already holds a valid token for.
+
 1. Platform requests a JWT authorization grant from the IdP via token exchange ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)) at the IdP's token endpoint:
+
    - `grant_type`: `urn:ietf:params:oauth:grant-type:token-exchange`
    - `subject_token`: the platform's existing IdP access token
    - `subject_token_type`: `urn:ietf:params:oauth:token-type:access_token`
    - `resource` and/or `audience`: the business's authorization server issuer URI. Platforms **MUST** include at least one. [RFC 8693 §2.1](https://datatracker.ietf.org/doc/html/rfc8693#section-2.1) permits URI values in either parameter; IdP implementations vary in which they accept. The IdP maps the value to the `aud` claim in the resulting grant; when both are sent they **MUST** carry identical values.
    - `requested_token_type`: `urn:ietf:params:oauth:token-type:jwt`
+
 1. The IdP validates the subject token, verifies the platform is authorized to request a grant for the target business, and returns a short-lived JWT authorization grant with `issued_token_type` set to `urn:ietf:params:oauth:token-type:jwt`.
+
 1. Platform presents the grant to the business's token endpoint via the JWT bearer assertion grant ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523)):
+
    - `grant_type`: `urn:ietf:params:oauth:grant-type:jwt-bearer`
    - `assertion`: the JWT authorization grant
    - `scope`: the derived scope set (see [Scope Derivation](#scope-derivation))
-1. The business validates the grant, resolves the user identity, and issues an access token under its own authority.
-1. Platform uses the business-issued token via `Authorization: Bearer <access_token>` on subsequent requests.
+
+   The request carries a DPoP proof when the business offers DPoP-bound tokens (see [Sender-Constrained Tokens](#sender-constrained-tokens)). 5. The business validates the grant, resolves the user identity, and issues an access token under its own authority. 6. Platform presents the business-issued token on subsequent requests using the scheme its `token_type` names.
 
 The platform **MUST NOT** present a raw IdP token directly to a business. Identity chaining ensures each business issues tokens under its own authority with the correct audience binding and scope policy.
 
@@ -4748,12 +4871,21 @@ Consent screens are rendered by the business's authorization server. This specif
 
 ## Error Handling
 
+When returning a `WWW-Authenticate` challenge in this section, businesses select the scheme from what the resource accepts and what the request presented ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1), [§7.2](https://datatracker.ietf.org/doc/html/rfc9449#section-7.2)):
+
+- **Bearer-only resource:** businesses **MUST** emit a `Bearer` challenge per [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3).
+- **DPoP-required resource (`dpop_bound_access_tokens_required` is `true`):** businesses **MUST** emit a `DPoP` challenge with the required parameters and **SHOULD** include `algs`.
+- **Resource accepts both `Bearer` and `DPoP`, no token presented:** businesses **MUST** emit both `Bearer` and `DPoP` challenges, carrying the required parameters on each, and **SHOULD** include `algs` on the `DPoP` challenge.
+- **Resource accepts both `Bearer` and `DPoP`, token presented:** businesses **MUST** emit a challenge in the presented scheme (and **SHOULD** include `algs` when using `DPoP`), rejecting any DPoP-bound token presented with the `Bearer` scheme ([RFC 9449 §7.2](https://datatracker.ietf.org/doc/html/rfc9449#section-7.2)).
+
+A request rejected solely because of its DPoP proof is a proof error, not `identity_required` (see [Proof Errors](#proof-errors)).
+
 ### `identity_required`
 
 When an operation is gated by a scope listed in `config.scopes` and the request arrives with an absent, expired, invalid, or unverifiable user identity token, the business **MUST** return:
 
 - HTTP `401 Unauthorized`
-- A `WWW-Authenticate: Bearer` challenge header per [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3)
+- A `WWW-Authenticate` challenge header using the scheme(s) selected per [Error Handling](#error-handling) above (`Bearer` per [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3), `DPoP` per [RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1), or both)
 - A UCP error response body containing a message with `code: "identity_required"`
 
 The `WWW-Authenticate` header **MUST** include a `realm` parameter set to the business's issuer URI as declared in [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414) metadata. When the request included a token but it was invalid, expired, or unverifiable, the header **MUST** also include `error="invalid_token"` and **MAY** include `error_description` per RFC 6750 §3. When no token was presented, the `error` parameter **SHOULD** be omitted (RFC 6750 §3.1).
@@ -4809,7 +4941,7 @@ Content-Type: application/json
 When a request arrives with a valid user identity token but the token lacks a scope required by the operation (or fails a scope-level policy such as `min_acr` or `max_token_age`), the business **MUST** return:
 
 - HTTP `403 Forbidden`
-- A `WWW-Authenticate: Bearer` challenge header per RFC 6750 §3
+- A `WWW-Authenticate` challenge header using the scheme selected per [Error Handling](#error-handling) above (`Bearer` per RFC 6750 §3, or `DPoP` per RFC 9449 §7.1)
 - A UCP error response body containing a message with `code: "insufficient_scope"`
 
 The `WWW-Authenticate` header **MUST** include:
@@ -4869,13 +5001,16 @@ Businesses **SHOULD** include this info-severity code in successful responses wh
 - **PKCE.** PKCE (`S256`) is REQUIRED for all authorization code flows. Plain PKCE (`plain`) **MUST NOT** be used. Businesses **MUST** reject authorization code exchanges without a valid `code_verifier`.
 - **Client authentication.** Businesses negotiate client authentication via `token_endpoint_auth_methods_supported` ([RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414)). Confidential clients **SHOULD** prefer asymmetric methods (`private_key_jwt`, `tls_client_auth`) over `client_secret_basic` to eliminate shared-secret leak risk. Public clients (native, desktop, and on-device agents per [RFC 8252 §8.5](https://datatracker.ietf.org/doc/html/rfc8252#section-8.5)) cannot keep a `client_secret` confidential and **MUST** use `none`; for these clients PKCE with `S256` is the proof-of-possession that authenticates the authorization grant. Businesses **MUST NOT** require `client_secret_basic` as the only method when serving native or agent platforms.
 - **Mix-Up Attack prevention.** Platforms **MUST** validate the `iss` parameter in the authorization response ([RFC 9207](https://datatracker.ietf.org/doc/html/rfc9207)). Businesses **MUST** return `iss` in every authorization response. Without `iss` validation, an attacker that controls one authorization server can redirect a victim's authorization code to a different server.
-- **Authentication challenges.** Businesses **MUST** emit `WWW-Authenticate: Bearer` challenges per [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3) on `401` and `403` responses to user-authenticated operations. Platforms **MUST** process the structured `scope` and `error` parameters to drive authorization flow decisions; `error_description` is a human-readable hint only and **MUST NOT** be used for control-flow decisions. The `realm` parameter **MUST** match the business's issuer URI so platforms can correlate the challenge with the correct authorization server.
+- **Authentication challenges.** Businesses **MUST** emit `WWW-Authenticate` challenges (`Bearer` per [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3), `DPoP`, or both, as selected in [Error Handling](#error-handling)) on `401` and `403` responses to user-authenticated operations. Platforms **MUST** process the structured `scope` and `error` parameters to drive authorization flow decisions; `error_description` is a human-readable hint only and **MUST NOT** be used for control-flow decisions. The `realm` parameter **MUST** match the business's issuer URI so platforms can correlate the challenge with the correct authorization server.
 - **`redirect_uri` exactness.** Businesses **MUST** enforce exact string matching for `redirect_uri`. Partial-match or prefix-match implementations are a common source of open redirect and token theft vulnerabilities.
 - **`issuer` exactness.** The `issuer` value in RFC 8414 metadata and the `iss` parameter in authorization responses **MUST** be identical (byte-for-byte). Platforms **MUST NOT** normalize before comparison. Normalization (e.g., stripping trailing slashes) is a known source of `iss` validation bypass.
 - **Multiple authorization servers.** Array order in `authorization_servers` is a preference, not a security boundary; businesses **MUST** list only authorization servers they accept being used for the protected resource. Platforms **SHOULD** log or surface entries discarded during [Selection](#selection) so that a misconfigured entry is visible to the business rather than silently skipped.
 - **Transport security.** All communication between platform and business **MUST** use HTTPS with a minimum of TLS 1.2 ([RFC 6749 §1.6](https://datatracker.ietf.org/doc/html/rfc6749#section-1.6)).
 - **`scopes_supported`.** Businesses **MUST** populate `scopes_supported` in RFC 8414 metadata. Platforms **SHOULD** verify that the derived scope set is a subset of `scopes_supported` before initiating the authorization flow, to fail fast on scope mismatches rather than at the consent screen.
 - **Token revocation.** Platforms **MUST** revoke user identity tokens at the business's revocation endpoint (RFC 7009) when a user unlinks their account. Businesses **MUST** reject subsequent requests that present revoked tokens.
+- **Sender-constrained tokens.** A bearer user identity token can be replayed by any party that obtains it, including another user of the same platform, because client authentication identifies the platform rather than the user. DPoP-bound tokens narrow this exposure; they do not remove it (see [Sender-Constrained Tokens](#sender-constrained-tokens)). In the [Accelerated IdP Flow](#accelerated-idp-flow), the JWT authorization grant remains a bearer credential: binding begins with the token the business issues. Businesses **SHOULD** consider requiring DPoP-bound tokens at resources that expose personal data or allow changes that cannot be undone.
+- **DPoP key scope.** A token bound to a key that a platform uses for all of its users is protected only against use outside that platform. Platforms **SHOULD** use a separate DPoP key for each user, **SHOULD** select the key from the authenticated user context of the task being performed, never from the token being presented, and **SHOULD NOT** let another user cause a proof to be signed with that key. Refresh tokens issued to confidential clients are not bound to the DPoP key ([RFC 9449 §5](https://datatracker.ietf.org/doc/html/rfc9449#section-5)), so on a platform whose users share one client identity, a refresh token that reaches another user's context can be redeemed with a proof from any key.
+- **DPoP proof replay.** A DPoP proof binds the access token, HTTP method, and URI (without query); it does not cover the request body or guarantee single execution ([RFC 9449 §11.1](https://datatracker.ietf.org/doc/html/rfc9449#section-11.1), [§11.7](https://datatracker.ietf.org/doc/html/rfc9449#section-11.7)). Within the proof's acceptance window, a captured token and proof can be replayed unless mitigated via short lifetimes, server-provided nonces, or `jti` tracking per RFC 9449 §11.1. On a transport where every operation of a service uses one method and URL, such as MCP, `htm` and `htu` do not distinguish operations.
 - **JWT grant lifetime.** JWT authorization grants **MUST** be short-lived; the `exp` claim **SHOULD** be no more than 60 seconds after `iat`. Short lifetimes limit the window for grant theft and replay.
 - **JWT grant single-use.** Businesses **MUST** enforce single-use JWT authorization grants by tracking the `jti` claim within the grant's validity window. A short `exp` narrows the replay window, but only `jti` tracking closes it.
 - **Grant relay.** Businesses **MUST NOT** store or forward JWT authorization grants received from platforms. Grants are bearer credentials scoped to a single audience (`aud`) and a single use.
@@ -4918,6 +5053,7 @@ Example metadata hosted at `/.well-known/oauth-authorization-server` per [RFC 84
     "none"
   ],
   "authorization_response_iss_parameter_supported": true,
+  "dpop_signing_alg_values_supported": ["<signing-algorithm>"],
   "service_documentation": "https://merchant.example.com/docs/oauth2"
 }
 ```
@@ -4925,6 +5061,23 @@ Example metadata hosted at `/.well-known/oauth-authorization-server` per [RFC 84
 Note: `authorization_response_iss_parameter_supported: true` advertises [RFC 9207](https://datatracker.ietf.org/doc/html/rfc9207) support. `code_challenge_methods_supported: ["S256"]` signals PKCE. Both **MUST** be present in UCP-compliant metadata. The `urn:ietf:params:oauth:grant-type:jwt-bearer` grant type indicates the business accepts JWT authorization grants from trusted IdPs via the [Accelerated IdP Flow](#accelerated-idp-flow).
 
 `token_endpoint_auth_methods_supported` lists every method the business accepts. The example advertises asymmetric methods (`private_key_jwt`, `tls_client_auth`) for confidential clients, `client_secret_basic` for legacy compatibility, and `none` for public clients (native, desktop, and on-device agents per [RFC 8252](https://datatracker.ietf.org/doc/html/rfc8252)); when `none` is advertised, PKCE with `S256` is required. Businesses that do not serve public clients **MAY** omit `none`.
+
+`dpop_signing_alg_values_supported` is optional. It advertises that the authorization server can issue DPoP-bound tokens. The business offers them at resources whose metadata also lists it (see [Sender-Constrained Tokens](#sender-constrained-tokens)).
+
+### Protected Resource Metadata
+
+Example metadata hosted at `/.well-known/oauth-protected-resource` per [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728), for a resource that requires DPoP-bound tokens:
+
+```json
+{
+  "resource": "https://merchant.example.com",
+  "authorization_servers": ["https://merchant.example.com"],
+  "dpop_signing_alg_values_supported": ["<signing-algorithm>"],
+  "dpop_bound_access_tokens_required": true
+}
+```
+
+`dpop_signing_alg_values_supported` tells platforms that the resource verifies DPoP proofs. `dpop_bound_access_tokens_required` is optional and defaults to `false`: a resource that lists algorithms without it accepts both `Bearer` and DPoP-bound tokens (see [Sender-Constrained Tokens](#sender-constrained-tokens)).
 
 ### Business Profile (`/.well-known/ucp`)
 
@@ -11629,7 +11782,7 @@ Authentication is optional and depends on business requirements. When authentica
 
 1. **Open API**: No authentication required for public operations.
 1. **API Keys**: Via `X-API-Key` header.
-1. **OAuth 2.0**: Via `Authorization: Bearer {token}` header. Identifies the platform for agent-authenticated access, or both platform and user for user-authenticated access (see [Identity Linking](https://ucp.dev/draft/specification/common/identity-linking/index.md)).
+1. **OAuth 2.0**: Via the `Authorization` header, as `Bearer {token}` or `DPoP {token}` with a `DPoP` proof header for sender-constrained tokens. Identifies the platform for agent-authenticated access, or both platform and user for user-authenticated access (see [Identity Linking](https://ucp.dev/draft/specification/common/identity-linking/index.md)).
 1. **Mutual TLS**: For high-security environments.
 1. **HTTP Message Signatures**: Per [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) (see [Message Signing](#message-signing) above).
 
@@ -15533,7 +15686,7 @@ Authentication is optional and depends on business requirements. When authentica
 
 1. **Open API**: No authentication required for public operations.
 1. **API Keys**: Via `X-API-Key` header.
-1. **OAuth 2.0**: Via `Authorization: Bearer {token}` header. Identifies the platform for agent-authenticated access, or both platform and user for user-authenticated access (see [Identity Linking](https://ucp.dev/draft/specification/common/identity-linking/index.md)).
+1. **OAuth 2.0**: Via the `Authorization` header, as `Bearer {token}` or `DPoP {token}` with a `DPoP` proof header for sender-constrained tokens. Identifies the platform for agent-authenticated access, or both platform and user for user-authenticated access (see [Identity Linking](https://ucp.dev/draft/specification/common/identity-linking/index.md)).
 1. **Mutual TLS**: For high-security environments.
 
 Businesses **MAY** require authentication for some operations while leaving others open (e.g., public cart without authentication).
@@ -28180,7 +28333,7 @@ Authentication is optional and depends on business requirements. When authentica
 
 1. **Open API**: No authentication required for public operations.
 1. **API Keys**: Via `X-API-Key` header.
-1. **OAuth 2.0**: Via `Authorization: Bearer {token}` header. Identifies the platform for agent-authenticated access, or both platform and user for user-authenticated access (see [Identity Linking](https://ucp.dev/draft/specification/common/identity-linking/index.md)).
+1. **OAuth 2.0**: Via the `Authorization` header, as `Bearer {token}` or `DPoP {token}` with a `DPoP` proof header for sender-constrained tokens. Identifies the platform for agent-authenticated access, or both platform and user for user-authenticated access (see [Identity Linking](https://ucp.dev/draft/specification/common/identity-linking/index.md)).
 1. **Mutual TLS**: For high-security environments.
 1. **HTTP Message Signatures**: Per [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) (see [Message Signing](#message-signing) above).
 
@@ -31070,7 +31223,7 @@ Authentication is optional and depends on business requirements. When authentica
 
 1. **Open API**: No authentication required for public operations.
 1. **API Keys**: Via `X-API-Key` header.
-1. **OAuth 2.0**: Via `Authorization: Bearer {token}` header. Identifies the platform for agent-authenticated access, or both platform and user for user-authenticated access (see [Identity Linking](https://ucp.dev/draft/specification/common/identity-linking/index.md)).
+1. **OAuth 2.0**: Via the `Authorization` header, as `Bearer {token}` or `DPoP {token}` with a `DPoP` proof header for sender-constrained tokens. Identifies the platform for agent-authenticated access, or both platform and user for user-authenticated access (see [Identity Linking](https://ucp.dev/draft/specification/common/identity-linking/index.md)).
 1. **Mutual TLS**: For high-security environments.
 1. **HTTP Message Signatures**: Per [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) (see [Message Signing](#message-signing) above).
 

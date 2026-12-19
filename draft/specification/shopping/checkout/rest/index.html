@@ -6399,7 +6399,9 @@ authentication is required, the REST transport <strong>MAY</strong> use:</p>
 <ol>
 <li><strong>Open API</strong>: No authentication required for public operations.</li>
 <li><strong>API Keys</strong>: Via <code>X-API-Key</code> header.</li>
-<li><strong>OAuth 2.0</strong>: Via <code>Authorization: Bearer {token}</code> header. Identifies the
+<li><strong>OAuth 2.0</strong>: Via the <code>Authorization</code> header, as <code>Bearer {token}</code> or
+   <code>DPoP {token}</code> with a <code>DPoP</code> proof header for sender-constrained
+   tokens. Identifies the
    platform for agent-authenticated access, or both platform and user for
    user-authenticated access (see <a href="../../../common/identity-linking/">Identity Linking</a>).</li>
 <li><strong>Mutual TLS</strong>: For high-security environments.</li>
