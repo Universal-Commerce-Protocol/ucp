@@ -265,6 +265,75 @@ only the `ap2` field is excluded as specified below.
 signature, exclude the `ap2` field entirely. This ensures future AP2 fields
 are automatically handled.
 
+### Checkout JWT
+
+The **UCP Checkout JWT** is the business's signed statement of a finalized
+checkout, carried as a single self-contained string. Its payload is the
+checkout response as the business returned it, minus `ap2`; its signature is
+the business's signature over those bytes; its protected header names the key
+that verifies them. It asserts exactly what `ap2.merchant_authorization`
+already asserts — that this business stands behind these terms — in one
+artifact rather than two, and it is the value AP2 and Verifiable Intent refer
+to as `checkout_jwt`.
+
+It is formed as the Compact JWS
+([RFC 7515 §3.1](https://datatracker.ietf.org/doc/html/rfc7515#section-3.1){target="_blank"})
+obtained by reinserting the signed payload into `ap2.merchant_authorization`:
+
+```text
+checkout_jwt = <protected header> "." base64url(JCS(checkout minus ap2)) "." <signature>
+```
+
+where `<protected header>` and `<signature>` are the first and last segments of
+`ap2.merchant_authorization` taken verbatim, and the payload is canonicalized
+by the rule already given above.
+
+The signature is not recomputed. The JWS Signing Input of this Compact JWS is
+byte-identical to the one `ap2.merchant_authorization` was produced over
+([RFC 7515 §5.1](https://datatracker.ietf.org/doc/html/rfc7515#section-5.1){target="_blank"},
+[Appendix F](https://datatracker.ietf.org/doc/html/rfc7515#appendix-F){target="_blank"}),
+so one merchant signature serves both serializations. There is no separate
+Checkout JWT signature to issue: the signature a verifier checks is the one
+already carried in `ap2.merchant_authorization`.
+
+```text
+compose_checkout_jwt(checkout):
+    // Split the detached JWS (header..signature)
+    [encoded_header, empty, encoded_signature] = checkout.ap2.merchant_authorization.split(".")
+
+    // Reconstruct the signed payload (checkout minus ap2), as in Canonicalization
+    payload = checkout without "ap2" field
+    encoded_payload = base64url_encode(jcs_canonicalize(payload))
+
+    // Reinsert it: the signing input is unchanged, so the signature still verifies
+    return encoded_header + "." + encoded_payload + "." + encoded_signature
+```
+
+Wherever the
+[AP2 Protocol Specification](https://ap2-protocol.org/specification){target="_blank"}
+or Verifiable Intent calls for a `checkout_jwt` — including the Checkout
+Mandate claim of that name, and the input to the `checkout_hash` and
+`transaction_id` computation — the UCP Checkout JWT is that value. UCP does not
+define those claims; it defines only the value they are computed over.
+
+The value covers what the business signed before `complete`. Where
+[Payment Terms](terms.md) are in use that includes `selected_term_id` and the
+selected term's schedules, because selecting a term is a checkout update and
+the business signs the recomputed checkout. It does not cover the instruments
+submitted on `complete`, or each instrument's `amount` under
+[Split Payments](split-payments.md), so every payment mandate in one `complete`
+carries the same `transaction_id`.
+
+The Checkout JWT is a **derived representation, not a transmitted field** of
+the checkout. The checkout response continues to carry the checkout as plain
+JSON alongside the detached `ap2.merchant_authorization`, and nothing in this
+section changes what a business returns, what any participant receives, or
+which participant performs the checkout-payment correlation.
+
+This definition does not change the checkout mandate content
+requirements described in [Mandate Structure](#mandate-structure)
+or define how the Checkout JWT is carried within a mandate.
+
 ## The Mandate Flow
 
 Once the `dev.ucp.common.payment.ap2_mandate` capability is negotiated, the session
@@ -310,6 +379,31 @@ with `ap2.merchant_authorization` embedded in the response body.
   }
 }
 ```
+
+The [Checkout JWT](#checkout-jwt) for this checkout is composed from two parts
+of the response above, and from nothing else. The response itself does not
+carry the composed value:
+
+<!-- ucp:example skip reason="derived value, not a UCP payload" -->
+```text
+Segment 1, header     taken verbatim from merchant_authorization
+    eyJhbGciOiJFUzI1NiIsImtpZCI6Im1lcmNoYW50XzIwMjUifQ
+
+Segment 2, payload    base64url(JCS(response object above, without "ap2"))
+    eyJjdXJyZW5jeSI6IlVTRCIs...fQ
+
+Segment 3, signature  taken verbatim from merchant_authorization
+    signature
+
+Joined with "." — derived by the business or the platform, never returned:
+    eyJhbGciOiJFUzI1NiIsImtpZCI6Im1lcmNoYW50XzIwMjUifQ.eyJjdXJyZW5jeSI6IlVTRCIs...fQ.signature
+```
+
+Segment 2 is the canonicalized checkout, so it covers `ucp`, `id`, `status`,
+`currency`, `line_items`, `totals` and `links` as returned, and excludes `ap2`
+entirely. Segments 1 and 3 are the two halves of the detached JWS the business
+already returned, so composing the value adds no signing step and leaves
+`ap2.merchant_authorization` unchanged.
 
 The platform **MUST** verify the signature:
 
@@ -422,6 +516,20 @@ Upon receiving the `complete` request, the business **MUST**:
     [AP2 Protocol Specification](https://ap2-protocol.org/ap2/specification/).
 2. **Extract Embedded Checkout:** Extract the checkout object from the
     verified mandate claims.
+
+For checkout binding verification defined by AP2, the business
+can reconstruct the [Checkout JWT](#checkout-jwt) from the
+embedded checkout and its `ap2.merchant_authorization`.
+
+This is the value used as the input to the `checkout_hash`
+computation defined by AP2 and Verifiable Intent.
+
+The reconstruction uses the `ap2.merchant_authorization` carried in the
+embedded checkout, not one the business signs again for the same terms.
+`ES256` signatures usually differ each time the same bytes are signed, so a
+second signature over an identical checkout gives a different signature
+segment, a different Checkout JWT and a different `checkout_hash` — and a
+mandate that is in fact valid would fail the comparison.
 
 **UCP Verification:**
 
