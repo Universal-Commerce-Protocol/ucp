@@ -381,6 +381,7 @@ payment credential provider):
 <!-- ucp:example schema=shopping/checkout op=complete direction=request -->
 ```json
 POST /checkout-sessions/{checkout_id}/complete
+UCP-Agent: profile="https://platform.example/profile"
 Content-Type: application/json
 
 {
