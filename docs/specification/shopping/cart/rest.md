@@ -78,7 +78,8 @@ All request and response bodies **MUST** be valid JSON as specified in
 
 ### Transport Security
 
-All REST endpoints **MUST** be served over HTTPS with minimum TLS version 1.3.
+Businesses and Platforms **MUST** satisfy the transport security requirements in
+[Security — Transport Security](../../security.md#transport-security).
 
 ## Operations
 
