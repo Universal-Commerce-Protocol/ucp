@@ -222,9 +222,10 @@ once `status` is `completed`, and **MUST** omit them before then: until the
 booking is confirmed there is nothing to pay against, and `confirmation`,
 which the reference below relies on, does not exist yet.
 
-* `amount` **MUST** equal the `amount` of the invoice named by `invoice_id`
-  when present, otherwise the `amount` of the schedule named by `schedule_id`,
-  otherwise the Order or Booking total.
+* `amount` is the full amount of the payment. It **MUST** equal the `amount`
+  of the invoice named by `invoice_id` when present, otherwise the `amount` of
+  the schedule named by `schedule_id`, otherwise the Order or Booking total. It
+  is not reduced when part of the payment arrives.
 * `schedule_id` is omitted when no schedule applies, such as a single transfer
   for the whole Order with no accepted term. A Business **MUST** return at
   most one instruction without `schedule_id`.
@@ -266,9 +267,16 @@ receive the payment: the Business keeps serving it, with no warning. When the
 account can no longer receive the payment, the Business **MUST** replace the
 instruction. The stored instruction is the one the Business stands behind, and
 payment details it shows the Buyer elsewhere, such as in an order email,
-**SHOULD** match it. A Platform **MUST NOT**
-start a payment against an instruction whose invoice the Business reports as
-not payable, for example one on hold.
+**SHOULD** match it.
+
+When a Platform knows the Buyer has paid part of a payment, it **MUST NOT**
+ask the Buyer to pay `amount` again, and **MUST NOT** work out what remains
+itself. Whether a part payment counts toward what is owed depends on the
+payee: some apply it, and some leave an invoice open for its full amount. How
+a Business reports what remains is not defined by this extension.
+
+A Platform **MUST NOT** start a payment against an instruction whose invoice
+the Business reports as not payable, for example one on hold.
 
 Invoice-redirection fraud usually keeps the payee's name and replaces the
 account. An instruction stays the same instruction while its `schedule_id`

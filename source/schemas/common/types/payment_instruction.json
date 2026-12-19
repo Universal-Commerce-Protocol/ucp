@@ -21,7 +21,7 @@
     },
     "amount": {
       "$ref": "amount.json",
-      "description": "Amount to pay into this account, in minor units of the Order's or Booking's `currency`. MUST equal the invoice's `amount` when `invoice_id` is present, otherwise the schedule's `amount` when `schedule_id` is present, otherwise the Order or Booking total."
+      "description": "Full amount of this payment, in minor units of the Order's or Booking's `currency`. MUST equal the invoice's `amount` when `invoice_id` is present, otherwise the schedule's `amount` when `schedule_id` is present, otherwise the Order or Booking total. It is not reduced when part of the payment arrives."
     },
     "payee": {
       "type": "object",
