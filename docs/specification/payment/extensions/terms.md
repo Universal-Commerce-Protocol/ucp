@@ -242,6 +242,10 @@ which the reference below relies on, does not exist yet.
 * Once the invoice is issued, `due_at` is the invoice's due date. Before that,
   it is the schedule's `due_at`, and it is omitted while the date depends on a
   later event, as [Due dates](#due-dates) requires.
+* This extension does not carry the invoice itself. When `invoice_id` is
+  present, the Business is the only source for the invoice's amount and due
+  date, and a Platform cannot check `amount` or `due_at` against other UCP
+  data.
 * `payee.name` is the name the payee's bank holds for the account, not a
   trading or store name. Where the Buyer's bank checks the name before a
   transfer, as under the EU's Verification of Payee or the UK's Confirmation
@@ -269,6 +273,14 @@ instruction. The stored instruction is the one the Business stands behind, and
 payment details it shows the Buyer elsewhere, such as in an order email,
 **SHOULD** match it.
 
+A Booking that reaches `completed` is immutable, with one exception:
+`payment.instructions` and the `payment_instructions_changed` warning. They
+describe a payment the Business is still owed, such as a deposit due weeks
+after booking, so the Business keeps them current while that payment is
+outstanding, as this section requires. Every other field of a completed
+Booking stays as it was, and a Platform reads the current instructions with
+[Get Booking](../../lodging/booking/index.md#get-booking).
+
 When a Platform knows the Buyer has paid part of a payment, it **MUST NOT**
 ask the Buyer to pay `amount` again, and **MUST NOT** work out what remains
 itself. Whether a part payment counts toward what is owed depends on the
@@ -276,7 +288,8 @@ payee: some apply it, and some leave an invoice open for its full amount. How
 a Business reports what remains is not defined by this extension.
 
 A Platform **MUST NOT** start a payment against an instruction whose invoice
-the Business reports as not payable, for example one on hold.
+the Business reports as not payable, for example one on hold. How a Business
+reports that an invoice is not payable is not defined by this extension.
 
 Invoice-redirection fraud usually keeps the payee's name and replaces the
 account. An instruction stays the same instruction while its `schedule_id`
@@ -860,6 +873,14 @@ Platforms **MUST**:
 * Process disclosures attached to terms per
   [Warning Presentation](../../shopping/checkout/index.md#warning-presentation), escalating through
   `continue_url` when the rendering contract cannot be honored.
+* Not send `payment.instructions` on any request.
+* Get the Buyer's confirmation before an agent pays into an account that a
+  `payment_instructions_changed` warning reports as changed.
+* Not ask the Buyer to pay `amount` again after part of the payment arrives,
+  and not work out what remains itself.
+* Not start a payment against an instruction whose invoice the Business reports
+  as not payable.
+* Compare `payee.profile` as an exact string.
 
 Platforms **MAY** use `type` and `due_at` for enhanced presentation — calendar
 views, countdowns, reminders. This is optional; recognizing a `type` never
@@ -892,6 +913,14 @@ Businesses **MUST**:
   only in the paired policy `description`.
 * Carry the accepted term onto the Order as `payment.accepted_term`, along with
   any disclosure that governed it.
+* Store each payment instruction when it first returns it, serve that stored
+  copy while the payment is outstanding, and replace it only when its account
+  can no longer receive the payment.
+* Report a change to an instruction's `account` or `payee` as a
+  `payment_instructions_changed` warning, and repeat it in every response while
+  that payment is outstanding.
+* Return Booking instructions only once the Booking is `completed`.
+* Include `remittance_reference` unless the account is dedicated to the payment.
 
 Businesses **SHOULD**:
 

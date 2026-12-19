@@ -93,7 +93,7 @@
         "dedicated": {
           "type": "boolean",
           "default": false,
-          "description": "True when the Business issued this account for this Order or schedule only, such as a virtual account. A payment into a dedicated account identifies the Order by itself, so `remittance_reference` MAY be omitted."
+          "description": "True when the Business issued this account for this Order, Booking or schedule only, such as a virtual account. A payment into a dedicated account identifies the Order by itself, so `remittance_reference` MAY be omitted."
         }
       },
       "dependentRequired": {
