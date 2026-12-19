@@ -125,8 +125,7 @@
           "ucp_request": "omit"
         },
         "interval": {
-          "type": "string",
-          "format": "duration",
+          "$ref": "types/duration.json",
           "description": "Expected cadence between snapshots as an ISO 8601 duration (RFC 3339 Appendix A), e.g. `P1D`, `PT2H`. A positive duration. Advisory: it states the Business's intent, not a guarantee. Platforms are expected to poll no more often than the shortest interval among the feeds they consume unless the Business agrees otherwise.",
           "ucp_request": "omit"
         },
