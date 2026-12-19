@@ -189,7 +189,20 @@ relative to `product.selected`:
 
 These fields appear on each option value in `product.options[].values[]`. They
 reflect availability **relative to the effective selections**. Changing a
-selection changes the availability map.
+selection changes the availability map. Detail options use the same optional
+[`key`](index.md#product-option) as other catalog responses:
+
+<!-- ucp:example schema=shopping/catalog_lookup op=get_product def=detail_product_option -->
+```json
+{
+  "name": "Color",
+  "key": "color",
+  "values": [
+    { "label": "Blue", "available": true, "exists": true },
+    { "label": "Red", "available": false, "exists": true }
+  ]
+}
+```
 
 ### Request
 
