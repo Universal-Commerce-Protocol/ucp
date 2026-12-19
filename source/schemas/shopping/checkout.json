@@ -115,8 +115,7 @@
       "ucp_request": "omit"
     },
     "currency": {
-      "type": "string",
-      "pattern": "^[A-Z]{3}$",
+      "$ref": "../common/types/currency_code.json",
       "description": "ISO 4217 currency code reflecting the merchant's market determination. Derived from address, context, and geo IP—buyers provide signals, merchants determine currency.",
       "ucp_request": "omit"
     },
