@@ -540,9 +540,13 @@ current state of an unchanged term is not a change: a cancellation policy's
 passed, with the same terms, is the same policy.
 
 If any of the terms changed, the Business returns the booking session with
-`status: requires_escalation`, the current terms, an error Message with
-`severity: "requires_buyer_review"` whose `path` selects what changed, and no
-`confirmation`. When the session returned `policies[]` before completion, a
+`status: requires_escalation`, the current terms, one error Message with
+`severity: "requires_buyer_review"` for each changed term, whose `path`
+selects that term, and no `confirmation`. The Platform hands off via
+`continue_url`, where the buyer reviews the current terms. Once the buyer has
+accepted them, the Business returns the booking session to
+`ready_for_complete`, and the Platform **MAY** call Complete Booking again on
+those terms. When the session returned `policies[]` before completion, a
 `completed` response **MUST** include the `policies[]` that govern the booked
 stay.
 
