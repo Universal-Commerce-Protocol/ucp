@@ -267,14 +267,21 @@ are automatically handled.
 
 ### Checkout JWT
 
-The **UCP Checkout JWT** is the business's signed statement of a finalized
-checkout, carried as a single self-contained string. Its payload is the
+The **UCP Checkout JWT** is the business's signed statement of a checkout,
+carried as a single self-contained string. Its payload is the
 checkout response as the business returned it, minus `ap2`; its signature is
 the business's signature over those bytes; its protected header names the key
 that verifies them. It asserts exactly what `ap2.merchant_authorization`
 already asserts — that this business stands behind these terms — in one
 artifact rather than two, and it is the value AP2 and Verifiable Intent refer
 to as `checkout_jwt`.
+
+One exists for every checkout response that carries
+`ap2.merchant_authorization`, which is every checkout response while this
+extension is negotiated (see
+[Activation and Session Locking](#activation-and-session-locking)). It is not
+particular to a finalized checkout; the binding described below simply uses
+the one composed from the checkout the Checkout Mandate embeds.
 
 It is formed as the Compact JWS
 ([RFC 7515 §3.1](https://datatracker.ietf.org/doc/html/rfc7515#section-3.1){target="_blank"})
