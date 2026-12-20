@@ -337,6 +337,13 @@ JSON alongside the detached `ap2.merchant_authorization`, and nothing in this
 section changes what a business returns, what any participant receives, or
 which participant performs the checkout-payment correlation.
 
+Composing it needs the checkout, so only a party that already holds the
+checkout — the business or the platform — can do so. Nothing here gives the
+checkout to the Payment Handler or PSP:
+[PSP Verification](#psp-verification) is unchanged, and the PSP correlates the
+payment mandate through the `transaction_id` it already carries, not through
+the checkout's terms.
+
 This definition does not change the checkout mandate content
 requirements described in [Mandate Structure](#mandate-structure)
 or define how the Checkout JWT is carried within a mandate.
