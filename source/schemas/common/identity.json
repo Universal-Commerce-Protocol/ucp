@@ -9,6 +9,14 @@
     "ucp",
     "id"
   ],
+  "dependentRequired": {
+    "email_verified": [
+      "email"
+    ],
+    "phone_verified": [
+      "phone_number"
+    ]
+  },
   "properties": {
     "ucp": {
       "$ref": "../ucp.json#/$defs/response_identity_schema",
@@ -26,7 +34,7 @@
     },
     "email_verified": {
       "type": "boolean",
-      "description": "Whether the primary email address has been verified by the business.",
+      "description": "Whether the primary email address has been verified by the business. An explicit `false` asserts the address is unverified; omitting this field means no verification assertion is made. Requires `email` to be present.",
       "ucp_request": "omit"
     },
     "phone_number": {
@@ -36,7 +44,7 @@
     },
     "phone_verified": {
       "type": "boolean",
-      "description": "Whether the primary phone number has been verified by the business.",
+      "description": "Whether the primary phone number has been verified by the business. An explicit `false` asserts the number is unverified; omitting this field means no verification assertion is made. Requires `phone_number` to be present.",
       "ucp_request": "omit"
     },
     "first_name": {

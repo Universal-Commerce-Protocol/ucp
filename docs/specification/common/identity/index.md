@@ -76,6 +76,12 @@ the authenticated user and **MAY** populate additional profile fields (`email`,
 `links`) according to the granted OAuth scopes, user consent, and its
 data-minimization policy.
 
+When populating verification flags (`email_verified`, `phone_verified`), the
+corresponding contact field (`email`, `phone_number`) **MUST** also be present.
+An explicit `false` value asserts that the Business knows the contact value is
+not verified; omitting the flag indicates that no verification assertion is
+made.
+
 ## Extension Composition
 
 Extensions can compose onto `dev.ucp.common.identity` by declaring
