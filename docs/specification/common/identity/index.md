@@ -176,6 +176,16 @@ A Business that advertises `dev.ucp.common.identity` **MUST** list
 `dev.ucp.common.identity_linking` capability entry so Platforms can derive and
 request the scope required for `Get Identity`.
 
+`dev.ucp.common.identity:read` is the baseline scope gating the `Get Identity`
+operation. A Business that applies finer-grained field minimization **MAY**
+advertise narrower optional custom scopes in `config.scopes` and declare which
+identity fields each scope releases via the per-scope `claims` metadata defined
+in
+[Identity Linking — Per-Scope Policy and Metadata](../identity-linking/index.md#per-scope-policy-and-metadata).
+In that model, only `dev.ucp.common.identity:read` gates access to the
+operation (returning at minimum `id`), while additional granted scopes widen
+the populated profile fields.
+
 Scope declaration, derivation, and rules for extending this set with custom
 scopes are defined in
 [Identity Linking — Scopes](../identity-linking/index.md#scopes).
