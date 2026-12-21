@@ -82,6 +82,11 @@ An explicit `false` value asserts that the Business knows the contact value is
 not verified; omitting the flag indicates that no verification assertion is
 made.
 
+For `phone_number`, a Business **SHOULD** normalize stored numbers to E.164
+format and **MUST** omit `phone_number` (along with `phone_verified`) when a
+stored number cannot be reliably normalized rather than returning an
+unnormalized local string.
+
 ## Extension Composition
 
 Extensions can compose onto `dev.ucp.common.identity` by declaring

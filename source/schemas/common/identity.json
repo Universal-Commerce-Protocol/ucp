@@ -39,7 +39,7 @@
     },
     "phone_number": {
       "type": "string",
-      "description": "Primary phone number in E.164 format.",
+      "description": "Primary phone number in E.164 format. Businesses SHOULD normalize stored phone numbers to E.164 and MUST omit this field (and `phone_verified`) if the number cannot be reliably normalized.",
       "ucp_request": "omit"
     },
     "phone_verified": {
