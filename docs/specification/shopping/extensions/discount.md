@@ -68,15 +68,15 @@ When this capability is active, cart and/or checkout are extended with a
 
 ### Discounts Object
 
-{{ extension_schema_fields('discount.json#/$defs/discounts_object', 'shopping/extensions/discount') }}
+{{ extension_schema_fields('common/types/discounts.json#/$defs/discounts_object', 'shopping/extensions/discount') }}
 
 ### Applied Discount
 
-{{ extension_schema_fields('discount.json#/$defs/applied_discount', 'shopping/extensions/discount') }}
+{{ extension_schema_fields('common/types/discounts.json#/$defs/applied_discount', 'shopping/extensions/discount') }}
 
 ### Allocation
 
-{{ extension_schema_fields('discount.json#/$defs/allocation', 'shopping/extensions/discount') }}
+{{ extension_schema_fields('common/types/discounts.json#/$defs/allocation', 'shopping/extensions/discount') }}
 
 ## Allocation Details
 
@@ -91,8 +91,11 @@ The `method` field indicates how the discount was calculated:
 
 | Method   | Meaning                                 | Example                                          |
 | -------- | --------------------------------------- | ------------------------------------------------ |
-| `each`   | Applied independently per eligible item | "10% off each item" → 10% × item price           |
+| `each`   | Calculated per discounted item          | "10% off each item" → 10% × item price           |
 | `across` | Split proportionally by value           | "$10 off order" → $6 to $60 item, $4 to $40 item |
+
+For example, a "buy one, get one free" offer can use `each` if the discount
+is the second item's price, even though the first item is required to qualify.
 
 ### Stacking Order
 
@@ -108,40 +111,14 @@ Discount B (priority: 2): $10 off → $80 - $10 = $70
 The order matters because percentage discounts compound differently depending on
 when they're applied.
 
-### Allocations Array
-
-The `allocations` array breaks down where each discount dollar landed, using
-JSONPath to identify targets:
-
-| Path Pattern                         | Target            |
-| ------------------------------------ | ----------------- |
-| `$.line_items[0]`                    | First line item   |
-| `$.line_items[1]`                    | Second line item  |
-| `$.totals[?@.type == "fulfillment"]` | Fulfillment total |
-
-This enables platforms to explain exactly how much each discount contributed to
-each line item, even when multiple discounts stack.
-
-**Invariant:** When `allocations` is present, the sum of `allocations[].amount`
-equals `applied_discount.amount`. `allocations` is optional; a discount that
-omits it is reported in `totals[]` as a single `discount` entry.
+--8<-- "docs/common/discount.md:allocations"
 
 ## Operations
 
 Discount codes are submitted via standard cart or checkout create/update
 operations. The same semantics apply to both resources.
 
-**Request behavior:**
-
-- **Replacement semantics**: Submitting `discounts.codes` replaces any previously submitted codes
-- **Clear codes**: Send empty array `"codes": []` to remove all discount codes
-- **Case-insensitive**: Codes are matched case-insensitively by business
-
-**Response behavior:**
-
-- `discounts.applied` contains all active discounts (code-based + automatic)
-- Rejected codes communicated via `messages[]` (see below)
-- Discount amounts reflected in `totals[]` and `line_items[].totals[]`
+--8<-- "docs/common/discount.md:submission"
 
 **Cart-to-checkout continuity:** When a cart is converted to a checkout via the
 cart capability's `cart_id` field, businesses MUST carry forward any discount
@@ -166,22 +143,7 @@ via the `messages[]` array:
 ]
 ```
 
-> **Implementation guidance:** Operations that affect order totals, or the
-> user's expectation of the total, **SHOULD** use `type: "warning"` to ensure
-> they are surfaced to the user rather than silently handled by platforms.
-> Rejected discounts are a prime example—the user expects a discount but won't
-> receive it, so they should be informed.
-
-**Error codes for rejected discounts:**
-
-| Code                                   | Description                                 |
-| -------------------------------------- | ------------------------------------------- |
-| `discount_code_expired`                | Code has expired                            |
-| `discount_code_invalid`                | Code not found or malformed                 |
-| `discount_code_already_applied`        | Code is already applied                     |
-| `discount_code_combination_disallowed` | Cannot combine with another active discount |
-| `discount_code_user_not_logged_in`     | Code requires authenticated user            |
-| `discount_code_user_ineligible`        | User does not meet eligibility criteria     |
+--8<-- "docs/common/discount.md:rejections"
 
 ## Automatic Discounts
 
@@ -210,17 +172,7 @@ claim and it affects pricing, it **MUST** surface a corresponding provisional
 discount in the `discounts.applied` array. This gives the Platform structured
 attribution to display to the buyer.
 
-Eligibility-triggered discounts use the following fields:
-
-| Field         | Value                      | Purpose                                 |
-| ------------- | -------------------------- | --------------------------------------- |
-| `automatic`   | `true`                     | No code required                        |
-| `provisional` | `true`                     | Requires verification at completion     |
-| `eligibility` | `"com.example.store_card"` | The accepted claim                      |
-| `code`        | *(omitted)*                | Not code-based                          |
-
-Standard `priority`, `method`, and `allocations` fields apply for stacking with
-other discounts.
+--8<-- "docs/common/discount.md:provisional"
 
 ### Verification at Checkout
 
@@ -298,14 +250,22 @@ purchase)*" with full confidence in the attribution, amount, and allocation.
 Applied discounts are reflected in the core cart or checkout fields using two
 distinct total types:
 
-| Total Type       | When to Use                                               |
-| ---------------- | --------------------------------------------------------- |
-| `items_discount` | Discounts allocated to line items (`$.line_items[*]`)     |
-| `discount`       | Order-level discounts (shipping, fees, flat order amount) |
+| Total Type       | When to Use                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `items_discount` | Discounts allocated to top-level line items (`$.line_items[*]`, without `parent_id`) |
+| `discount`       | Order-level discounts (shipping, fees, flat order amount)                            |
 
-**Determining the type:** If a discount has `allocations` pointing to line
-items, it contributes to `items_discount`. Discounts without allocations, or
-with allocations to shipping/fees, contribute to `discount`.
+**Determining the type:** If a discount has `allocations` pointing to top-level
+line items, it contributes to `items_discount`. Discounts without allocations,
+or with allocations to shipping/fees, contribute to `discount`.
+
+`discounts.applied[]` reflects discounts accounted for in top-level `totals[]`.
+Businesses **MUST** target `discounts.applied[].allocations` to top-level line
+items (lines without `parent_id`) or order-level totals only, and **MUST NOT**
+include component-level discounts from a component's `totals[]` in
+`discounts.applied[]` (those are already reflected in the parent's `subtotal`;
+any checkout discount or code applying to a bundle allocates to the parent line
+item).
 
 | Discount Type        | Where Reflected                            |
 | -------------------- | ------------------------------------------ |
@@ -313,7 +273,11 @@ with allocations to shipping/fees, contribute to `discount`.
 | Order-level discount | `totals[type=discount]`                    |
 
 **Invariant:** `totals[type=items_discount].amount` equals
-`sum(line_items[].totals[type=items_discount].amount)`.
+`sum(line_items[].totals[type=items_discount].amount)`, summed over top-level
+lines (lines without `parent_id`) only — because line items carrying
+`parent_id` are a breakdown of their parent, Businesses and Platforms
+**MUST NOT** count them in `totals[type=items_discount]` (see
+[Nested Line Items](../checkout/index.md#nested-line-items)).
 
 The `discounts.applied` array shows **what** was applied. The `totals[]` and
 `line_items[].totals[]` show **where** and **how much**.

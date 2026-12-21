@@ -70,6 +70,7 @@ import re
 import subprocess
 from typing import Any
 import unicodedata
+from urllib.parse import unquote
 
 # --- CONFIGURATION ---
 # Base directories for schema resolution.
@@ -738,7 +739,11 @@ def _load_json(path: str | Path | None) -> dict[str, Any] | None:
 
 
 def _resolve_json_pointer(pointer: str, data: Any) -> Any | None:
-  """Navigate to a JSON pointer path (e.g., '#/$defs/foo' or '#/components/x').
+  """Navigate a JSON Pointer URI fragment (RFC 6901, sections 4 and 6).
+
+  Decode UTF-8 percent escapes before splitting and then decode ~1 and ~0
+  within each token. Array tokens must be unsigned ASCII indices without
+  leading zeros; unresolved or invalid pointers return None.
 
   Args:
   ----
@@ -750,16 +755,23 @@ def _resolve_json_pointer(pointer: str, data: Any) -> Any | None:
     The value at the pointer path, or None if not found.
 
   """
-  if pointer == "#":
+  if not pointer.startswith("#"):
+    return None
+  try:
+    pointer = unquote(pointer[1:], encoding="utf-8", errors="strict")
+  except UnicodeDecodeError:
+    return None
+  if pointer == "":
     return data
-  if not pointer.startswith("#/"):
+  if not pointer.startswith("/") or re.search(r"~(?![01])", pointer):
     return None
 
   current = data
-  for part in pointer[2:].split("/"):
+  for part in pointer[1:].split("/"):
+    part = part.replace("~1", "/").replace("~0", "~")
     if isinstance(current, dict) and part in current:
       current = current[part]
-    elif isinstance(current, list):
+    elif isinstance(current, list) and re.fullmatch(r"0|[1-9][0-9]*", part):
       try:
         current = current[int(part)]
       except (ValueError, IndexError):
@@ -888,19 +900,37 @@ def _load_openapi(file_name: str) -> dict[str, Any]:
 
 def _find_operation(
   data: dict, operation_id: str, include_webhooks: bool
-) -> tuple[dict | None, list]:
-  """Find an operation by id; return it with its path-level parameters."""
-  sections = [data.get("paths", {})]
+) -> tuple[dict | None, list, bool]:
+  """Find an operation by id.
+
+  Returns the operation, its path-level parameters, and whether it was
+  declared under `webhooks` rather than `paths`.
+  """
+  sections = [(data.get("paths", {}), False)]
   if include_webhooks:
-    sections.append(data.get("webhooks", {}))  # OpenAPI 3.1+
-  for section in sections:
+    sections.append((data.get("webhooks", {}), True))  # OpenAPI 3.1+
+  for section, is_webhook in sections:
     for path_item in section.values():
       for op_data in path_item.values():
         if isinstance(op_data, dict) and (
           op_data.get("operationId") == operation_id
         ):
-          return op_data, path_item.get("parameters", [])
-  return None, []
+          return op_data, path_item.get("parameters", []), is_webhook
+  return None, [], False
+
+
+def _operation_directions(is_webhook: bool) -> tuple[str, str]:
+  """Resolution directions for an operation's body and its response.
+
+  `ucp_request`/`ucp_response` describe which party authors a field, not
+  which HTTP message carries it. OpenAPI `paths` are requests the client
+  (the Platform) sends to the provider (the Business), so their body is
+  resolved as a request and their response as a response. OpenAPI
+  `webhooks` are requests the provider sends to the client: the body is
+  Business-authored and resolves as a response, and the acknowledgment
+  resolves as a request. Section headings keep their transport meaning.
+  """
+  return ("response", "request") if is_webhook else ("request", "response")
 
 
 def _security_header_rows(data: dict, operation: dict) -> list[dict]:
@@ -2485,6 +2515,8 @@ def define_env(env):
     parent_title=None,
     inline_tables=None,
     row_meta=None,
+    direction="response",
+    operation="read",
   ):
     """Render a table for a `<file>.json#/<pointer>` definition.
 
@@ -2499,6 +2531,9 @@ def define_env(env):
       parent_title: Optional. Display title of the enclosing schema table.
       inline_tables: Optional. Accumulator for inline object sub-sections.
       row_meta: Optional. Mapping populated with `_FieldTypeMeta` per field.
+      direction: 'request' or 'response'. Selects which view of the file's
+        `ucp_request` / `ucp_response` annotations the table shows.
+      operation: 'create', 'update', 'complete', or 'read'.
 
     """
     if ".json#/" not in entity_name:
@@ -2519,7 +2554,7 @@ def define_env(env):
       )
 
     # Use ucp-schema to resolve the full file with bundling.
-    bundled = _resolve_schema(full_path, bundle=True)
+    bundled = _resolve_schema(full_path, direction, operation, bundle=True)
     embedded_schema_data = _resolve_json_pointer(pointer, bundled)
     if embedded_schema_data is None:
       raise RuntimeError(
@@ -2531,7 +2566,7 @@ def define_env(env):
       embedded_schema_data, bundled
     )
     # Bundling drops cross-file $refs and $ids; restore them for links.
-    raw_root = _resolve_schema(full_path)
+    raw_root = _resolve_schema(full_path, direction, operation)
     raw_def = (
       _resolve_json_pointer(pointer, raw_root)
       if isinstance(raw_root, dict)
@@ -2723,12 +2758,23 @@ def define_env(env):
     )
 
   @env.macro
-  def extension_schema_fields(entity_name, spec_file_name, render_inline=True):
+  def extension_schema_fields(
+    entity_name,
+    spec_file_name,
+    render_inline=True,
+    direction="response",
+    operation="read",
+  ):
     """Render a table for a definition inside a JSON Schema file.
 
     Usage:
       {{ extension_schema_fields('fulfillment.json#/$defs/fulfillment_option',
                                  'shopping/extensions/fulfillment') }}
+
+    The table shows the response view by default. Pass
+    `direction='request'` (and optionally `operation`) for a definition whose
+    fields are omitted from responses, such as a payment instrument's
+    `credential`.
 
     When the embedded schema lives under `common/types/` and `render_inline` is
     False, the macro emits a link to the canonical entry on `reference.md`
@@ -2744,6 +2790,8 @@ def define_env(env):
       render_inline: A boolean that determines whether common types should be
         rendered inline or redirect to reference.md. Has a default value
         of True to always force inline rendering.
+      direction: 'request' or 'response'. Which view of the schema to render.
+      operation: 'create', 'update', 'complete', or 'read'.
 
     """
     # Redirect to reference.md only when `<file>.json` resolves to a
@@ -2757,7 +2805,9 @@ def define_env(env):
       and _resolves_to_shared_type(entity_name.split(".json#", 1)[0])
     ):
       return create_link(entity_name, spec_file_name)
-    return _read_schema_from_defs(entity_name, spec_file_name)
+    return _read_schema_from_defs(
+      entity_name, spec_file_name, direction=direction, operation=operation
+    )
 
   def _render_reference_entry(schema_file, schema_data, spec_file_name):
     """Render one auto-generated reference entry (lines), or [] to skip."""
@@ -2949,13 +2999,14 @@ def define_env(env):
       ) from e
 
     # 1. Find the Operation Object by ID (search paths first, then webhooks).
-    operation, path_parameters = _find_operation(
+    operation, path_parameters, is_webhook = _find_operation(
       data, operation_id, include_webhooks=True
     )
     if not operation:
       raise ValueError(
         f"Operation ID `{operation_id}` not found{get_error_context()}."
       )
+    body_io_type, ack_io_type = _operation_directions(is_webhook)
 
     # 2. Extract Request Schema.
     req_content = operation.get("requestBody", {}).get("content", {})
@@ -3041,7 +3092,7 @@ def define_env(env):
         combined_schema = param_schema or req_schema
 
       if combined_schema:
-        req_ctx = dataclasses.replace(base_ctx, io_type="request")
+        req_ctx = dataclasses.replace(base_ctx, io_type=body_io_type)
         output += "**Inputs**\n\n"
         output += (
           _render_table_from_schema(
@@ -3060,7 +3111,7 @@ def define_env(env):
       if res_schema:
         if io_type is None:
           output += "**Output**\n\n"
-        res_ctx = dataclasses.replace(base_ctx, io_type="response")
+        res_ctx = dataclasses.replace(base_ctx, io_type=ack_io_type)
         output += (
           _render_table_from_schema(
             res_schema,
@@ -3127,7 +3178,7 @@ def define_env(env):
       ) from e
 
     # 1. Find the Operation Object by ID.
-    operation, path_parameters = _find_operation(
+    operation, path_parameters, _ = _find_operation(
       data, operation_id, include_webhooks=False
     )
     if not operation:

@@ -375,6 +375,9 @@ Buyer inputs such as desired fulfillment method types, shipping addresses, and
 Business Location selections; the Business returns the resulting fulfillment
 state.
 
+For identity-linked business-populated response values, see
+[Business-Populated Response Values](../../common/identity-linking/index.md#business-populated-response-values).
+
 === "Request"
 
     <!-- ucp:example schema=shopping/checkout op=update direction=request -->
@@ -490,12 +493,17 @@ state.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 500
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 5900
         }
       ],
       "links": [
@@ -689,12 +697,17 @@ Follow-up calls after initial `fulfillment` data to update selection.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 1000
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 6400
         }
       ],
       "links": [
@@ -891,12 +904,17 @@ for status and `order` semantics.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 1000
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 6400
         }
       ],
       "links": [
@@ -1051,12 +1069,17 @@ for status and `order` semantics.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 1000
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 6400
         }
       ],
       "links": [
@@ -1209,12 +1232,17 @@ for status and `order` semantics.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 1000
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 6400
         }
       ],
       "links": [
