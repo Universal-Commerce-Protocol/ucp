@@ -171,30 +171,17 @@ Maps to the [Identity](index.md) capability.
 
 === "Not Authorized"
 
-    <!-- ucp:example schema=common/types/error_response op=read direction=response extract=$.result.structuredContent -->
+    <!-- ucp:example schema=transports/jsonrpc def=error_response -->
     ```json
     {
       "jsonrpc": "2.0",
       "id": 1,
-      "result": {
-        "structuredContent": {
-          "ucp": {
-            "version": "{{ ucp_version }}",
-            "status": "error",
-            "capabilities": {
-              "dev.ucp.common.identity": [
-                { "version": "{{ ucp_version }}" }
-              ]
-            }
-          },
-          "messages": [
-            {
-              "type": "error",
-              "code": "identity_required",
-              "severity": "recoverable",
-              "content": "User authentication is required to access identity information."
-            }
-          ]
+      "error": {
+        "code": -32000,
+        "message": "Authentication required",
+        "data": {
+          "code": "identity_required",
+          "content": "User authentication is required to access identity information."
         }
       }
     }
@@ -218,8 +205,9 @@ A conforming MCP transport implementation **MUST**:
 2. When `dev.ucp.common.identity` is advertised in the Business's UCP profile,
    expose the `get_identity` tool at the `dev.ucp.common` service's MCP
    `endpoint`.
-3. Require user authentication and return an `identity_required` or
-   `insufficient_scope` error when the caller is not authorized.
+3. Require user authentication and return a JSON-RPC protocol error (code
+   `-32000`) with `identity_required` or `insufficient_scope` when the caller
+   is not authorized.
 4. Return a successful JSON-RPC result with `structuredContent` conforming to
    the [Identity schema](index.md) (and any negotiated extensions) for
    authorized requests.
