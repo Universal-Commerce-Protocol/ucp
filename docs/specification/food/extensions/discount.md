@@ -65,15 +65,15 @@ When this capability is active, checkout is extended with a
 
 ### Discounts Object
 
-{{ extension_schema_fields('food/discount.json#/$defs/discounts_object', 'food/extensions/discount') }}
+{{ extension_schema_fields('common/types/discounts.json#/$defs/discounts_object', 'food/extensions/discount') }}
 
 ### Applied Discount
 
-{{ extension_schema_fields('food/discount.json#/$defs/applied_discount', 'food/extensions/discount') }}
+{{ extension_schema_fields('common/types/discounts.json#/$defs/applied_discount', 'food/extensions/discount') }}
 
 ### Allocation
 
-{{ extension_schema_fields('food/discount.json#/$defs/allocation', 'food/extensions/discount') }}
+{{ extension_schema_fields('common/types/discounts.json#/$defs/allocation', 'food/extensions/discount') }}
 
 ## Allocation Details
 
@@ -105,39 +105,13 @@ Discount B (priority: 2): $10 off → $80 - $10 = $70
 The order matters because percentage discounts compound differently depending on
 when they're applied.
 
-### Allocations Array
-
-The `allocations` array breaks down where each discount dollar landed, using
-JSONPath to identify targets:
-
-| Path Pattern                         | Target            |
-| ------------------------------------ | ----------------- |
-| `$.line_items[0]`                    | First line item   |
-| `$.line_items[1]`                    | Second line item  |
-| `$.totals[?@.type == "fulfillment"]` | Fulfillment total |
-
-This enables platforms to explain exactly how much each discount contributed to
-each line item, even when multiple discounts stack.
-
-**Invariant:** When `allocations` is present, the sum of `allocations[].amount`
-equals `applied_discount.amount`. `allocations` is optional; a discount that
-omits it is reported in `totals[]` as a single `discount` entry.
+--8<-- "docs/common/discount.md:allocations"
 
 ## Operations
 
 Discount codes are submitted via standard checkout create/update operations.
 
-**Request behavior:**
-
-- **Replacement semantics**: Submitting `discounts.codes` replaces any previously submitted codes
-- **Clear codes**: Send empty array `"codes": []` to remove all discount codes
-- **Case-insensitive**: Codes are matched case-insensitively by business
-
-**Response behavior:**
-
-- `discounts.applied` contains all active discounts (code-based + automatic)
-- Rejected codes communicated via `messages[]` (see below)
-- Discount amounts reflected in `totals[]` and `line_items[].totals[]`
+--8<-- "docs/common/discount.md:submission"
 
 ## Rejected Codes
 
@@ -156,22 +130,16 @@ via the `messages[]` array:
 ]
 ```
 
-> **Implementation guidance:** Operations that affect order totals, or the
-> user's expectation of the total, **SHOULD** use `type: "warning"` to ensure
-> they are surfaced to the user rather than silently handled by platforms.
-> Rejected discounts are a prime example—the user expects a discount but won't
-> receive it, so they should be informed.
+--8<-- "docs/common/discount.md:rejections"
 
-**Error codes for rejected discounts:**
+For Food, `discount_code_user_ineligible` applies when, for example, the Buyer
+has already ordered and the code is for first orders only, or the Buyer has
+reached the per-guest usage limit.
+
+**Additional Food rejection codes:**
 
 | Code                                   | Description                                                                                                       |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `discount_code_expired`                | Code has expired                                                                                                  |
-| `discount_code_invalid`                | Code not found or malformed                                                                                       |
-| `discount_code_already_applied`        | Code is already applied                                                                                           |
-| `discount_code_combination_disallowed` | Cannot combine with another active discount                                                                       |
-| `discount_code_user_not_logged_in`     | Code requires authenticated user                                                                                  |
-| `discount_code_user_ineligible`        | User does not meet eligibility criteria (e.g., first-order only, per-guest usage limit reached)                   |
 | `discount_code_minimum_not_met`        | Order subtotal does not meet the promotion's minimum threshold                                                    |
 | `discount_code_ineligible_items`       | No qualifying dish in the order                                                                                   |
 | `discount_code_fulfillment_ineligible` | Not valid for the selected fulfillment method (e.g., pickup-only promo on a delivery order)                       |
@@ -204,17 +172,7 @@ claim and it affects pricing, it **MUST** surface a corresponding provisional
 discount in the `discounts.applied` array. This gives the Platform structured
 attribution to display to the buyer.
 
-Eligibility-triggered discounts use the following fields:
-
-| Field         | Value                      | Purpose                             |
-| ------------- | -------------------------- | ----------------------------------- |
-| `automatic`   | `true`                     | No code required                    |
-| `provisional` | `true`                     | Requires verification at completion |
-| `eligibility` | `"com.example.store_card"` | The accepted claim                  |
-| `code`        | *(omitted)*                | Not code-based                      |
-
-Standard `priority`, `method`, and `allocations` fields apply for stacking with
-other discounts.
+--8<-- "docs/common/discount.md:provisional"
 
 ### Verification at Checkout
 
