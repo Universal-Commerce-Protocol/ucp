@@ -108,7 +108,7 @@ OAuth scopes on the user identity token remain authoritative. When the user
 identity token lacks a scope that an extension requires, the Business **MUST**
 return the base identity response, **MUST** omit that extension's properties,
 and **MUST** omit the extension from `ucp.capabilities` on the response (so the
-Platform can distinguish an ungranted scope from an empty result and request
+Platform can distinguish a missing scope from an empty result and request
 incremental authorization). The Business **MUST NOT** fail `Get Identity` with
 `insufficient_scope` for a missing extension scope.
 
