@@ -939,8 +939,8 @@ allowing the buyer to continue and finalize the checkout session.
 
 When a browser-driving platform holds an active user token and `continue_url`'s
 origin publishes an endpoint, it can set up a web session via
-[Identity Linking Browser Sessions](../../common/identity-linking/index.md#browser-sessions)
-using the path and query of `continue_url` as `continue_to`; otherwise it opens
+[Identity Linking Browser Sessions](../../common/identity-linking/index.md#browser-sessions),
+passing `continue_url` as that section describes; otherwise it opens
 `continue_url` directly.
 
 ### Availability

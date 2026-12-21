@@ -1304,7 +1304,10 @@ and withhold `SameSite=Lax` cookies). Instead, the target browser first loads a
 single-use code tied to a browser-binding cookie, the platform binds its user
 identity token to that code on a back-channel `POST`, and the browser submits
 the form back to the same origin. This flow does not run inside an embedded
-(`iframe`) checkout.
+(`iframe`) checkout. It signs in only the browser that runs Step 3; a native
+app that handles the destination URL (see
+[Permalink Discovery](../../permalink.md#discovery)) keeps its own session,
+possibly for a different account.
 
 ### Scope and Endpoint Discovery
 
@@ -1332,7 +1335,8 @@ the form back to the same origin. This flow does not run inside an embedded
     ([RFC 9728 §3.3](https://datatracker.ietf.org/doc/html/rfc9728#section-3.3){ target="_blank" }).
     A business declaring this scope **MUST** publish the endpoint on at least
     one designated origin it operates (its profile origin, permalink endpoint
-    origin, or hosted-checkout origin) and **MAY** publish it on others. If
+    origin, or a `continue_url` origin it returns) and **MAY** publish it on
+    other designated origins. If
     it issues DPoP-bound tokens, it **MUST** also list
     `dpop_signing_alg_values_supported` in every metadata document carrying the
     endpoint (see [Signaling](#signaling)).
@@ -1348,9 +1352,9 @@ the form back to the same origin. This flow does not run inside an embedded
     `{endpoint}/authorize`, the platform **MUST** confirm both that
     `authorization_servers` lists the token's issuer (byte-for-byte) and that
     the business itself designated that origin (its profile origin, permalink
-    `config.endpoint` origin, or a `continue_url` origin it returned).
-    Platforms **SHOULD** finish these checks and refresh any near-expiry token
-    before Step 1.
+    `config.endpoint` origin, or a `continue_url` origin it returned). Other
+    origins cannot use this flow in this version. Platforms **SHOULD** finish
+    these checks and refresh any near-expiry token before Step 1.
 
 ### Session Handoff Flow
 
@@ -1384,13 +1388,12 @@ cookie (`Secure`, `Path=/`, no `Domain`) with `HttpOnly`, explicit
 `SameSite=Strict` or `SameSite=Lax` (omitted `SameSite` risks cross-site `POST`
 transmission), and lifetime no longer than `code`, plus
 `Cache-Control: no-store`, `Content-Security-Policy: frame-ancestors 'none'`,
-and `Cross-Origin-Opener-Policy: same-origin`. The page **SHOULD** omit
-scripts, third-party subresources, and other form controls, and send
+`Cross-Origin-Opener-Policy: same-origin`, and `Referrer-Policy: same-origin`
+(so Step 3 sends its real `Origin`). The page **SHOULD** omit scripts,
+third-party subresources, and other form controls, and send
 `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (omitting
 `form-action`, because browsers can enforce it on redirects after submission
-and block a `continue_to` target that redirects to another origin)
-and `Referrer-Policy: same-origin` (so same-origin Step 3 submissions do not
-send `Origin: null`).
+and block a `continue_to` target that redirects to another origin).
 
 *Implementation note (non-normative):* To keep Step 1 stateless, businesses can
 derive `code` = `nonce || exp || MAC(k, nonce || exp)` and cookie =
@@ -1415,9 +1418,7 @@ binding cookie and any existing site session cookies.
 
 `{endpoint}/authorize` is an OAuth protected resource, not a UCP operation:
 `UCP-Agent` and capability negotiation are not required, and message signatures
-are optional (if signed alongside DPoP, see
-[Sender-Constrained Tokens](#sender-constrained-tokens)). In this version it
-accepts the business's user identity tokens.
+are optional. In this version it accepts the business's user identity tokens.
 
 * **Auth and CSRF checks:** The business **MUST** require the `application/json`
     media type, ignore cookies, and authenticate solely via `Authorization`.
@@ -1448,7 +1449,9 @@ accepts the business's user identity tokens.
 
     Non-string values fail with `400`; invalid strings authorize and fall back
     to the default destination (never `400`). Platforms targeting a same-origin
-    permalink or `continue_url` pass its path and query unchanged.
+    permalink or `continue_url` pass its path and query unchanged; if it has a
+    fragment or would fail these checks, they omit `continue_to` and open the
+    URL after Step 3 succeeds.
 
 | Outcome | Status | Response contract | Code state | Platform action |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1464,9 +1467,12 @@ response bodies are informational.
 ### Session Redemption and Account State
 
 Redemption is `POST {endpoint}` (`application/x-www-form-urlencoded`) only: a
-`GET` **MUST NOT** redeem a code, and query-string `code` values **MUST** be
-ignored. The business **MUST** reject the request unless the binding cookie
-matches `code` and `code` is authorized and unexpired.
+`GET` **MUST NOT** redeem a code, and `POST {endpoint}` **MUST** ignore
+query-string `code` values. The business **MUST** reject a request whose
+`Origin` is absent, `null`, or not `{endpoint}`'s origin, without setting a
+session cookie or redirecting; the rules below apply only to requests that pass
+this check. It **MUST** reject the request unless the binding cookie matches
+`code` and `code` is authorized and unexpired.
 
 * **Consume and clear:** On every Step 3 `POST`, regardless of outcome, the
     business **MUST** atomically consume `code` and clear the binding cookie
@@ -1475,9 +1481,10 @@ matches `code` and `code` is authorized and unexpired.
     prevent fixation, set its standard session cookie (cookie host scope is its
     choice; platforms may rely on the session only on `{endpoint}`'s origin),
     and handle anonymous cart state per its normal sign-in policy.
-* **Same account already signed in:** The business **MAY** keep that session
-    unchanged (it is not grant-derived and survives grant revocation) or rotate
-    into a derived session.
+* **Same account already signed in:** The business **MAY** keep a non-derived
+    session unchanged (it survives grant revocation) or one already derived
+    from the same grant (it remains grant-derived), or rotate into a session
+    derived from the authorizing grant.
 * **Different account already signed in:** The business **MUST NOT** replace the
     session or send the browser to `continue_to`. It **MUST** keep the
     existing session and return a `409 Conflict` error page. On `409`, the
@@ -1712,6 +1719,10 @@ Set-Cookie: __Host-sid=<session-id>; Path=/; Secure; HttpOnly; SameSite=Lax
   browser, the business cannot tell buyer actions from platform actions in a
   derived session, and revoking the grant ends that derived session too
   (pre-existing non-derived sessions are unaffected).
+* **Buyer review handoffs.** When a handoff follows a `requires_buyer_review`
+  message, the platform **MUST NOT** perform that review or the resulting
+  completion itself in any browser it drives (including through in-page tools);
+  the buyer does.
 
 ## Future Extensibility
 
@@ -1813,6 +1824,7 @@ accepts both `Bearer` and DPoP-bound tokens (see
 [Sender-Constrained Tokens](#sender-constrained-tokens)).
 `ucp_browser_session_endpoint` is optional; origins that do not support
 [Browser Sessions](#browser-sessions) omit it.
+
 ### Business Profile (`/.well-known/ucp`)
 
 The shape of `config.scopes` reflects the business's policy.
