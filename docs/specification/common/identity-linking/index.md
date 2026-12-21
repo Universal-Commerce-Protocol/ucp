@@ -1339,7 +1339,11 @@ possibly for a different account.
     other designated origins. If
     it issues DPoP-bound tokens, it **MUST** also list
     `dpop_signing_alg_values_supported` in every metadata document carrying the
-    endpoint (see [Signaling](#signaling)).
+    endpoint (see [Signaling](#signaling)). Origins that also support
+    [Agent-to-Human Redirect Handoff](#agent-to-human-redirect-handoff)
+    include `"ucp_browser_session_redirect_supported": true` alongside
+    `ucp_browser_session_endpoint`. Platforms **MUST NOT** send redirect-mode
+    requests to an origin unless its metadata sets this field to `true`.
 * **Endpoint URL:** `ucp_browser_session_endpoint` (written `{endpoint}` below)
     **MUST** be an absolute `https` URL with a non-empty authority, a non-root
     path, and no userinfo, query, fragment, whitespace, backslash, or trailing
@@ -1357,6 +1361,11 @@ possibly for a different account.
     these checks and refresh any near-expiry token before Step 1.
 
 ### Session Handoff Flow
+
+Steps 1 and 2 below describe direct mode, where the platform controls the
+browser and reads `code` from the business page.
+[Redirect mode](#agent-to-human-redirect-handoff) replaces them and submits
+Step 3 from `{endpoint}/complete`.
 
 ```text
 Browser (Platform-Controlled)      Platform Backend          Business ({endpoint})
@@ -1504,6 +1513,174 @@ this check. It **MUST** reject the request unless the binding cookie matches
     `POST {endpoint}` status itself (not a later page load); on `4xx` other than
     `409`, it **MAY** retry Step 1 once or open the destination signed out.
 
+In redirect mode the buyer's browser handles Step 3 directly, so the platform
+does not observe its status and the platform duties above (reading the status,
+acting on `409`, retrying) do not apply.
+
+### Agent-to-Human Redirect Handoff
+
+In direct mode (above), the platform controls the browser tab and reads `code`
+from the business page. When an agent on another origin hands control to the
+human buyer in the buyer's own browser for logged-in completion, Same-Origin
+Policy blocks it from reading Step 1's DOM. If the origin sets
+`ucp_browser_session_redirect_supported` to `true`, the platform **MAY** use
+redirect mode over `{endpoint}` and `{endpoint}/authorize` instead.
+
+```text
+Buyer Browser                         Platform Origin                Business ({endpoint})
+      |                                      |                               |
+      |-- start handoff -------------------->|                               |
+      |   (bind state, verifier, endpoint)   |                               |
+      |<-- 303 {endpoint}?... ---------------|                               |
+      |    (client_id, redirect_uri, state,  |                               |
+      |     code_challenge, S256)            |                               |
+      |                                      |                               |
+      |--- (1) GET {endpoint}?... ------------------------------------------>|
+      |<-- 303 Location: {redirect_uri}?code&state --------------------------|
+      |        + Set-Cookie: __Host-ucp_bsc (SameSite=Strict)                |
+      |                                                                      |
+      |--- GET {redirect_uri}?code&state --->|                               |
+      |                                      |-- verify & consume state      |
+      |                                      |-- (2) POST .../authorize ---->|
+      |                                      |   {code, code_verifier,       |
+      |                                      |    continue_to?}              |
+      |                                      |<-- 204 No Content ------------|
+      |<-- 303 {endpoint}/complete?code=... -|                               |
+      |                                      |                               |
+      |--- GET {endpoint}/complete?code=... -------------------------------->|
+      |<-- 200 HTML auto-POST <form action={endpoint}> ----------------------|
+      |--- (3) Same-origin POST {endpoint} (code + cookie) ----------------->|
+      |<-- 303 Location: {origin}{continue_to} + session cookie -------------|
+```
+
+Redirect-mode parameters follow these constraints throughout the flow:
+
+| Parameter | Constraint |
+| :--- | :--- |
+| `client_id` | Platform's OAuth client identifier, approved out of band on this origin (unique per origin) |
+| `redirect_uri` | Exact approved HTTPS callback URI for `client_id`; no loopback address, fragment, or pre-set `code` or `state` query parameters |
+| `state` | Opaque, single-use, 1 to 512 printable ASCII characters ([RFC 6749 Appendix A.5](https://datatracker.ietf.org/doc/html/rfc6749#appendix-A.5){ target="_blank" }), expires within 2 minutes, invalidated after any failed check |
+| `code` | Inherits direct Step 1's entropy, URL-unreserved charset, expiry, and single-use rules; at most 512 characters in redirect mode |
+| `code_challenge` | S256 challenge per [RFC 7636 §4.2](https://datatracker.ietf.org/doc/html/rfc7636#section-4.2){ target="_blank" } (`code_challenge_method=S256` only) |
+| `code_verifier` | Verifier per [RFC 7636 §4.1](https://datatracker.ietf.org/doc/html/rfc7636#section-4.1){ target="_blank" }, sent at Step 2 only |
+
+**Step 1 (Cross-origin authorization redirect):** The platform **MUST**
+initiate a handoff only on a verified request from the signed-in buyer (such as
+a same-origin `POST` carrying a CSRF token, or a single-use link verified
+against the buyer's active platform session cookie), never on a cross-site
+request alone. Before navigating the browser, it completes the origin checks in
+[Scope and Endpoint Discovery](#scope-and-endpoint-discovery), binds a fresh
+`state`, PKCE `code_verifier`, and target `{endpoint}` to the buyer's platform
+session, and responds with `303 See Other` to `{endpoint}` carrying
+`client_id`, `redirect_uri`, `state`, `code_challenge`, and
+`code_challenge_method=S256`. The platform **MUST** send the Step 1 URL only in
+that `303` response, never as a shareable link.
+
+Businesses **MUST** restrict redirect mode to explicitly approved OAuth
+clients; they **MAY** reuse existing out-of-band client registrations (see
+[Client Identity](#client-identity)). Client identification alone (such as
+dynamic registration or Client ID Metadata Documents) does not constitute
+approval. On each enabled origin, each approved `client_id` is unique and maps
+to its permitted HTTPS `redirect_uri` values and expected token `issuer`. Step
+1 **MUST NOT** fetch external client metadata.
+
+Platforms **MUST NOT** pass `continue_to` on Step 1. `GET {endpoint}` without
+redirect parameters runs direct Step 1 unchanged. When any of `client_id`,
+`redirect_uri`, `state`, `code_challenge`, or `code_challenge_method` is
+present, an endpoint that implements redirect mode **MUST** return a `400`
+failure page (Step 3 failure headers, no cookies set or changed, no redirect)
+unless the origin sets `ucp_browser_session_redirect_supported` to `true`, all
+five parameters appear exactly once and satisfy the constraints above,
+`client_id` and `redirect_uri` match the origin's approved client list
+byte-for-byte, and `code_challenge_method` is `S256`. It ignores other query
+parameters, including `continue_to`.
+
+Otherwise, it follows direct Step 1's cookie isolation (and **MUST NOT** read
+or vary its response on storefront session cookies), `__Host-` binding cookie,
+and `code` rules (at most 512 characters, bound to redirect mode, `client_id`,
+and `code_challenge`), and returns `303 See Other` to `redirect_uri` with
+`code` and `state` appended per
+[RFC 6749 §4.1.2](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2){ target="_blank" },
+with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+
+**Step 2 (Callback validation and back-channel authorization):** At
+`redirect_uri`, the platform **MUST** identify the session solely from the
+callback request's cookies, verify that `state` belongs to that authenticated
+platform session, and authorize the handoff using that user's identity token.
+Neither the handoff URL nor `state` establishes the buyer's identity. All
+platform cookies consulted at `redirect_uri` (session and handoff cookies)
+**MUST** be sent on cross-site top-level `GET` navigation (`SameSite=Lax`, not
+`Strict`). If the session is absent or does not match (for example, a
+forwarded link, shared browser, or other device), the platform **MUST NOT**
+call `{endpoint}/authorize`; it may have the buyer sign in and start a new
+handoff, or offer an unauthenticated link. Otherwise, it consumes `state`
+(keeping `code_verifier` only for retries of that request) and sends
+`POST {endpoint}/authorize` to the bound `{endpoint}` with that user's token
+and the Step 2 JSON payload plus `"code_verifier"`:
+
+<!-- ucp:example skip reason="OAuth protected resource payload, not UCP schema" -->
+```json
+{
+  "code": "<one-time-code>",
+  "code_verifier": "<pkce-verifier>",
+  "continue_to": "/buy/sku_123:1"
+}
+```
+
+Step 2 follows
+[Authorization Request and Responses](#authorization-request-and-responses) with
+four additional `400 invalid_request` checks, each invalidating `code` on
+failure: for a redirect-mode `code`, the token's `iss` **MUST** match the
+approved entry's `issuer`, its `client_id` / `azp` **MUST** equal Step 1's
+`client_id`, and `code_verifier` **MUST** satisfy
+[RFC 7636 §4.1](https://datatracker.ietf.org/doc/html/rfc7636#section-4.1){ target="_blank" }
+and verify against Step 1's `code_challenge` per
+[RFC 7636 §4.6](https://datatracker.ietf.org/doc/html/rfc7636#section-4.6){ target="_blank" };
+for a direct-mode `code`, the request **MUST** be rejected if the JSON body
+includes a `code_verifier` member.
+
+On `2xx`, including after token refresh or DPoP nonce retry, the platform
+**MUST** respond to the callback with `303 See Other` to
+`{endpoint}/complete?code=<code_value>`, `Cache-Control: no-store`, and
+`Referrer-Policy: no-referrer` (also sending `Cache-Control: no-store` and
+`Referrer-Policy: no-referrer` on failed callback responses). On an
+unrecoverable `401`, `403`, or `400`, it handles auth on its own surface or
+offers a plain signed-out link instead of navigating to `{endpoint}/complete`.
+
+**Step 3 (Same-origin completion bounce):** Browsers withhold `SameSite=Lax`
+and `SameSite=Strict` cookies on cross-site `POST` requests, so
+`GET {endpoint}/complete?code=<code_value>` serves a same-origin bounce page.
+It **MUST NOT** redeem `code`, check its MAC or expiry, set or change cookies,
+or redirect. If `code` is missing, repeated, or fails the `code` constraints
+above, it returns a `400` failure page with the Step 3 failure headers and no
+cookies mutated. Otherwise it returns `200 OK` (`text/html`) with
+`Cache-Control: no-store`, `Referrer-Policy: same-origin` (so the `POST` sends
+a non-null `Origin`), `Cross-Origin-Opener-Policy: same-origin`, and
+`Content-Security-Policy: default-src 'none'; script-src 'nonce-<nonce>'; base-uri 'none'; frame-ancestors 'none'`
+(omitting `form-action`, as in direct Step 1). The page renders one
+`<form method="post">` whose action is `{endpoint}`, a hidden `code` input, an
+inline script with a matching nonce that submits the form while the page loads
+(replacing the `/complete` history entry), and a `<noscript>` submit button:
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<form method="post" action="https://merchant.example.com/ucp/browser-session">
+  <input type="hidden" name="code" value="<one-time-code>">
+  <noscript><button type="submit">Continue</button></noscript>
+</form>
+<script nonce="<nonce>">document.forms[0].submit();</script>
+```
+
+Submitting that form executes the Step 3 `POST {endpoint}` redemption,
+consumption, cookie clearing, `303` redirect, and `409 Conflict` rules
+[defined above](#session-redemption-and-account-state). Redirect mode establishes
+a browser session only on the business origin serving `{endpoint}`; it does not
+extend that session to other origins. Any subsequent navigation to a separate
+storefront or hosted checkout follows the business's existing session
+management policies. The same revocation and authentication boundaries apply to
+sessions established in either mode.
+
 ### Revocation and Session Boundaries
 
 * **Grant revocation:** Step 2 records the authorizing grant (the refresh-token
@@ -1604,7 +1781,9 @@ Set-Cookie: __Host-sid=<session-id>; Path=/; Secure; HttpOnly; SameSite=Lax
   Businesses **MUST**
   return `iss` in every authorization response. Without `iss` validation,
   an attacker that controls one authorization server can redirect a
-  victim's authorization code to a different server.
+  victim's authorization code to a different server. This applies to OAuth
+  authorization responses. The browser session redirect is not one: it binds
+  the target `{endpoint}` to `state` instead.
 * **Authentication challenges.** Businesses **MUST** emit
   `WWW-Authenticate` challenges (`Bearer` per
   [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3){ target="_blank" },
@@ -1705,9 +1884,10 @@ Set-Cookie: __Host-sid=<session-id>; Path=/; Secure; HttpOnly; SameSite=Lax
   Businesses **SHOULD** require DPoP-bound tokens for this scope (see
   [Sender-Constrained Tokens](#sender-constrained-tokens)).
 * **Browser session code source and isolation.** Platforms **MUST** read `code`
-  exclusively from the Step 1 form DOM on `{endpoint}`, never from untrusted
-  inputs such as URL parameters, tool payloads, buyer messages, or model
-  context, and **SHOULD** omit `code` from model context. Platforms **MUST NOT**
+  only from the Step 1 form DOM on `{endpoint}` in direct mode, or from the
+  `state`-verified `redirect_uri` request in redirect mode, never from other
+  inputs such as tool payloads, buyer messages, or model context, and
+  **SHOULD** omit `code` from model context. Platforms **MUST NOT**
   expose user tokens to page JavaScript, **MUST** authorize codes only with the
   token of the user that browser profile acts for, and **MUST NOT** let a
   profile holding a derived session act for another user.
@@ -1715,14 +1895,40 @@ Set-Cookie: __Host-sid=<session-id>; Path=/; Secure; HttpOnly; SameSite=Lax
   `{endpoint}/authorize`. The binding cookie keeps handoff credentials out of
   other browsers, but the resulting session cookie remains a bearer credential
   until Device Bound Session Credentials (DBSC) are widely supported.
-* **Buyer-owned browser boundaries.** When a platform drives the buyer's own
-  browser, the business cannot tell buyer actions from platform actions in a
-  derived session, and revoking the grant ends that derived session too
-  (pre-existing non-derived sessions are unaffected).
+* **Buyer-owned browser boundaries.** When a platform drives or hands off into
+  the buyer's own browser, the business cannot tell buyer actions from
+  platform actions in a derived session, derived sessions do not satisfy
+  step-up or recent-authentication checks, and revoking the grant signs the
+  buyer out of that derived session too (pre-existing non-derived sessions are
+  unaffected).
 * **Buyer review handoffs.** When a handoff follows a `requires_buyer_review`
   message, the platform **MUST NOT** perform that review or the resulting
   completion itself in any browser it drives (including through in-page tools);
   the buyer does.
+* **Redirect mode trusts the client.** An approved client can sign any browser
+  that loads a Step 1 URL into any account it holds a token for. A client
+  that skips `state` validation, or an attacker allowed onto the origin's
+  client list, could sign a victim into the attacker's account and collect
+  what the victim saves there (login CSRF,
+  [RFC 9700 §4.7](https://datatracker.ietf.org/doc/html/rfc9700#section-4.7){ target="_blank" }).
+  Businesses therefore approve redirect-mode clients out of band; other
+  clients use direct mode.
+* **Codes in redirect URLs.** Redirect mode carries `code` in two `GET` URLs
+  (the callback and `{endpoint}/complete`). A leaked `code` is still not a
+  bearer credential: redemption requires the binding cookie Step 1 set in that
+  browser, `code` expires within 60 seconds, the first Step 3 `POST` consumes
+  it, and `iss`, `client_id`, and PKCE checks stop another client or user from
+  authorizing it.
+* **Handoff URL confidentiality.** The Step 1 URL contains transient
+  authorization parameters and is intended only for immediate browser
+  navigation, never as a shareable link. If an attacker loads a disclosed Step
+  1 URL and steers the victim's browser to the resulting callback while `state`
+  is still live, PKCE does not prevent authorization because `code_challenge`
+  travels with `state`. Short-lived, single-use `state` limits the exposure
+  window, though it does not eliminate the risk while the handoff is pending.
+* **Step 1 session isolation.** Because Step 1 never reads or varies its
+  response on storefront session cookies, unauthenticated callers cannot use
+  it to probe login state.
 
 ## Future Extensibility
 
@@ -1813,7 +2019,8 @@ for a resource that requires DPoP-bound tokens and offers
   "authorization_servers": ["https://merchant.example.com"],
   "dpop_signing_alg_values_supported": ["<signing-algorithm>"],
   "dpop_bound_access_tokens_required": true,
-  "ucp_browser_session_endpoint": "https://merchant.example.com/ucp/browser-session"
+  "ucp_browser_session_endpoint": "https://merchant.example.com/ucp/browser-session",
+  "ucp_browser_session_redirect_supported": true
 }
 ```
 
@@ -1824,6 +2031,7 @@ accepts both `Bearer` and DPoP-bound tokens (see
 [Sender-Constrained Tokens](#sender-constrained-tokens)).
 `ucp_browser_session_endpoint` is optional; origins that do not support
 [Browser Sessions](#browser-sessions) omit it.
+`ucp_browser_session_redirect_supported` is optional and defaults to `false`.
 
 ### Business Profile (`/.well-known/ucp`)
 
