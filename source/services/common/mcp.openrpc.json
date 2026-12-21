@@ -37,6 +37,12 @@
           { "$ref": "../../schemas/common/types/error_response.json" }
         ]
       },
+      "identity_result": {
+        "oneOf": [
+          { "$ref": "../../schemas/common/identity.json" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
       "meta": {
         "type": "object",
         "description": "Request metadata mapping to UCP standard headers.",
@@ -139,8 +145,8 @@
         }
       ],
       "result": {
-        "name": "identity",
-        "schema": {"$ref": "../../schemas/common/identity.json"}
+        "name": "response",
+        "schema": {"$ref": "#/components/schemas/identity_result"}
       }
     }
   ]

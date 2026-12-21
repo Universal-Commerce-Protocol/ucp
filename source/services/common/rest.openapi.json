@@ -342,7 +342,10 @@
         ]
       },
       "identity_response": {
-        "$ref": "../../schemas/common/identity.json"
+        "oneOf": [
+          { "$ref": "../../schemas/common/identity.json" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
       }
     }
   }
