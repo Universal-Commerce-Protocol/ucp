@@ -149,6 +149,13 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version
           "path": "$.buyer.email",
           "content": "Buyer email is required",
           "severity": "recoverable"
+        },
+        {
+          "type": "error",
+          "code": "missing",
+          "path": "$.fulfillment.methods[0].selected_destination_id",
+          "content": "Fulfillment address is required",
+          "severity": "recoverable"
         }
       ],
       "currency": "USD",

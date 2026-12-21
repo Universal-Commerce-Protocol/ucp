@@ -135,6 +135,7 @@ Initialize the application and define an in-memory database to store sessions.
     from ucp_sdk.models.schemas.shopping.types.item import Item
     from ucp_sdk.models.schemas.common.types.totals import Total
     from ucp_sdk.models.schemas.common.types.link import Link
+    from ucp_sdk.models.schemas.common.types.message_error import MessageError
     from ucp_sdk.models.schemas.common.types.available_payment_instrument import AvailablePaymentInstrument
     from ucp_sdk.models.schemas.payment_handler import ResponseSchema as PaymentHandlerResponse
 
@@ -343,6 +344,15 @@ Construct the UCP metadata block, advertising supported payment handlers, and as
             ucp=ucp_metadata,
             id=session_id,
             status="incomplete",
+            messages=[
+                MessageError(
+                    type="error",
+                    code="missing",
+                    path="$.buyer.email",
+                    content="Buyer email is required.",
+                    severity="recoverable",
+                )
+            ],
             currency="USD",
             line_items=output_line_items,
             totals=[
@@ -389,6 +399,15 @@ Construct the UCP metadata block, advertising supported payment handlers, and as
         ucp: ucpMetadata,
         id: sessionId,
         status: 'incomplete',
+        messages: [
+          {
+            type: 'error',
+            code: 'missing',
+            path: '$.buyer.email',
+            content: 'Buyer email is required.',
+            severity: 'recoverable'
+          }
+        ],
         currency: 'USD',
         line_items: outputLineItems,
         totals: [
@@ -592,6 +611,15 @@ You should receive a response containing the UCP metadata, calculated totals, an
     }
   ],
   "status": "incomplete",
+  "messages": [
+    {
+      "type": "error",
+      "code": "missing",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required.",
+      "severity": "recoverable"
+    }
+  ],
   "currency": "USD",
   "totals": [
     {
@@ -663,6 +691,7 @@ If you want to verify your code, expand the section below to see the complete fi
         from ucp_sdk.models.schemas.shopping.types.item import Item
         from ucp_sdk.models.schemas.common.types.totals import Total
         from ucp_sdk.models.schemas.common.types.link import Link
+        from ucp_sdk.models.schemas.common.types.message_error import MessageError
         from ucp_sdk.models.schemas.common.types.available_payment_instrument import AvailablePaymentInstrument
         from ucp_sdk.models.schemas.payment_handler import ResponseSchema as PaymentHandlerResponse
 
@@ -750,6 +779,15 @@ If you want to verify your code, expand the section below to see the complete fi
                 ucp=ucp_metadata,
                 id=session_id,
                 status="incomplete",
+                messages=[
+                    MessageError(
+                        type="error",
+                        code="missing",
+                        path="$.buyer.email",
+                        content="Buyer email is required.",
+                        severity="recoverable",
+                    )
+                ],
                 currency="USD",
                 line_items=output_line_items,
                 totals=[
@@ -884,6 +922,15 @@ If you want to verify your code, expand the section below to see the complete fi
             ucp: ucpMetadata,
             id: sessionId,
             status: 'incomplete',
+            messages: [
+              {
+                type: 'error',
+                code: 'missing',
+                path: '$.buyer.email',
+                content: 'Buyer email is required.',
+                severity: 'recoverable'
+              }
+            ],
             currency: 'USD',
             line_items: outputLineItems,
             totals: [

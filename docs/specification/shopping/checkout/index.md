@@ -389,21 +389,22 @@ stateDiagram-v2
 
 * **`incomplete`**: Checkout session is missing required information or has
     issues that need resolution. When returning `status: "incomplete"`, the
-    Business **MUST** specify all known reasons preventing
-    `ready_for_complete` — via `messages[]` entries (`type: "error"`,
-    `severity: "recoverable"`, non-empty `content`, with specific `path` values
-    where applicable), outstanding Actions in `actions{}`, or non-empty
+    Business **MUST** include at least one actionable reason preventing
+    `ready_for_complete` — a `messages[]` entry (`type: "error"`,
+    `severity: "recoverable"`, and non-empty `content`, with a specific `path`
+    where applicable), an outstanding Action in `actions{}`, or non-empty
     [`ucp.request_constraints`](../../overview/index.md#request-constraints) —
-    providing as much detail as available rather than omitting reasons or
-    surfacing one missing field per round trip. Schema validation enforces
-    root-level `ucp.request_constraints` (containing `required`, `properties`,
-    or `anyOf`); runtime blockers that `request_constraints` cannot express
-    (such as `out_of_stock` or `address_undeliverable`) belong in `messages[]`.
-    If a blocker cannot be resolved by the Platform (for example, buyer consent
-    or authorization outside the API), the Business **MUST** use
-    `requires_escalation` instead. Platform should inspect `messages`,
-    `actions`, and `ucp.request_constraints` for context and attempt to resolve
-    via Update Checkout or by processing outstanding Actions.
+    and **SHOULD** report every blocker it already knows about in the same
+    response rather than surfacing one missing field per round trip. Schema
+    validation enforces root-level `ucp.request_constraints` (containing
+    `required`, `properties`, or `anyOf`); runtime blockers that
+    `request_constraints` cannot express (such as `out_of_stock` or
+    `address_undeliverable`) belong in `messages[]`. If a blocker cannot be
+    resolved by the Platform through the API or an extension Action, the
+    Business **MUST** return `requires_escalation` instead. Platform should
+    inspect `messages`, `actions`, and `ucp.request_constraints` for context
+    and attempt to resolve via Update Checkout or by processing outstanding
+    Actions.
 
     For example, if a Platform calls Complete Checkout before buyer contact
     details and fulfillment are provided, returning `status: "incomplete"`
@@ -1075,12 +1076,13 @@ custom scopes are defined in [Identity Linking — Scopes](../../common/identity
 * **MUST** send a confirmation email after the checkout has been completed.
 * **SHOULD** provide accurate error messages.
 * Logic handling the checkout sessions **MUST** be deterministic.
-* **MUST** specify all known reasons preventing `ready_for_complete` when
-    returning `status` = `incomplete` — via `messages[]` entries with
-    `type: "error"`, `severity: "recoverable"`, and non-empty `content` (with
-    specific `path` values where applicable), outstanding Actions in
-    `actions{}`, or non-empty `ucp.request_constraints` — rather than omitting
-    reasons or surfacing one missing field per round trip.
+* **MUST** include at least one actionable reason preventing
+    `ready_for_complete` when returning `status` = `incomplete` — a `messages[]`
+    entry with `type: "error"`, `severity: "recoverable"`, and non-empty
+    `content` (with a specific `path` where applicable), an outstanding Action
+    in `actions{}`, or non-empty root `ucp.request_constraints` — and **SHOULD**
+    report every blocker it already knows about in the same response rather than
+    surfacing one missing field per round trip.
 * **MUST** provide `continue_url` when returning `status` =
     `requires_escalation`.
 * **MUST** include at least one message with `severity` of

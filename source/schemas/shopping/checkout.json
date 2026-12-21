@@ -111,7 +111,7 @@
         "completed",
         "canceled"
       ],
-      "description": "Checkout state indicating the current phase and required processing. When `incomplete`, the response MUST specify all known reasons preventing `ready_for_complete` via `messages[]` (recoverable error with non-empty `content`), outstanding Actions in `actions{}`, or non-empty root `ucp.request_constraints`. See Checkout Status lifecycle documentation for state transition details.",
+      "description": "Checkout state indicating the current phase and required processing. When `incomplete`, the response MUST include at least one actionable reason: a `recoverable` error in `messages[]` (with non-empty `content`), an outstanding Action in `actions{}`, or non-empty root `ucp.request_constraints`; the Business SHOULD report every blocker it already knows about in the same response. See Checkout Status lifecycle documentation for state transition details.",
       "ucp_request": "omit"
     },
     "currency": {
@@ -191,7 +191,7 @@
         }
       },
       "then": {
-        "description": "When status is `incomplete`, the response MUST specify all known reasons preventing `ready_for_complete`. Structurally, it MUST include at least one `messages[]` entry with `type: \"error\"`, `severity: \"recoverable\"`, and non-empty `content`, at least one outstanding Action in `actions{}`, or a non-empty root `ucp.request_constraints` object (containing `required`, `properties`, or `anyOf`).",
+        "description": "When status is `incomplete`, the response MUST include at least one actionable reason preventing `ready_for_complete`: at least one `messages[]` entry with `type: \"error\"`, `severity: \"recoverable\"`, and non-empty `content`, at least one outstanding Action in `actions{}`, or a non-empty root `ucp.request_constraints` object (containing `required`, `properties`, or `anyOf`). The Business SHOULD report every blocker it already knows about in the same response.",
         "anyOf": [
           {
             "required": [
