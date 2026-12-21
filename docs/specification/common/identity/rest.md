@@ -99,6 +99,7 @@ Maps to the [Identity](index.md) capability.
     ```json
     HTTP/1.1 200 OK
     Content-Type: application/json
+    Cache-Control: no-store
 
     {
       "ucp": {
@@ -183,5 +184,6 @@ A conforming REST transport implementation **MUST**:
    `WWW-Authenticate: Bearer` challenge on `401 Unauthorized` and
    `403 Forbidden` responses per
    [Identity Linking — Error Handling](../identity-linking/index.md#error-handling).
-3. Return HTTP 200 with a payload conforming to the [Identity schema](index.md)
-   (and any negotiated extensions) for authorized requests.
+3. Return HTTP 200 with `Cache-Control: no-store` and a payload conforming to
+   the [Identity schema](index.md) (and any negotiated extensions) for
+   authorized requests.

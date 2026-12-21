@@ -173,6 +173,7 @@
           "200": {
             "description": "Identity profile retrieved",
             "headers": {
+              "Cache-Control": { "$ref": "#/components/headers/cache_control" },
               "Signature": { "$ref": "#/components/headers/signature" },
               "Signature-Input": { "$ref": "#/components/headers/signature_input" },
               "Content-Digest": { "$ref": "#/components/headers/content_digest" }
@@ -291,6 +292,14 @@
       }
     },
     "headers": {
+      "cache_control": {
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "no-store",
+        "description": "Required on sensitive per-user responses such as `GET /identity`. Set to `no-store`."
+      },
       "signature": {
         "required": false,
         "schema": {
