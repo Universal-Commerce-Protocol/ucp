@@ -49,14 +49,6 @@
       "description": "Family or last name of the user.",
       "ucp_request": "omit"
     },
-    "addresses": {
-      "type": "array",
-      "items": {
-        "$ref": "types/postal_address.json"
-      },
-      "description": "Saved postal addresses associated with the user identity.",
-      "ucp_request": "omit"
-    },
     "messages": {
       "type": "array",
       "items": {

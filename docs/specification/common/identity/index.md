@@ -36,7 +36,6 @@ Business exposes, including retail shopping and lodging.
 Typical upper-funnel use cases include:
 
 * Confirming which account or contact profile is linked with the Business.
-* Retrieving saved postal addresses associated with the Buyer's account.
 * Retrieving vertical- or vendor-specific account state (such as memberships,
   entitlements, or preferences) via negotiated extensions that compose onto
   `dev.ucp.common.identity` to personalize discovery and search experiences.
@@ -52,10 +51,6 @@ Typical upper-funnel use cases include:
 ### Identity
 
 {{ schema_fields('identity_resp', 'common/identity') }}
-
-### Postal Address
-
-{{ schema_fields('types/postal_address', 'common/identity') }}
 
 ### Link
 
@@ -78,8 +73,8 @@ identity token.
 A Business **MUST** populate `id` with an opaque, business-scoped identifier for
 the authenticated user and **MAY** populate additional profile fields (`email`,
 `email_verified`, `phone_number`, `phone_verified`, `first_name`, `last_name`,
-`addresses`, `links`) according to the granted OAuth scopes, user consent, and
-its data-minimization policy.
+`links`) according to the granted OAuth scopes, user consent, and its
+data-minimization policy.
 
 ## Extension Composition
 
@@ -121,15 +116,6 @@ incremental authorization). The Business **MUST NOT** fail `Get Identity` with
   "email_verified": true,
   "first_name": "Elisa",
   "last_name": "Beckett",
-  "addresses": [
-    {
-      "street_address": "1600 Amphitheatre Parkway",
-      "address_locality": "Mountain View",
-      "address_region": "CA",
-      "postal_code": "94043",
-      "address_country": "US"
-    }
-  ],
   "links": [
     {
       "type": "privacy_policy",
