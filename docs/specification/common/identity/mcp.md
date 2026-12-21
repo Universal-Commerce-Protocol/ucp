@@ -94,6 +94,15 @@ negotiation:
 }
 ```
 
+### Authentication
+
+The Platform **MUST** send the user identity token in the HTTP `Authorization`
+header of the MCP HTTP transport using the scheme specified by the token
+response's `token_type` (`Bearer`, or `DPoP` accompanied by a `DPoP` proof
+header for sender-constrained tokens; see
+[Identity Linking](../identity-linking/index.md#general-guidelines)). User
+identity tokens **MUST NOT** appear in MCP tool `arguments` or `meta`.
+
 ## Tools
 
 | Tool | Capability | Description |

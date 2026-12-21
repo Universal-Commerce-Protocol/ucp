@@ -72,8 +72,8 @@ request.
 The Business resolves the target user exclusively from the presented user
 identity token; `Get Identity` takes no user identifier in the request path or
 body. This prevents horizontal privilege escalation and ensures that a Platform
-can only read the profile corresponding to the subject of the presented Bearer
-token.
+can only read the profile corresponding to the subject of the presented user
+identity token.
 
 A Business **MUST** populate `id` with an opaque, business-scoped identifier for
 the authenticated user and **MAY** populate additional profile fields (`email`,
@@ -163,8 +163,10 @@ lacking the required scope) follow the normative challenge rules in
 ## Security Considerations
 
 * **Token-Derived Subject:** A Business **MUST** derive the user identity
-  strictly from the validated user identity token (`Authorization: Bearer` over
-  REST) and **MUST NOT** return data belonging to any other user.
+  strictly from the validated user identity token presented in the HTTP
+  `Authorization` header (using `Bearer`, or `DPoP` with a valid DPoP proof per
+  [Identity Linking — Sender-Constrained Tokens](../identity-linking/index.md#sender-constrained-tokens))
+  and **MUST NOT** return data belonging to any other user.
 * **Data Minimization:** A Business **SHOULD** return only the profile fields
   and extension data needed for the negotiated capabilities and authorized
   scopes. Raw credentials or unmasked sensitive account numbers **MUST NOT** be
