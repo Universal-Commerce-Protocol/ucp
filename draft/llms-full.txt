@@ -33520,7 +33520,13 @@ The individual Action specifications define type-specific timeout and fallback b
 
 ## Surface Rendering and Notifications
 
-Returning a Payment Authentication Action asks the Platform to render its `config.url`. The payment handler specification names the origins its Action surfaces load from; those are the occurrence's **allowed origins**. They may be provider-operated, Business-operated, or both, so this specification does not choose which party holds that trust, only that the expectation exists before the Action is emitted. The Platform **MUST** decline an occurrence whose `config.url` origin is not among them, and **MUST** install its message receiver before navigating so an immediately completing surface cannot race initialization.
+Returning a Payment Authentication Action asks the Platform to render its `config.url`. The payment handler specification **MUST** define how the Platform establishes the origins an Action occurrence's surfaces may load from before that occurrence is emitted; those are the occurrence's **allowed origins**. They may include provider-operated origins and Business-operated origins approved through a trust arrangement between the Platform and the Business that was established independently of the profile. This specification does not choose which party holds that trust, only that the expectation exists before the Action is emitted.
+
+A handler **MAY** define Business profile configuration that selects or narrows origins within that previously accepted policy. Publication in a Business profile **MUST NOT**, by itself, authorize additional origins, and the origin the Business profile is served from is not automatically allowed. When such configuration is required, the Platform **MUST** obtain it from the selected Business profile using the profile fetch and validation rules, and unambiguously associate it with the Business and with the runtime payment handler's registry name, `id`, and `version`. If the required configuration or association is unavailable or ambiguous, the Platform **MUST** decline the occurrence.
+
+An Action occurrence **MUST NOT** authorize its own origin. Neither an Action occurrence nor runtime handler configuration may widen the previously accepted origin policy. Origin comparisons **MUST** use the parsed scheme, host, and effective port, not hostname suffix matching. See [Allowed Origin Examples](#allowed-origin-examples).
+
+The Platform **MUST** decline an occurrence whose `config.url` origin is not among its allowed origins, and **MUST** install its message receiver before navigating so an immediately completing surface cannot race initialization.
 
 The `postMessage` and native-webview mechanics follow [Embedded Protocol — Communication Channels](https://ucp.dev/draft/specification/embedded-protocol/#communication-channels). Payment Authentication uses the Action methods below. It does not use a capability-specific Embedded Protocol `ready` method or `MessageChannel` upgrade; `action.ready` is its scoped handshake.
 
@@ -33584,6 +33590,24 @@ In addition, Platforms **MUST**:
 - avoid logging session URLs or leaking them through referrers; and
 - treat all completion and diagnostic notifications as advisory.
 
+### Allowed Origin Examples
+
+These examples are illustrative. Assume the Platform has independently approved only `https://pay.shop.example` for this Business and payment handler, and the Business profile is at `https://shop.example/.well-known/ucp`.
+
+| Action `config.url` or situation                                                                                                | Outcome                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Matching profile configuration names `https://pay.shop.example`, and the Action opens `https://pay.shop.example/3ds/session_1`. | Allowed by the origin policy, subject to the remaining rendering and security checks.                                                     |
+| `https://pay.shop.example:443/3ds/session_1`                                                                                    | Same HTTPS origin; the same checks apply.                                                                                                 |
+| `https://PAY.Shop.Example/3ds/session_1`                                                                                        | The parsed origin is `https://pay.shop.example`. Same origin; the same checks apply.                                                      |
+| Port `8443`, a sibling subdomain, or `https://pay.shop.example.evil.example`                                                    | Reject unless that exact origin has been independently approved too.                                                                      |
+| `https://pay.shop.example./3ds/session_1` (trailing dot)                                                                        | The parsed origin is `https://pay.shop.example.`, a different origin. Reject; do not normalize it away.                                   |
+| `http://pay.shop.example/3ds/session_1`                                                                                         | Different scheme. Reject.                                                                                                                 |
+| `https://user:pw@pay.shop.example/3ds/session_1`                                                                                | The origin matches, but the URL carries userinfo. Reject under the userinfo rule above, which is a separate check from origin comparison. |
+| The Action points to `https://evil.example` and supplies its own claimed allowed-origin list.                                   | Reject. An Action cannot grant itself permission.                                                                                         |
+| A changed Business profile adds `https://evil.example` without independent approval.                                            | Reject that origin. A profile update does not expand trust automatically.                                                                 |
+| The Action points to `https://shop.example`, where the profile itself is hosted.                                                | Reject under this example's policy; hosting the profile does not automatically authorize authentication surfaces.                         |
+| The occurrence depends on profile configuration that is missing or cannot be matched unambiguously to the Business and handler. | Decline the occurrence.                                                                                                                   |
+
 # Payment Device Data Collection Action
 
 This specification defines the device data collection Action type declared by the [Payment Authentication extension](https://ucp.dev/draft/specification/payment/extensions/authentication/index.md):
@@ -33634,6 +33658,8 @@ The config shape is defined inline by the [Payment Authentication extension sche
 | `url`                   | string | ✓        | Absolute HTTPS URL for the invisible collection surface.    |
 
 `config.url` **SHOULD** be Business- or provider-operated and own any provider-specific POST, such as posting `threeDSMethodData` to an ACS method URL. The Platform performs an ordinary navigation to it.
+
+A Business-operated `config.url` can be used only if its origin is already allowed by the handler's trust policy; see [allowed origins](https://ucp.dev/draft/specification/payment/extensions/authentication/#surface-rendering-and-notifications). If a Platform cannot process an Action occurrence, it follows Payment Authentication's [decline rules](https://ucp.dev/draft/specification/payment/extensions/authentication/#decline-failure-and-abandonment) and the Checkout [Actions](https://ucp.dev/draft/specification/shopping/checkout/#actions) fallback, handoff, and cancellation rules; Businesses provide `continue_url` as [Continue URL](https://ucp.dev/draft/specification/shopping/checkout/#continue-url) requires.
 
 ## Platform Behavior
 
@@ -33765,6 +33791,8 @@ The config shape is defined inline by the [Payment Authentication extension sche
 | `url`                   | string | ✓        | Absolute HTTPS URL for the buyer-facing challenge surface.  |
 
 `config.url` **SHOULD** be Business- or provider-operated and own any provider-specific POST, such as submitting CReq to an ACS challenge URL. The Platform performs an ordinary navigation to it; it **MUST NOT** construct provider requests, parse challenge payloads, or relay 3DS protocol data.
+
+A Business-operated `config.url` can be used only if its origin is already allowed by the handler's trust policy; see [allowed origins](https://ucp.dev/draft/specification/payment/extensions/authentication/#surface-rendering-and-notifications). If a Platform cannot process an Action occurrence, it follows Payment Authentication's [decline rules](https://ucp.dev/draft/specification/payment/extensions/authentication/#decline-failure-and-abandonment) and the Checkout [Actions](https://ucp.dev/draft/specification/shopping/checkout/#actions) fallback, handoff, and cancellation rules; Businesses provide `continue_url` as [Continue URL](https://ucp.dev/draft/specification/shopping/checkout/#continue-url) requires.
 
 ## Platform Behavior
 
@@ -35730,6 +35758,7 @@ Before publishing a payment handler specification, verify:
 - The gated effect, emission conditions, and sequencing are documented
 - Instrument and handler association is unambiguous
 - The allowed origins of any handler-operated Action surfaces are documented
+- If Business-operated surfaces are permitted, the handler documents how a Platform approves Business origins without treating the Business's declaration alone as authorization; if it uses profile configuration, it also documents which `config` member selects or narrows those origins and how it maps to the runtime handler
 - Unsupported, abandoned, expired, and failed fallbacks are documented
 - Safe-retry conditions are defined, or retrying the same occurrence is forbidden
 - Server-side outcome observation and pending-attempt cleanup are defined

@@ -4409,6 +4409,14 @@ will not wait for, the Business <strong>MUST NOT</strong> emit an Action.</p>
 <p><code>config.url</code> <strong>SHOULD</strong> be Business- or provider-operated and own any
 provider-specific POST, such as posting <code>threeDSMethodData</code> to an ACS method
 URL. The Platform performs an ordinary navigation to it.</p>
+<p>A Business-operated <code>config.url</code> can be used only if its origin is already
+allowed by the handler's trust policy; see
+<a href="../../authentication/#surface-rendering-and-notifications">allowed origins</a>. If
+a Platform cannot process an Action occurrence, it follows Payment
+Authentication's <a href="../../authentication/#decline-failure-and-abandonment">decline rules</a>
+and the Checkout <a href="../../../../shopping/checkout/#actions">Actions</a>
+fallback, handoff, and cancellation rules; Businesses provide <code>continue_url</code> as
+<a href="../../../../shopping/checkout/#continue-url">Continue URL</a> requires.</p>
 <h2 id="platform-behavior">Platform Behavior<a class="headerlink" href="#platform-behavior" title="Permanent link">&para;</a></h2>
 <p>The Platform <strong>MUST</strong>:</p>
 <ol>
