@@ -89,9 +89,19 @@ Extensions can compose onto `dev.ucp.common.identity` by declaring
 extensions and third-party vendor extensions can attach authenticated buyer
 state to the identity response without requiring new transport endpoints.
 
-When an extension is negotiated alongside `dev.ucp.common.identity`, the
-Business includes the extension in `ucp.capabilities` on the response and
-populates the extension-defined top-level properties on the identity payload.
+When an extension is negotiated alongside `dev.ucp.common.identity` and the
+user identity token carries the scopes required by that extension, the Business
+includes the extension in `ucp.capabilities` on the response and populates the
+extension-defined top-level properties on the identity payload.
+
+Negotiating an extension does not authorize release of its data; the granted
+OAuth scopes on the user identity token remain authoritative. When the user
+identity token lacks a scope that an extension requires, the Business **MUST**
+return the base identity response, **MUST** omit that extension's properties,
+and **MUST** omit the extension from `ucp.capabilities` on the response (so the
+Platform can distinguish an ungranted scope from an empty result and request
+incremental authorization). The Business **MUST NOT** fail `Get Identity` with
+`insufficient_scope` for a missing extension scope.
 
 ### Example Response
 
