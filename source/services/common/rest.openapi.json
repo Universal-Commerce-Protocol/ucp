@@ -155,6 +155,11 @@
         "operationId": "get_identity",
         "summary": "Get Identity",
         "description": "Get the authenticated buyer's identity profile and negotiated identity extensions.",
+        "security": [
+          {
+            "oauth2_bearer": []
+          }
+        ],
         "parameters": [
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
