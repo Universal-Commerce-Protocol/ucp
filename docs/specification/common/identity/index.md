@@ -171,6 +171,11 @@ user-authenticated access:
 | :--- | :--- |
 | `dev.ucp.common.identity:read` | Read the authenticated Buyer's identity profile and negotiated identity extensions. |
 
+A Business that advertises `dev.ucp.common.identity` **MUST** list
+`dev.ucp.common.identity:read` in the `config.scopes` map of its
+`dev.ucp.common.identity_linking` capability entry so Platforms can derive and
+request the scope required for `Get Identity`.
+
 Scope declaration, derivation, and rules for extending this set with custom
 scopes are defined in
 [Identity Linking — Scopes](../identity-linking/index.md#scopes).
