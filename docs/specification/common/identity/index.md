@@ -70,11 +70,14 @@ body. This prevents horizontal privilege escalation and ensures that a Platform
 can only read the profile corresponding to the subject of the presented user
 identity token.
 
-A Business **MUST** populate `id` with an opaque, business-scoped identifier for
-the authenticated user and **MAY** populate additional profile fields (`email`,
-`email_verified`, `phone_number`, `phone_verified`, `first_name`, `last_name`,
-`links`) according to the granted OAuth scopes, user consent, and its
-data-minimization policy.
+A Business **MUST** populate `id` with an opaque identifier for the
+authenticated user and **SHOULD** issue pairwise identifiers per Platform
+(derived from the OAuth client, such as `client_id` or `azp`, per
+[OIDC Core §8](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg){ target="_blank" })
+to prevent cross-Platform correlation. A Business **MAY** populate additional
+profile fields (`email`, `email_verified`, `phone_number`, `phone_verified`,
+`first_name`, `last_name`, `links`) according to the granted OAuth scopes, user
+consent, and its data-minimization policy.
 
 When populating verification flags (`email_verified`, `phone_verified`), the
 corresponding contact field (`email`, `phone_number`) **MUST** also be present.
@@ -168,8 +171,13 @@ lacking the required scope) follow the normative challenge rules in
   and extension data needed for the negotiated capabilities and authorized
   scopes. Raw credentials or unmasked sensitive account numbers **MUST NOT** be
   exposed.
-* **Opaque Identifiers:** A Platform **MUST** treat `id` and any extension
-  identifiers as opaque, business-scoped strings.
+* **Opaque and Pairwise Identifiers:** A Business **SHOULD** issue pairwise
+  subject identifiers for `id` per Platform (keyed to the OAuth client, such as
+  `client_id` or `azp`, per OIDC Core §8) so independent Platforms linked to
+  the same Buyer cannot correlate the user across Platforms when PII is
+  withheld. A Platform **MUST** treat `id` and any extension identifiers as
+  opaque strings and **MUST NOT** assume `id` is portable or identical across
+  different Platforms.
 
 ## Scopes
 

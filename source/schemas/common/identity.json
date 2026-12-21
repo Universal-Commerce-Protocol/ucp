@@ -24,7 +24,7 @@
     },
     "id": {
       "type": "string",
-      "description": "Unique business-scoped identifier for the authenticated user identity.",
+      "description": "Opaque identifier for the authenticated user identity. Businesses SHOULD issue pairwise identifiers scoped to the Platform (keyed to the OAuth client, such as `client_id` or `azp`, per OIDC Core §8) to prevent cross-Platform correlation.",
       "ucp_request": "omit"
     },
     "email": {
