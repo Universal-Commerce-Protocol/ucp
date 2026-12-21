@@ -1388,7 +1388,7 @@ The `capabilities` registry in responses indicates active capabilities:
     }
   },
   "id": "checkout_123",
-  "status": "incomplete",
+  "status": "ready_for_complete",
   "currency": "USD",
   "line_items": [ ... ],
   "totals": [ ... ],
@@ -2312,7 +2312,7 @@ MCP servers:
         "capabilities": {...}
       },
       "id": "checkout_abc123",
-      "status": "incomplete"
+      "status": "ready_for_complete"
       // ... other checkout fields
     },
     "content": [
@@ -2847,6 +2847,15 @@ derived path is `$`, which selects the next request root.
   "id": "checkout_123",
   "status": "incomplete",
   "currency": "USD",
+  "messages": [
+    {
+      "type": "error",
+      "code": "missing",
+      "severity": "recoverable",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required"
+    }
+  ],
   "line_items": [
     {
       "id": "line_123",
@@ -3664,7 +3673,7 @@ Response with version confirmation:
     "payment_handlers": { ... }
   },
   "id": "checkout_123",
-  "status": "incomplete"
+  "status": "ready_for_complete"
   // ... other checkout fields
 }
 ```

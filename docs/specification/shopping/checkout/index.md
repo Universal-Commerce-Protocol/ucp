@@ -185,6 +185,13 @@ revision:
       "code": "quantity_unit_converted",
       "path": "$.line_items[0].quantity",
       "content": "This item is sold by the kilogram. The requested 2.75 lb was converted to 1.25 kg."
+    },
+    {
+      "type": "error",
+      "code": "missing",
+      "severity": "recoverable",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required"
     }
   ],
   "totals": [
@@ -329,6 +336,15 @@ For example, a Business sells bananas by the pound with `quantity_unit`
       ]
     }
   ],
+  "messages": [
+    {
+      "type": "error",
+      "code": "missing",
+      "severity": "recoverable",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required"
+    }
+  ],
   "totals": [
     { "type": "subtotal", "amount": 119 },
     { "type": "total", "amount": 119 }
@@ -372,10 +388,58 @@ stateDiagram-v2
 ### Status Values
 
 * **`incomplete`**: Checkout session is missing required information or has
-    issues that need resolution. Platform should inspect `messages` array for
-    context and should attempt to resolve via Update Checkout. When an active
-    extension surfaces an Action, that instance may identify work the Business
-    needs completed before it can return `ready_for_complete`.
+    issues that need resolution. When returning `status: "incomplete"`, the
+    Business **MUST** include at least one actionable reason preventing
+    `ready_for_complete` — a `messages[]` entry (`type: "error"`,
+    `severity: "recoverable"`, and non-empty `content`, with a specific `path`
+    where applicable), an outstanding Action in `actions{}`, or non-empty
+    [`ucp.request_constraints`](../../overview/index.md#request-constraints) —
+    and **SHOULD** report every blocker it already knows about in the same
+    response rather than surfacing one missing field per round trip. Schema
+    validation enforces root-level `ucp.request_constraints` (containing
+    `required`, `properties`, or `anyOf`); runtime blockers that
+    `request_constraints` cannot express (such as `out_of_stock` or
+    `address_undeliverable`) belong in `messages[]`. If a blocker cannot be
+    resolved by the Platform through the API or an extension Action, the
+    Business **MUST** return `requires_escalation` instead. Platform should
+    inspect `messages`, `actions`, and `ucp.request_constraints` for context
+    and attempt to resolve via Update Checkout or by processing outstanding
+    Actions.
+
+    For example, if a Platform calls Complete Checkout before buyer contact
+    details and fulfillment are provided, returning `status: "incomplete"`
+    without reasons leaves an agent guessing what to fix. Reporting all known
+    recoverable errors together tells the Platform everything blocking
+    completion in one response:
+
+    <!-- ucp:example schema=shopping/checkout op=read -->
+    ```json
+    {
+      "ucp": { "version": "{{ ucp_version }}", "status": "success", "payment_handlers": {} },
+      "id": "chk_123",
+      "status": "incomplete",
+      "currency": "USD",
+      "line_items": [ ... ],
+      "totals": [ ... ],
+      "links": [ ... ],
+      "messages": [
+        {
+          "type": "error",
+          "code": "missing",
+          "path": "$.buyer.email",
+          "content": "Buyer email is required.",
+          "severity": "recoverable"
+        },
+        {
+          "type": "error",
+          "code": "missing",
+          "path": "$.fulfillment",
+          "content": "Fulfillment address and option must be selected before completion.",
+          "severity": "recoverable"
+        }
+      ]
+    }
+    ```
 
 * **`requires_escalation`**: Checkout session requires information that
     cannot be provided via API, or buyer input is required. Platform should
@@ -1012,6 +1076,13 @@ custom scopes are defined in [Identity Linking — Scopes](../../common/identity
 * **MUST** send a confirmation email after the checkout has been completed.
 * **SHOULD** provide accurate error messages.
 * Logic handling the checkout sessions **MUST** be deterministic.
+* **MUST** include at least one actionable reason preventing
+    `ready_for_complete` when returning `status` = `incomplete` — a `messages[]`
+    entry with `type: "error"`, `severity: "recoverable"`, and non-empty
+    `content` (with a specific `path` where applicable), an outstanding Action
+    in `actions{}`, or non-empty root `ucp.request_constraints` — and **SHOULD**
+    report every blocker it already knows about in the same response rather than
+    surfacing one missing field per round trip.
 * **MUST** provide `continue_url` when returning `status` =
     `requires_escalation`.
 * **MUST** include at least one message with `severity` of
@@ -1385,6 +1456,15 @@ checkout-level `subtotal` counts the parent only.
     { "type": "items_discount", "display_text": "Item Discounts", "amount": -500 },
     { "type": "total", "display_text": "Total", "amount": 4800 }
   ],
+  "messages": [
+    {
+      "type": "error",
+      "code": "missing",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required.",
+      "severity": "recoverable"
+    }
+  ],
   "links": []
 }
 ```
@@ -1454,6 +1534,15 @@ The Business returns the recomposed bundle:
     { "type": "subtotal", "display_text": "Subtotal", "amount": 10600 },
     { "type": "items_discount", "display_text": "Item Discounts", "amount": -1000 },
     { "type": "total", "display_text": "Total", "amount": 9600 }
+  ],
+  "messages": [
+    {
+      "type": "error",
+      "code": "missing",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required.",
+      "severity": "recoverable"
+    }
   ],
   "links": []
 }

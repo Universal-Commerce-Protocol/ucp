@@ -394,7 +394,7 @@ food ordering they typically mean:
 
 | Status | Typical food ordering situation | Recommended Platform action |
 | :--- | :--- | :--- |
-| `incomplete` | No fulfillment method yet, a dish was 86'd, or the basket is under the delivery minimum. | Resolve `messages[]` via Update Checkout. |
+| `incomplete` | No fulfillment method yet, a dish was 86'd, the basket is under the delivery minimum, or a gating Action is outstanding. See [Checkout — Status Values](../../shopping/checkout/index.md#status-values) for required reason reporting (`messages[]`, `actions{}`, or `ucp.request_constraints`; report runtime blockers such as an 86'd dish in `messages[]`). If a blocker cannot be resolved by the Platform through the API or an extension Action, the Business **MUST** return `requires_escalation` instead. | Resolve `messages[]` and `ucp.request_constraints` via Update Checkout or process outstanding `actions{}`. |
 | `requires_escalation` | Alcohol in the basket requires ID verification, or a catering order needs business review. | Hand off via `continue_url`. |
 | `ready_for_complete` | Dishes, buyer contact, and any active extension's inputs (e.g., fulfillment, tip) are valid, and no gating Action remains outstanding. | Show the final summary and disclosures; call Complete Checkout. |
 | `complete_in_progress` | Payment capture or kitchen POS injection is still running. See [Accepted Completion](../../shopping/checkout/index.md#accepted-completion). `order` **MUST NOT** be present. | Process any outstanding Action, then poll Get Checkout. |
@@ -663,6 +663,13 @@ Businesses **MUST** provide `continue_url` when returning `status` =
   **SHOULD** return `order.label` whenever buyers or couriers collect at a
   counter, shelf, or locker.
 * **MUST** send an order confirmation when a valid `buyer.email` is available.
+* **MUST** include at least one actionable reason preventing
+  `ready_for_complete` when returning `status: "incomplete"` — a `messages[]`
+  entry with `type: "error"`, `severity: "recoverable"`, and non-empty `content`
+  (with a specific `path` where applicable), an outstanding Action in
+  `actions{}`, or non-empty root `ucp.request_constraints` — and **SHOULD**
+  report every blocker it already knows about in the same response rather than
+  surfacing one missing field per round trip.
 * **MUST** provide `continue_url` and at least one message with `severity` of
   `requires_buyer_input` or `requires_buyer_review` when returning
   `requires_escalation`.

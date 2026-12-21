@@ -10,7 +10,7 @@
     "payment_handlers": {}
   },
   "id": "booking_scaffold",
-  "status": "incomplete",
+  "status": "canceled",
   "property": {
     "id": "pp_scaffold",
     "name": "Scaffold Hotel",

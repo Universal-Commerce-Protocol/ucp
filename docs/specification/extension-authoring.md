@@ -236,6 +236,15 @@ and `extends` so `ucp-schema` can compose it after the extension is hosted.
   },
   "id": "checkout_123",
   "status": "incomplete",
+  "messages": [
+    {
+      "type": "error",
+      "code": "missing",
+      "severity": "recoverable",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required"
+    }
+  ],
   "currency": "USD",
   "line_items": [
     {

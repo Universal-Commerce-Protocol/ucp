@@ -265,7 +265,16 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version
         }
       ],
       "continue_url": "https://business.example.com/booking-sessions/booking_123",
-      "expires_at": "2026-06-01T18:30:00Z"
+      "expires_at": "2026-06-01T18:30:00Z",
+      "messages": [
+        {
+          "type": "error",
+          "code": "missing",
+          "path": "$.booker",
+          "content": "Lead guest or booker details are required.",
+          "severity": "recoverable"
+        }
+      ]
     }
     ```
 
@@ -511,7 +520,16 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version
         }
       ],
       "continue_url": "https://business.example.com/booking-sessions/booking_124",
-      "expires_at": "2026-06-01T18:30:00Z"
+      "expires_at": "2026-06-01T18:30:00Z",
+      "messages": [
+        {
+          "type": "error",
+          "code": "missing",
+          "path": "$.booker",
+          "content": "Lead guest or booker details are required.",
+          "severity": "recoverable"
+        }
+      ]
     }
     ```
 
