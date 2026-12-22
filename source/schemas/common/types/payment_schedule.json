@@ -32,6 +32,14 @@
     "amount": {
       "$ref": "amount.json",
       "description": "The amount charged when this payment is taken, inclusive of tax and every other charge, in the Checkout currency's minor units (ISO 4217). A schedule states an amount rather than a totals breakdown: the purchase is priced once at the Checkout, and a schedule moves part or all of that price. Where the selected term changes what the purchase costs, that difference appears in `checkout.totals`, not here."
+    },
+    "local_amount": {
+      "$ref": "price.json",
+      "description": "The amount in the currency the payment is actually collected in, when that currency differs from the Checkout currency. When present, `amount` is the indicative equivalent in the Checkout currency and `local_amount` is the amount the buyer will be charged. Omitted when the payment is collected in the Checkout currency."
+    },
+    "exchange_rate": {
+      "$ref": "exchange_rate.json",
+      "description": "Conversion used to derive `amount` from `local_amount`. Businesses SHOULD provide it whenever `local_amount` is present."
     }
   }
 }
