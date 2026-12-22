@@ -232,3 +232,5 @@ GSTIN
 gstin
 uscc
 XAXX
+Inscrição
+Estadual
