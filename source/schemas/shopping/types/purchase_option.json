@@ -27,6 +27,10 @@
       "$ref": "../../common/types/price.json",
       "description": "What one unit costs in the current purchase under this option, before quantity, taxes, fees, and fulfillment. `0` means genuinely free. Recurring orders are stated in `schedules`."
     },
+    "list_price": {
+      "$ref": "../../common/types/price.json",
+      "description": "Reference price for comparison display alongside this option's `price`, on the same basis for one unit of the current purchase. It is not charged or included in `totals`. The Business chooses the reference. `list_price.currency` MUST equal `price.currency`."
+    },
     "schedules": {
       "type": "array",
       "items": {
