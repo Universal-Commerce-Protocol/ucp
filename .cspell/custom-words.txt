@@ -225,3 +225,5 @@ WebMCP
 DPoP
 dpop
 algs
+# GS1 product data standards
+GDSN
