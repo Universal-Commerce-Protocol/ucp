@@ -594,11 +594,16 @@ quantities, and combined fulfillment modify the options.
 ### Location and method: `context` and `filters`
 
 * **`context`** carries non-binding hints the Business uses to report
-    `availability`: coarse locality fields for where the *Buyer* is, and
-    `location` for a provisional Business Location (see
+    `availability`: `geo` and coarse locality fields for where the *Buyer*
+    is, and `location` for a provisional Business Location (see
     [Location Context](#location-context)). On a market-scoped Catalog a
-    Business **MAY** narrow results with these hints; otherwise they annotate
-    results rather than remove them.
+    Business **MAY** narrow results with the locality and `location` hints;
+    otherwise they annotate results rather than remove them. `geo` never
+    narrows results: when no destination is given, a Business **MAY** use it
+    to choose and order place-based options (e.g., which pickup Locations
+    appear, nearest first). When ordering, `geo` and the locality fields
+    outrank `location`: a Buyer comparing Locations is better served by
+    distance from where they are than from a Location they named.
 * **`filters.fulfills_to`** is where items are *fulfilled to* — a single
     destination
     ([Fulfillment Destination Filter](#fulfillment-destination-filter)),

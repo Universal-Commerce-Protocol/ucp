@@ -176,8 +176,8 @@ A `get_product` response for bananas sold by the pound. The variant advertises
 ### Context
 
 Location and market context for catalog operations. All fields are optional
-hints for relevance and localization. Platforms MAY geo-detect context from
-request headers.
+hints for relevance and localization. Platforms MAY geo-detect locality fields
+from request headers; `geo` carries only a point the Buyer chose to share.
 
 Context signals are provisional—not authoritative data. Businesses SHOULD use
 these values when verified inputs (e.g., shipping address) are absent, and MAY
