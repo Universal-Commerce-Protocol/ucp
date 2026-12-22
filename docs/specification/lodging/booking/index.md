@@ -150,48 +150,6 @@ occupancy taxes, or a remaining stay balance).
   the guest is presented with the complete stay liability before booking confirmation. Hidden
   fees or undisclosed property charges violate price transparency standards.
 
-#### Expected Totals Hint (`expected_totals`)
-
-Platforms **MAY** send `expected_totals` on Create, Update, or Complete Booking Session to convey
-the expected booking pricing from the selected upstream offer. This value is an optional
-price-matching and offer-reconciliation hint.
-
-* `expected_totals` is request-supplied and non-authoritative.
-* Businesses **MUST NOT** return `expected_totals` in booking responses.
-* `totals` remains the only authoritative price returned by the Business.
-* When Business pricing differs from `expected_totals`, the Business **SHOULD** return updated
-  `totals` and a warning message (for example `code: "totals_changed"`) so the Platform can
-  re-present pricing to the buyer before completion.
-
-Example request fragment:
-
-```json
-{
-  "property": {
-    "id": "pp_grand_hotel"
-  },
-  "stays": [
-    {
-      "id": "stay_king_std"
-    }
-  ],
-  "expected_totals": [
-    {
-      "type": "subtotal",
-      "amount": 120000
-    },
-    {
-      "type": "tax",
-      "amount": 12000
-    },
-    {
-      "type": "total",
-      "amount": 132000
-    }
-  ]
-}
-```
-
 #### Payment Timing & Terms (`dev.ucp.common.payment.terms`)
 
 * **Authoritative Stay Liability (`total`)**: In accordance with the core `totals.json`
@@ -327,7 +285,7 @@ payment agreement:
 * **Immediate Card Payments**: For immediate charges or upfront card guarantees,
   `payment.instruments` is populated with the collected instrument data.
 * **Payment Terms Confirmation**: Complete confirms the already-selected payment term;
-  it does **not** transmit finalized terms. `selected_term_id` is intentionally omitted on
+  it does not transmit finalized terms. `selected_term_id` is intentionally omitted on
   Complete because term selection occurs through Update (`update_booking_session`)
   which can change pricing and derived state before the session reaches `ready_for_complete`.
 * **No Instrument Required**: When no instrument is needed (e.g., deferred or pay-at-property reservations
@@ -478,8 +436,6 @@ Businesses **MUST** provide `continue_url` when returning `status` =
   `ready_for_complete` without an identified lead **MUST NOT** call Complete
   Booking Session, and **SHOULD** correct the session via Update Booking Session
   or escalate via `continue_url` if available.
-* **SHOULD** send `expected_totals` when booking originates from an offer with known pricing,
-  so the Business can perform price matching and offer reconciliation.
 * **MUST** generate unique, stable, session-scoped string identifiers in the Platform
   namespace for each entry in the root `guests[]` array (e.g., `"gst_01"`, `"gst_02"`).
 * **MUST** ensure every `guest_assignments[].guest_id` references a valid `id`
@@ -487,6 +443,14 @@ Businesses **MUST** provide `continue_url` when returning `status` =
 * **SHOULD NOT** send `guests[]` personal identity fields beyond `id` before the
   booking reaches `ready_for_complete`, and **SHOULD** send only the fields the
   business requests via `messages[]`.
+* **SHOULD** discover accepted guest loyalty programs from Business profile
+  capability config at
+  `ucp.capabilities["dev.ucp.lodging.booking"][].config.guest_loyalty.accepted_programs[]`
+  before sending `guests[].loyalty_memberships[]`.
+* When the booking capability config omits
+  `guest_loyalty.accepted_programs[]`, Platform **SHOULD** treat loyalty
+  capture support as unspecified and **SHOULD NOT** send
+  `guests[].loyalty_memberships[]`.
 * **MAY** engage an agent to facilitate the booking session (e.g. select stay,
   dates, collect guest information). However, the agent must hand over
   the booking session to a trusted and deterministic UI for the user to review
@@ -527,6 +491,16 @@ Businesses **MUST** provide `continue_url` when returning `status` =
     * For each entry in `child_age_ranges[]` with a `limit`, the number of children whose ages fall in that bracket **MUST NOT** exceed `limit`.
 * **MUST** send a confirmation email after the booking has been completed when a
   valid email address is available in `booker` or primary guest details.
+* **SHOULD** publish loyalty program discovery metadata in profile capability
+  config at
+  `ucp.capabilities["dev.ucp.lodging.booking"][].config.guest_loyalty.accepted_programs[]`
+  whenever guest loyalty membership capture is supported.
+* **MAY** validate `guests[].loyalty_memberships[]` and return a
+  targeted error or warning in `messages[]` when a membership is invalid
+  or unsupported.
+* **SHOULD** ignore that membership entry and **SHOULD** return a targeted warning in `messages[]` so the
+  Platform can inform the buyer if the Platform sends a `loyalty_memberships[].program` value that is not
+  present in `accepted_programs[]`, the Business **SHOULD**   
 * **SHOULD** provide accurate error and warning messages.
 * Logic handling the booking sessions **MUST** be deterministic.
 * **MUST** provide `continue_url` when returning `status` = `requires_escalation`.
@@ -672,7 +646,7 @@ property-collected charges and flexible payment terms integration.
             }
           ]
         }
-      ],
+      },
       "totals": [
         {
           "type": "subtotal",
@@ -833,7 +807,7 @@ property-collected charges and flexible payment terms integration.
             }
           ]
         }
-      ],
+      },
       "totals": [
         {
           "type": "subtotal",
@@ -910,6 +884,69 @@ property-collected charges and flexible payment terms integration.
       }
     }
     ```
+
+### Non-gating Guest Membership Examples
+
+
+#### Non-gating guest membership capture example
+
+The Platform first discovers accepted programs from profile config, then sends
+guest membership identifiers using those exact `program` keys.
+
+Profile discovery response fragment:
+
+```json
+{
+  "ucp": {
+    "capabilities": {
+      "dev.ucp.lodging.booking": [
+        {
+          "config": {
+            "guest_loyalty": {
+              "accepted_programs": [
+                {
+                  "program": "com.example.hotel.loyalty",
+                  "name": "Example Hotel Rewards",
+                  "role": "primary"
+                },
+                {
+                  "program": "com.example.partner.loyalty",
+                  "name": "Example Partner Club",
+                  "role": "secondary"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+Update Booking Session request fragment:
+
+```json
+{
+  "guests": [
+    {
+      "id": "gst_01",
+      "loyalty_memberships": [
+        {
+          "program": "com.example.hotel.loyalty",
+          "member_id": "EHR-12345678"
+        },
+        {
+          "program": "com.example.partner.loyalty",
+          "member_id": "EPC-998877"
+        }
+      ]
+    }
+  ]
+}
+```
+
+
 
 ## Entities
 

@@ -8,6 +8,32 @@
   "required": [
     "id"
   ],
+  "$defs": {
+    "loyalty_membership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "program",
+        "member_id"
+      ],
+      "properties": {
+        "program": {
+          "type": "string",
+          "description": "Reverse-domain identifier for the loyalty program.",
+          "pattern": "^[a-z0-9]+(\\.[a-z0-9-]+)+$",
+          "examples": [
+            "com.example.hotel.loyalty"
+          ]
+        },
+        "member_id": {
+          "type": "string",
+          "description": "Buyer-provided membership identifier for this loyalty program.",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    }
+  },
   "properties": {
     "id": {
       "type": "string",
@@ -33,6 +59,14 @@
       "type": "integer",
       "description": "Age of the guest, used to enforce any age-restriction for check-in and accommodation occupancy.",
       "minimum": 0
+    },
+    "loyalty_memberships": {
+      "type": "array",
+      "description": "Optional list of loyalty memberships associated with this guest.  ",
+      "maxItems": 5,
+      "items": {
+        "$ref": "#/$defs/loyalty_membership"
+      }
     }
   }
 }

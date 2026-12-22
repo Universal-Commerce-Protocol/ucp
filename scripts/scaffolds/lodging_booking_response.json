@@ -55,6 +55,12 @@
         "start_date": "2026-01-01",
         "end_date": "2026-01-05"
       },
+      "guest_assignments": [
+        {
+          "guest_id": "gst_scaffold",
+          "role": "primary"
+        }
+      ],
       "totals": [
         {
           "type": "subtotal",
@@ -63,6 +69,19 @@
         {
           "type": "total",
           "amount": 1000
+        }
+      ]
+    }
+  ],
+  "guests": [
+    {
+      "id": "gst_scaffold",
+      "first_name": "Scaffold",
+      "last_name": "Guest",
+      "loyalty_memberships": [
+        {
+          "program": "com.example.hotel.loyalty",
+          "member_id": "SCF12345"
         }
       ]
     }

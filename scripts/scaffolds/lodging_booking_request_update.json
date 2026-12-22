@@ -31,7 +31,13 @@
     {
       "id": "gst_scaffold",
       "first_name": "Scaffold",
-      "last_name": "Guest"
+      "last_name": "Guest",
+      "loyalty_memberships": [
+        {
+          "program": "com.example.hotel.loyalty",
+          "member_id": "SCF12345"
+        }
+      ]
     }
   ]
 }
