@@ -869,6 +869,13 @@ disclosure with the escalation mechanisms described in the
 [Checkout Status Lifecycle](#checkout-status-lifecycle) to ensure the
 appropriate buyer input is obtained.
 
+When the [Buyer Consent extension](../extensions/buyer-consent.md#policy-agreements)
+is active, a consent purpose can use a published policy's `type` as its key to
+record explicit buyer agreement. A required agreement keeps checkout
+`incomplete` with a `recoverable` error until the buyer agrees. Previously
+captured agreement need not be resent on completion. Escalation via
+`continue_url` is the fallback when the platform cannot collect the agreement.
+
 #### Jurisdiction and Applicability
 
 It is the business's responsibility to determine which disclosures apply
