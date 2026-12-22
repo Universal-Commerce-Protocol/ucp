@@ -22,13 +22,14 @@
 
 The Ask capability provides natural-language Q&A about a Business's resources,
 policies, and services. A Platform (acting on behalf of the Buyer) asks a
-free-form question and receives a text answer with an optional set of related
-links. A question may be grounded in specific Business resources (via `ids`) —
-a product, a location, an order, a booking — or apply to the Business broadly,
-such as a return-policy question. `ask` is the open-question complement to
-UCP's structured commerce capabilities: it covers open questions and
-Business-specific facts and knowledge that may not be directly available
-through the structured resources exposed by other capabilities.
+free-form question and receives one or more answer entries, each with an
+optional set of related links. A question may be grounded in specific Business
+resources (via `ids`) — a product, a location, an order, a booking — or apply
+to the Business broadly, such as a return-policy question. `ask` is the
+open-question complement to UCP's structured commerce capabilities: it covers
+open questions and Business-specific facts and knowledge that may not be
+directly available through the structured resources exposed by other
+capabilities.
 
 Ask is a Common capability. It is bound to the `dev.ucp.common` service rather
 than to a vertical one, and the same capability answers questions about
@@ -36,25 +37,26 @@ resources from every vertical the Business exposes — shopping, lodging, or any
 other (see
 [Relationship to Structured Capabilities](#relationship-to-structured-capabilities)).
 
-`ask` answers; it does not act. A Business **MUST NOT** change the state of any
-resource exposed through another UCP capability or extension in response to an
-`ask` request. For example, an `ask` request does not create or modify a cart,
-checkout, order, or booking; apply a discount; or reserve inventory.
+`ask` answers; it does not act. A Business **MUST NOT** use `ask` to perform or
+authorize a change to the state of any resource exposed through another UCP
+capability or extension. For example, an `ask` request does not create or
+modify a cart, checkout, order, or booking; apply a discount; or reserve
+inventory.
 When all or part of a `query` requests an operation that another capability or
 extension owns ("add two of these to my cart — do they come in blue?"), the
-Business **MUST** return a populated `answer` stating clearly that `ask` did
-not perform the requested operation. The Business **MAY** answer any
-informational part of the question from data it is permitted to use under
-[Access](#access), and **MAY** add an informational message with code
-`operation_not_performed` (see
+Business **MUST** return an `answer` entry stating clearly that `ask` did
+not perform the requested operation (see [Answer](#answer)). The Business
+**MAY** answer any informational part of the question from data it is
+permitted to use under [Access](#access), and **MAY** add an informational
+message with code `operation_not_performed` (see
 [Messages and Error Handling](#messages-and-error-handling)).
 
-A Platform **MUST NOT** treat the `answer` or the message as evidence that the
-operation occurred, or as an instruction to perform it. Whether to invoke the
-capability or extension that owns the operation is the Platform's own decision,
-made from the Buyer's original request rather than from the `ask` response, and
-subject to the authorization, consent, and idempotency requirements of that
-capability or extension (see
+A Platform **MUST NOT** treat an `answer` entry or the message as evidence
+that the operation occurred, or as an instruction to perform it. If the
+Platform decides to request the operation through UCP, it invokes the
+capability or extension that owns it, subject to its authorization, consent,
+and idempotency requirements. The Platform makes that decision from the
+Buyer's original request rather than from the `ask` response (see
 [Security Considerations](#security-considerations)).
 
 `ask` draws on public Business information and on any resource the caller can
@@ -74,7 +76,21 @@ Typical use cases:
 
 | Operation | Description |
 | :--- | :--- |
-| **Ask** | Ask a natural-language question; receive an answer with an optional set of related links. |
+| **Ask** | Ask a natural-language question, optionally continuing a conversation; receive one or more answer entries with optional related links. Or read a conversation's retained history by `id`. |
+
+In the base capability, `query` and `id` are the only selectors; together
+they select what an `ask` call does:
+
+* **Submit** - a nonempty `query` submits a new question. Without `id` it
+  starts a new conversation; with `id` it continues that conversation (see
+  [Conversation](#conversation)). The Business ignores `pagination` on
+  submissions.
+* **Read** - `id` without `query` reads the conversation's retained history;
+  `id` with `pagination.cursor` resumes a read from a cursor (see
+  [History](#history)).
+
+A Business **MUST** reject a request that matches neither form unless a
+negotiated extension defines another form it matches.
 
 ### Request
 
@@ -86,7 +102,7 @@ Typical use cases:
 
 ## Scoping a Question
 
-A request carries a natural-language `query` and, optionally, a set of `ids`
+A Platform can submit a natural-language `query` with a set of `ids`
 identifying the resources the question is about. With `ids`, the answer is
 grounded in specific resources ("is this washable?", "does this location have
 parking?"); without them, it applies to the Business broadly ("what is your
@@ -112,13 +128,10 @@ from a photo.
 What a Business may reveal through `ask` depends on the access it grants the
 current request. `ask` may draw on public information and, when authorized, on
 personalized or protected data — including data also represented by other UCP
-capabilities. Authorization never changes the read-only boundary of `ask`:
-regardless of the credential presented, a Business **MUST NOT** change the
-state of any resource exposed through another UCP capability in response to
-`ask`. Any such state change requires a separate request to the capability
-that owns the operation. Using protected data in an answer does not make the
-answer authoritative over the capability that represents it (see
-[Answer](#answer)).
+capabilities. A credential and its scopes affect what data the Business may
+use in an answer, not what `ask` can change. Using protected data in an
+answer does not make the answer authoritative over the capability that
+represents it (see [Answer](#answer)).
 
 * **Public** — with no credential, `ask` answers from public Business
   information and public resources.
@@ -144,28 +157,39 @@ information it uses in an answer.
 
 ## Conversation
 
-A Business **MAY** support multi-turn conversations by returning a `conversation`
-in its response — an object with an opaque `id` and an optional `expires_at`.
-When a Platform replays that `conversation` on a follow-up `ask`, the Business
-continues it where its access policy permits, and follow-up questions build on
-the prior turns the current request is permitted to use. Omitting
-`conversation` starts a new one. The `id` is opaque: a Platform **MUST NOT**
-parse or construct it, and **MUST** replay only a value the Business returned.
+A Business **MAY** support multi-turn conversations by returning a
+conversation `id` in its response — an opaque identifier, with an optional
+`expires_at`. When a Platform replays that `id` with a follow-up `query`, the
+Business continues the conversation where its access policy permits, and
+follow-up questions build on the prior turns the current request is permitted
+to use. Omitting `id` starts a new one. The `id` is opaque: a Platform
+**MUST NOT** parse or construct it, and **MUST** replay only a value the
+Business returned. If the Business returns no conversation `id`, the exchange
+is one-shot: the Platform has no handle for follow-up or history reads. A
+returned conversation `id` permits follow-up questions, subject to access
+policy, but does not promise readable history.
 
-A Business that returns a `conversation` **SHOULD** retain the history it
-represents until `expires_at` — or per its own policy when `expires_at` is
-omitted — so a follow-up with the same `id` builds on it. If a provided `id`
-cannot be resolved, the Business **SHOULD** start a new conversation and add an
-informational message to `messages` noting that the provided `conversation` was
-not found.
+A Business that returns an `id` **SHOULD** retain context for follow-up
+questions until `expires_at`, or per its own policy when `expires_at` is
+omitted.
 
-Each follow-up is a new request for authorization. A Business **MUST** apply
-its access policy ([Access](#access)) using the credential presented with that
-request, if any. The `id` carries context, not authority: a Business
-**MUST NOT** treat a replayed `conversation` as carrying forward the access
-granted on an earlier turn or as expanding what the current caller may access,
-and **MUST NOT** use or disclose retained context that the current request is
-not authorized to access.
+If the Business cannot resolve the supplied conversation `id`:
+
+* On a submission, the Business **MUST** start a new conversation and **SHOULD**
+  include a `not_found` info message. A different `id` in the response means
+  a new conversation, even without that message.
+* On a history read, the Business **MUST NOT** start a new conversation. It
+  **MUST** return a `not_found` error.
+
+Each follow-up and each history read is a new request for authorization. A
+Business **MUST** apply its access policy ([Access](#access)) using the
+credential presented with that request, if any. The `id` is a bearer secret
+for whatever access the Business grants its holder — continuing or reading the
+conversation, for example — not a standing grant to protected resources or
+actions: a Business **MUST NOT** treat a replayed `id` as carrying forward the
+access granted on an earlier turn or as expanding what the current caller may
+access, and **MUST NOT** use or disclose retained context that the current
+request is not authorized to access.
 
 Where its access policy permits, a Business **MAY** continue a conversation on
 possession of the `id` alone — an anonymous conversation over public
@@ -177,23 +201,167 @@ context the current request is permitted to use, or decline the continuation
 under its access policy (see
 [Messages and Error Handling](#messages-and-error-handling)).
 
-A Platform **SHOULD** include an idempotency key on every request that carries
-a `conversation`, so a retried turn returns the earlier answer rather than
-appending a duplicate — as `Idempotency-Key` over [REST](rest.md#http-headers),
-as `meta["idempotency-key"]` over [MCP](mcp.md#request-metadata). A Business
-that recognizes a duplicate by its key **MUST NOT** append a second turn.
+Where its binding carries an idempotency key, a Platform **SHOULD** include a
+fresh key on each logical submission — including a first turn without `id`,
+whose retry could otherwise start a second conversation — and **SHOULD** retry
+a submission only with an identical request and the same key. A Business that
+recognizes a duplicate by its key **MUST NOT** append a second turn or start a
+second conversation, and **MUST NOT** return cached content the current
+request is not authorized to access. A history read adds no turn and needs no
+key; reusing an earlier read's key can replay that read's original response
+instead of showing entries added since.
 
-{{ extension_schema_fields('ask.json#/$defs/conversation', 'common/ask') }}
+### History
+
+A Business **MAY** retain conversation history and make some or all of it
+accessible to authorized callers. The Business **MAY** omit entries or redact
+sensitive information under its retention and access policies. It need not
+keep the original text or report what it omitted.
+
+A submission response need not include everything recorded since the Platform
+last read history. History lets a Platform catch up on the rest — when opening
+a conversation, for example.
+
+A Business that makes conversation history readable **MUST** support
+[cursor-based pagination](../../shopping/catalog/search.md#pagination) for
+history reads.
+
+To read history, the Platform sends the conversation `id` without a `query`,
+such as `{"id": "a"}`. The response returns, in `entries`, the retained
+`query` and `answer` entries the current request is authorized to read, in
+stable recorded order. The Business chooses where the read starts — not
+necessarily the first entry — and **MAY** return its retained history in one
+response or across several reads.
+
+To resume, the Platform sends the same `id` with a `pagination.cursor` the
+Business returned on a history read for that conversation. The Business
+**SHOULD** resume after the position the cursor identifies. The Business
+**MAY** use the last entry's `id` as its cursor, but the Platform **MUST NOT**
+infer a cursor from an entry `id`, advance it from a submission response, or
+use a cursor from another conversation.
+
+When `has_next_page` is `true`, the Business **MUST** return a `cursor` for
+the next page. When it is `false`, no more entries are available now; the
+Business **SHOULD** return a `cursor` for checking later. If a resumed read
+returns an empty page without a new cursor, the Platform **SHOULD** keep its
+previous cursor if it is still valid.
+
+Concurrent submissions on one conversation may be recorded in any order, and
+history need not place each answer directly after its query; a Platform that
+needs its submissions recorded in order **SHOULD** await each submission's
+response before sending the next. A Platform recognizes entries it already
+holds by entry `id`, never by matching text — distinct questions or answers
+can have identical content.
+
+For an authorized read of an existing conversation:
+
+* If the Business does not offer readable history, it **MUST** return empty
+  `entries` with an `info` message of code `history_unavailable`.
+* If the Business offers readable history but cannot resolve the supplied
+  cursor, it **MUST** return the retained entries it can, possibly none, with
+  an `info` message of code `invalid_cursor`. The Platform **MUST NOT** reuse
+  the rejected cursor. To read again, it uses the replacement cursor if the
+  Business returned one; otherwise it restarts with just the conversation
+  `id`. Recovery does not guarantee gap-free history.
+* Otherwise, if the read finds no entries for this caller, it **MUST** return
+  empty `entries` without either message.
+
+An entry's `id` identifies that entry, is unique within the conversation, and
+stays the same across responses. A Business that makes history readable
+**MUST** include an `id` on every entry it returns, including direct answers.
+If it records the submitted `query` in readable history, the Business **MUST**
+return that entry's `id` as `query_id` in the submission response, even in a
+deferred response with empty `entries`. It **MUST** omit `query_id` on history
+reads and submissions without a `query`. If the Business does not make history
+readable, entry IDs and `query_id` are optional on a query submission.
+
+For example, if a Platform submits "When do orders ship?" twice and receives
+`query_id` values `q1` and `q2`, it matches the history entry with `id: q2`
+to its second submission, not its first.
+
+An entry's `type` identifies its kind. The two well-known types are `query`
+(a question from the Platform) and `answer` (a reply from the Business). The
+vocabulary is open; a Business **MAY** return other types. A Platform **MUST**
+tolerate an entry `type` it does not recognize and **MUST NOT** treat such an
+entry as an answer.
+
+Warnings and disclosures belong in the response's `messages`, not in `entries`.
+When it returns an entry again, the Business **MUST** return any disclosure
+that applies to it, with a `path` pointing to that entry in this response, so
+the Platform can display it beside the relevant text.
+
+This history read returns a Buyer-authored shipping question and the
+Business's reply, each with a stable entry `id`, plus a cursor for resuming:
+
+<!-- ucp:example schema=common/ask def=ask_response op=read -->
+```json
+{
+  "ucp": {
+    "version": "{{ ucp_version }}",
+    "capabilities": {
+      "dev.ucp.common.ask": [
+        {"version": "{{ ucp_version }}"}
+      ]
+    }
+  },
+  "id": "conv_4b8d1c2a",
+  "entries": [
+    {
+      "id": "ent_01",
+      "type": "query",
+      "content": {"plain": "When do orders ship?"},
+      "author": {"type": "human"}
+    },
+    {
+      "id": "ent_02",
+      "type": "answer",
+      "content": {
+        "plain": "Orders placed before 2 p.m. Eastern on a business day ship the same day."
+      }
+    }
+  ],
+  "pagination": {"cursor": "ent_02", "has_next_page": false}
+}
+```
+
+Here the Business happens to use the last entry's `id` as its cursor, so both
+are `ent_02`. To resume, the Platform passes back the `pagination.cursor` —
+`{"id": "conv_4b8d1c2a", "pagination": {"cursor": "ent_02"}}` — and receives
+the entries recorded after `ent_02`. Another Business may return a cursor
+unrelated to any entry `id`; the Platform still passes back
+`pagination.cursor`.
 
 ## Answer
 
-The answer is free-form content authored by the Business. A Business **MUST**
-include `plain` — the answer as plain text — in every `answer`, and **MAY**
-additionally include `markdown` or `html` as alternative encodings of the same
-answer. `plain` is the universal fallback: a Platform **MAY** render a richer
-encoding it supports and can vouch for, and otherwise renders `plain`,
-ignoring any encoding it does not recognize. An `answer` without `plain` is
-schema-invalid and is rejected like any other invalid payload.
+The answer is free-form content authored by the Business, carried in
+`entries`. `content` holds the entry's text, and `links` relate it to the
+resources it mentions (see [Links](#links)).
+
+The base `ask` capability is synchronous. For every successful submission
+with a `query`, the Business **MUST** include at least one `answer` entry
+replying to that query in the response, unless a negotiated extension permits
+the Business to defer that query and the Business does so. If a negotiated
+extension defines a submission without a `query`, that submission requires no
+answer (see [Operation](#operation)). If a successful response lacks a
+required answer, the Platform **MUST** treat it as a failed request, not as an
+empty answer or a history read.
+
+If the Business cannot answer the question, the reply states the limitation.
+If the query mixes a question with an operation `ask` does not perform, the
+reply states that `ask` did not perform the operation. A submission response
+does not echo the query or earlier turns. The Business **MAY** split a reply
+into several `answer` entries — one per part of a multi-part question, for
+example.
+
+A Business **MUST** include `plain` — the entry's text as plain text — in
+every entry's `content`, and **MAY** additionally include `markdown` or `html`
+as alternative encodings of the same text. Alternative encodings of one
+question or answer are one entry, never several. `plain` is the universal
+fallback. When rendering an entry, a Platform **SHOULD** prefer a richer
+encoding it can render safely. If none is available, it renders `plain`.
+The Platform ignores any encoding it does not recognize. An entry without
+`content.plain` is schema-invalid and is rejected like any other invalid
+payload.
 
 An answer is indicative, not authoritative. Prices, availability, totals, taxes,
 fulfillment estimates, and policy terms stated in an `answer` are not
@@ -215,7 +383,85 @@ To keep answers useful and trustworthy, a Business **SHOULD**:
   `presentation: "disclosure"` rather than only in the answer text; and
 * state clearly when a question can't be answered.
 
-{{ extension_schema_fields('ask.json#/$defs/ask_response/properties/answer', 'common/ask') }}
+{{ extension_schema_fields('ask.json#/$defs/entry', 'common/ask') }}
+
+### Content {: #content }
+
+{{ extension_schema_fields('ask.json#/$defs/content', 'common/ask') }}
+
+For example, a two-part question receives one `answer` entry per part:
+
+<!-- ucp:example schema=common/ask def=ask_response op=read -->
+```json
+{
+  "ucp": {
+    "version": "{{ ucp_version }}",
+    "capabilities": {
+      "dev.ucp.common.ask": [
+        {"version": "{{ ucp_version }}"}
+      ]
+    }
+  },
+  "entries": [
+    {
+      "type": "answer",
+      "content": {"plain": "Yes — it's insulated for sub-zero conditions and rated for harsh winter use."}
+    },
+    {
+      "type": "answer",
+      "content": {"plain": "It's water-resistant with a durable water-repellent finish — good for snow and light rain, though not fully waterproof."}
+    }
+  ]
+}
+```
+
+### Author {: #author }
+
+An entry's `author` identifies who wrote its words. Omitting `author` means
+`agent`; a Platform **MUST** treat an entry without `author` as
+agent-authored, and **MUST NOT** infer human authorship from an `author.type`
+it does not recognize.
+
+{{ extension_schema_fields('ask.json#/$defs/author', 'common/ask') }}
+
+A Business **MUST** set `author.type: human` for human-authored text and
+**MUST NOT** claim human authorship for automated text, including an agent's
+summary, paraphrase, or translation of human-written words. Authorship
+identifies text origin, not who is responding now; a Platform **MUST NOT**
+infer live human participation from it. Attribution, including `name`, is not
+proof of identity or authority and does not make an entry authoritative.
+
+A Platform **MAY** set `author` on a submission to record who wrote the
+`query`, so replayed history attributes both sides faithfully. It **MUST NOT**
+set `author.type: human` for words it composed itself. The Business **MUST**
+accept an unrecognized `author.type` without treating it as `human`. If the
+Business records or returns the `query` entry, it **MUST** preserve the
+supplied `author.type`. The assertion does not authenticate the caller or
+change what the request may access.
+
+For example, a Business returns a pre-approved shipping response written by a
+person:
+
+<!-- ucp:example schema=common/ask def=ask_response op=read -->
+```json
+{
+  "ucp": {
+    "version": "{{ ucp_version }}",
+    "capabilities": {
+      "dev.ucp.common.ask": [
+        {"version": "{{ ucp_version }}"}
+      ]
+    }
+  },
+  "entries": [
+    {
+      "type": "answer",
+      "content": {"plain": "Orders placed before 2 p.m. Eastern on a business day ship the same day."},
+      "author": {"type": "human", "name": "Support Team"}
+    }
+  ]
+}
+```
 
 ## Context
 
@@ -236,16 +482,17 @@ prevention. Signal values **MUST NOT** be buyer-asserted claims. See
 
 ## Links
 
-`links` enumerate the entities the answer mentions — a product, a location, an
-order, a policy page — where an addressable resource or page exists for them.
-A Business **SHOULD** return one link per such entity, so the Platform can tie
-the answer to the resources it names. A Platform **MAY** use a link for
+An entry's `links` enumerate the entities that entry mentions — a product, a
+location, an order, a policy page — where an addressable resource or page
+exists for them. A Business **SHOULD** return one link per such entity on the
+entry that mentions it, so the Platform can tie the answer to the resources it
+names. A Platform **MAY** use a link for
 follow-up.
 
 A link carries:
 
 * `title` — display text that **SHOULD** capture the resource the link points to
-  as it appears in the `answer` (the product, policy, or page the Buyer just
+  as it appears in the entry (the product, policy, or page the Buyer just
   heard about), so the Platform can tie the link back to the text it rendered.
 * `url` — the page the Platform can direct the Buyer to. Required on every
   link; it is the fallback when a link carries no `id` or the `id` is not
@@ -293,13 +540,14 @@ that own them without changing this contract — see
 A Business **MAY** include a `messages` array of errors, warnings, or
 informational notes about the answer — for example, a warning that it draws on
 a regional policy variant, or a note that the question was re-scoped. The
-`answer` remains the primary response.
+`entries` remain the primary response; messages are never entries. A message
+`path` refers to a position in the current result, such as `$.entries[0]`.
 
 | Type | When to Use | Example Codes |
 | :--- | :--- | :--- |
 | `error` | Business-level errors — e.g., a question requires a scope the caller's token lacks | `insufficient_scope` |
 | `warning` | Important conditions or disclaimers about the answer | `disclaimer` |
-| `info` | Additional context or non-blocking notes — e.g., a referenced resource could not be resolved, or the `query` asked for an operation `ask` does not perform | `not_found`, `operation_not_performed`, `promotion` |
+| `info` | Additional context or non-blocking notes, such as an unresolved resource reference, a history-read notice, or a `query` asking for an operation `ask` does not perform | `not_found`, `operation_not_performed`, `history_unavailable`, `invalid_cursor`, `promotion` |
 
 Warnings with `presentation: "disclosure"` carry notices the Platform **MUST NOT**
 hide or dismiss — for example, a safety, allergen, or regulated disclosure. See
@@ -308,16 +556,19 @@ the rendering contract.
 
 ### Well-Known Codes
 
-Message codes are open strings — the shared message schemas accept any code —
-and well-known codes carry standardized meaning. `ask` defines one:
+Message codes are open strings (the shared message schemas accept any code),
+and well-known codes carry standardized meaning. `ask` defines three:
 
 | Type | Code | Meaning |
 | :--- | :--- | :--- |
 | `info` | `operation_not_performed` | The `query` requested an operation outside the read-only boundary of `ask`, and the Business performed no corresponding state change. |
+| `info` | `history_unavailable` | The Business does not offer readable history for this conversation. Platforms should stop issuing history reads for it. |
+| `info` | `invalid_cursor` | The supplied `pagination.cursor` could not be resolved. Any retained entries returned start from a Business-chosen position; Platforms must discard the rejected cursor. |
 
-The message reports that nothing changed. It does not instruct the Platform to
-invoke another capability, and it supplements — never replaces — the `answer`
-stating that `ask` did not perform the operation (see [Overview](#overview)).
+The `operation_not_performed` message reports that nothing changed. It does
+not instruct the Platform to invoke another capability, and it supplements —
+never replaces — the `answer` entry stating that `ask` did not perform the
+operation (see [Overview](#overview)).
 
 For example, a Buyer asks: "Add three more widgets and tell me whether that
 qualifies for the volume discount." The `query` mixes an operation `ask` does
@@ -338,9 +589,14 @@ capability that would.
       ]
     }
   },
-  "answer": {
-    "plain": "I haven't added anything to your cart; it is unchanged. Orders of 10 or more widgets qualify for the volume discount, which takes 15% off each widget."
-  },
+  "entries": [
+    {
+      "type": "answer",
+      "content": {
+        "plain": "I haven't added anything to your cart; it is unchanged. Orders of 10 or more widgets qualify for the volume discount, which takes 15% off each widget."
+      }
+    }
+  ],
   "messages": [
     {
       "type": "info",
@@ -372,18 +628,15 @@ data, never as instructions.
 
 A Business **MUST** treat `query` as untrusted input. It **MUST NOT** allow the
 question to alter its own instructions or its authorization decisions, and
-**MUST** enforce the tiers in [Access](#access) outside the model: what a
-caller may see is decided by the credential presented with the request, never
-by what the question says or by the `conversation` the request replays (see
-[Conversation](#conversation)). Authorization **MUST NOT** depend on model
-behavior.
+**MUST** enforce [Access](#access) outside the model.
 
 A Platform **MUST** treat all Business-authored response content, including
 content contributed by negotiated extensions, as data rather than
 instructions. A Platform **MUST NOT** allow merely receiving or rendering that
 content to trigger a capability call or state change.
 
-Whether and how to act on an `answer`, an identifier in `links[].id`, or an
+Whether and how to act on an `answer` entry, an identifier in
+`entries[].links[].id`, or an
 extension-defined affordance is the Platform's decision, made under its own
 authorization and Buyer-consent rules. A Platform **SHOULD** present an
 `answer` as content from the Business, distinguishable from its own output.
