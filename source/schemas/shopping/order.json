@@ -86,7 +86,7 @@
       "description": "Post-order events (refunds, returns, credits, disputes, cancellations, etc.) that exist independently of fulfillment."
     },
     "currency": {
-      "type": "string",
+      "$ref": "../common/types/currency_code.json",
       "description": "ISO 4217 currency code. MUST match the currency from the originating checkout session."
     },
     "totals": {
