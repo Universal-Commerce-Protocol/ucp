@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/lodging/types/loyalty_program.json",
+  "title": "Loyalty Program",
+  "description": "Business-declared metadata for a single loyalty program.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "program"
+  ],
+  "properties": {
+    "program": {
+      "type": "string",
+      "description": "Reverse-domain identifier for an accepted loyalty program.",
+      "pattern": "^[a-z0-9]+(\\.[a-z0-9-]+)+$",
+      "examples": [
+        "com.example.hotel.loyalty"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable program name to display in the platform UI.",
+      "minLength": 1,
+      "maxLength": 120,
+      "examples": [
+        "Example Hotel Rewards"
+      ]
+    },
+    "role": {
+      "type": "string",
+      "description": "Role of this program in the accepted set. Well-known values: `primary` (default program a Platform SHOULD prioritize when multiple accepted programs are eligible), `secondary` (additional supported program). Businesses MAY send additional values; a Platform MUST treat any value it does not recognize as `secondary`."
+    }
+  }
+}

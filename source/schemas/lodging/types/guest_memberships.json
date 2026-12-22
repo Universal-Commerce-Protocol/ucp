@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/lodging/types/guest_memberships.json",
+  "title": "Guest Memberships",
+  "description": "List of memberships associated with a guest(primary).",
+  "type": "array",
+  "maxItems": 5,
+  "items": {
+    "$ref": "guest_membership.json"
+  }
+}

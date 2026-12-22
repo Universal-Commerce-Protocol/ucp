@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/lodging/types/guest_membership.json",
+  "title": "Guest Membership",
+  "description": "Guest membership details for a loyalty program.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "program",
+    "member_id"
+  ],
+  "properties": {
+    "program": {
+      "type": "string",
+      "description": "Reverse-domain identifier for the loyalty program.",
+      "pattern": "^[a-z0-9]+(\\.[a-z0-9-]+)+$",
+      "examples": [
+        "com.example.hotel.loyalty"
+      ]
+    },
+    "member_id": {
+      "type": "string",
+      "description": "Buyer-provided membership identifier for this loyalty program. Can be a number or email address. Businesses MAY apply additional validation rules for their accepted programs.",
+      "minLength": 1,
+      "maxLength": 64
+    }
+  }
+}

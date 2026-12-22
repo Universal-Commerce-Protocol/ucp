@@ -123,6 +123,7 @@ Booking follows a progressive session lifecycle:
       binding cancellation terms (`policies[]`). A confirmed reservation is not created
       until the session is finalized via Complete Booking Session.
 
+
 ### Pricing Scope
 
 Lodging reservations follow strict all-in pricing rules to comply with consumer protection regulations
@@ -272,6 +273,7 @@ The following snippets illustrate how `totals[]` is structured alongside payment
 
 ### Payments
 
+
 Payment handlers are discovered from the business's UCP profile at
 `/.well-known/ucp`. The handlers define the processing specifications for
 collecting payment instruments (e.g., Google Pay, Shop Pay). When the user
@@ -291,6 +293,13 @@ payment agreement:
 * **No Instrument Required**: When no instrument is needed (e.g., deferred or pay-at-property reservations
   requiring no upfront card guarantee), an empty payment object (`payment: {}`) validates
   the completion requirement.
+
+### Member Identification
+
+`guests[].memberships[]` and [Identity Linking](../../common/identity-linking/index.md)
+are mutually exclusive identification paths. When Identity Linking is in use for the booking session, any
+`guests[].memberships[]` values sent by the Platform do not apply and **MUST** be
+ignored by the Business.
 
 ### Booking Status Lifecycle
 
@@ -445,12 +454,12 @@ Businesses **MUST** provide `continue_url` when returning `status` =
   business requests via `messages[]`.
 * **SHOULD** discover accepted guest loyalty programs from Business profile
   capability config at
-  `ucp.capabilities["dev.ucp.lodging.booking"][].config.guest_loyalty.accepted_programs[]`
-  before sending `guests[].loyalty_memberships[]`.
+  `ucp.capabilities["dev.ucp.lodging.booking"][].config.loyalty_programs[]`
+  before sending `guests[].memberships[]`.
 * When the booking capability config omits
-  `guest_loyalty.accepted_programs[]`, Platform **SHOULD** treat loyalty
+  `loyalty_programs[]`, Platform **SHOULD** treat loyalty
   capture support as unspecified and **SHOULD NOT** send
-  `guests[].loyalty_memberships[]`.
+  `guests[].memberships[]`.
 * **MAY** engage an agent to facilitate the booking session (e.g. select stay,
   dates, collect guest information). However, the agent must hand over
   the booking session to a trusted and deterministic UI for the user to review
@@ -493,14 +502,15 @@ Businesses **MUST** provide `continue_url` when returning `status` =
   valid email address is available in `booker` or primary guest details.
 * **SHOULD** publish loyalty program discovery metadata in profile capability
   config at
-  `ucp.capabilities["dev.ucp.lodging.booking"][].config.guest_loyalty.accepted_programs[]`
+  `ucp.capabilities["dev.ucp.lodging.booking"][].config.loyalty_programs[]`
   whenever guest loyalty membership capture is supported.
-* **MAY** validate `guests[].loyalty_memberships[]` and return a
+* **MAY** validate `guests[].memberships[]` and return a
   targeted error or warning in `messages[]` when a membership is invalid
   or unsupported.
-* **SHOULD** ignore that membership entry and **SHOULD** return a targeted warning in `messages[]` so the
-  Platform can inform the buyer if the Platform sends a `loyalty_memberships[].program` value that is not
-  present in `accepted_programs[]`, the Business **SHOULD**   
+* If the Platform sends a `memberships[].program` value that is not present in
+  `config.loyalty_programs[].program`, the Business **SHOULD**
+  ignore that membership entry and **SHOULD** return a targeted warning in
+  `messages[]` so the Platform can inform the buyer.
 * **SHOULD** provide accurate error and warning messages.
 * Logic handling the booking sessions **MUST** be deterministic.
 * **MUST** provide `continue_url` when returning `status` = `requires_escalation`.
@@ -902,8 +912,7 @@ Profile discovery response fragment:
       "dev.ucp.lodging.booking": [
         {
           "config": {
-            "guest_loyalty": {
-              "accepted_programs": [
+            "loyalty_programs": [
                 {
                   "program": "com.example.hotel.loyalty",
                   "name": "Example Hotel Rewards",
@@ -915,7 +924,6 @@ Profile discovery response fragment:
                   "role": "secondary"
                 }
               ]
-            }
           }
         }
       ]
@@ -931,7 +939,7 @@ Update Booking Session request fragment:
   "guests": [
     {
       "id": "gst_01",
-      "loyalty_memberships": [
+      "memberships": [
         {
           "program": "com.example.hotel.loyalty",
           "member_id": "EHR-12345678"

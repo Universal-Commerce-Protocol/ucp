@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/lodging/types/loyalty_programs.json",
+  "title": "Loyalty Programs",
+  "type": "array",
+  "description": "Loyalty programs the Business accepts for guest membership capture.",
+  "maxItems": 50,
+  "items": {
+    "$ref": "loyalty_program.json"
+  }
+}
