@@ -24,6 +24,8 @@ site_description: >
   ecosystem, which includes agentic protocols like A2A and MCP, and encompasses
   the global nature of payments.
 site_dir: site
+exclude_docs: |
+  /common/
 edit_uri: edit/main/docs/
 
 # Navigation
