@@ -176,7 +176,7 @@
         "ucp_request": "omit"
       }
     },
-    "dev.ucp.shopping.catalog.search": {
+    "search_response": {
       "title": "Catalog Search with Loyalty",
       "description": "Catalog Search response extended with Loyalty capability.",
       "allOf": [
@@ -194,43 +194,60 @@
         }
       ]
     },
-    "dev.ucp.shopping.catalog.lookup": {
+    "lookup_response": {
       "title": "Catalog Lookup with Loyalty",
       "description": "Catalog Lookup response extended with Loyalty capability.",
-      "oneOf": [
+      "allOf": [
         {
-          "allOf": [
-            {
-              "$ref": "../shopping/catalog_lookup.json#/$defs/lookup_response"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "loyalty": {
-                  "$ref": "#/$defs/loyalty",
-                  "ucp_request": "omit"
-                }
-              }
-            }
-          ]
+          "$ref": "../shopping/catalog_lookup.json#/$defs/lookup_response"
         },
         {
-          "allOf": [
-            {
-              "$ref": "../shopping/catalog_lookup.json#/$defs/get_product_response"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "loyalty": {
-                  "$ref": "#/$defs/loyalty",
-                  "ucp_request": "omit"
-                }
-              }
+          "type": "object",
+          "properties": {
+            "loyalty": {
+              "$ref": "#/$defs/loyalty",
+              "ucp_request": "omit"
             }
-          ]
+          }
         }
       ]
+    },
+    "get_product_response": {
+      "title": "Get Product Response with Loyalty",
+      "description": "Get Product response extended with Loyalty capability.",
+      "allOf": [
+        {
+          "$ref": "../shopping/catalog_lookup.json#/$defs/get_product_response"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "loyalty": {
+              "$ref": "#/$defs/loyalty",
+              "ucp_request": "omit"
+            }
+          }
+        }
+      ]
+    },
+    "dev.ucp.shopping.catalog.search": {
+      "description": "Catalog search composition with loyalty (extends dev.ucp.shopping.catalog.search).",
+      "$defs": {
+        "search_response": {
+          "$ref": "#/$defs/search_response"
+        }
+      }
+    },
+    "dev.ucp.shopping.catalog.lookup": {
+      "description": "Catalog lookup composition with loyalty (extends dev.ucp.shopping.catalog.lookup).",
+      "$defs": {
+        "lookup_response": {
+          "$ref": "#/$defs/lookup_response"
+        },
+        "get_product_response": {
+          "$ref": "#/$defs/get_product_response"
+        }
+      }
     },
     "dev.ucp.shopping.cart": {
       "title": "Cart with Loyalty",
