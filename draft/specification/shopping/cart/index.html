@@ -5005,25 +5005,31 @@ collection before purchase intent is established.</p>
 </tbody>
 </table>
 <h2 id="cart-to-checkout-conversion">Cart-to-Checkout Conversion<a class="headerlink" href="#cart-to-checkout-conversion" title="Permanent link">&para;</a></h2>
-<p>When the Cart capability is negotiated, the Platform converts a cart to a
-checkout by providing <code>cart_id</code> in the Create Checkout request. The cart
-contents (<code>line_items</code>, <code>context</code>, <code>buyer</code>) initialize the checkout session.</p>
+<p>A Platform can initialize a checkout from a Cart by reference or by value.
+The <a href="../checkout/#create-checkout">Create Checkout</a> request identifies
+exactly one source: <code>cart_id</code> or <code>line_items</code>.</p>
+<p><strong>By reference:</strong> When the Cart capability is negotiated, the Platform provides
+<code>cart_id</code> and <strong>MUST NOT</strong> include other checkout-state inputs (<code>line_items</code>,
+<code>buyer</code>, <code>context</code>, <code>payment</code>, or extension checkout state); the Platform
+<strong>MAY</strong> include request-scoped <code>signals</code> and <code>attribution</code>. The Business
+<strong>MUST</strong> reject as invalid, without creating a checkout, requests that supply
+recognized checkout-state inputs alongside <code>cart_id</code> (unknown properties remain
+tolerated under open-schema rules). When creating a new checkout, the Business
+<strong>MUST</strong> initialize it from the Cart's state, applying normal Checkout
+validation and pricing without carrying forward <code>signals</code> from earlier cart
+requests; subsequent changes proceed via Update Checkout.</p>
 <!-- ucp:example schema=shopping/cart def=checkout op=create direction=request -->
 <div class="language-json highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">&quot;cart_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cart_abc123&quot;</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The Platform <strong>MAY</strong> omit <code>line_items</code>, or send an empty array
-(<code>"line_items": []</code>), when it provides <code>cart_id</code>. The Business <strong>MUST</strong> use the
-cart contents and <strong>MUST</strong> ignore overlapping fields in the checkout payload.
-All other input and negotiation requirements of
-<a href="../checkout/#create-checkout">Create Checkout</a> apply to the request.
-<code>cart_id</code> is a checkout initialization input only; the Business does not return
-it in checkout responses.</p>
+<p><strong>By value:</strong> The Platform omits <code>cart_id</code> and submits a full Create Checkout
+request. The Platform can derive the input from prior Cart negotiation, with
+changes, or construct it directly.</p>
 <p><strong>Idempotent conversion:</strong></p>
-<p>If an incomplete checkout already exists for the given <code>cart_id</code>, the business
-MUST return the existing checkout session rather than creating a new one. This
-ensures a single active checkout per cart and prevents conflicting sessions.</p>
+<p>If an incomplete checkout already exists for the given <code>cart_id</code>, the Business
+<strong>MUST</strong> return the existing checkout session rather than creating a new one.
+This ensures a single active checkout per cart and prevents conflicting sessions.</p>
 <p><strong>Cart lifecycle after conversion:</strong></p>
 <p>When checkout is initialized via <code>cart_id</code>, the cart and checkout sessions
 SHOULD be linked for the duration of the checkout.</p>

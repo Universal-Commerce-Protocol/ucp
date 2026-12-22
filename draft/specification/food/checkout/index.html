@@ -5561,21 +5561,25 @@ is optional on create &amp; update and <strong>REQUIRED</strong> on Complete Che
 moment of completion, Platforms <strong>MUST</strong> present the final <code>totals[]</code> for buyer
 confirmation before submitting payment.</p>
 <h3 id="cart-to-checkout-conversion">Cart-to-Checkout Conversion<a class="headerlink" href="#cart-to-checkout-conversion" title="Permanent link">&para;</a></h3>
-<p>The Platform can create a checkout when the Platform and Business share an
-out-of-band communicated cart identifier that both parties acknowledge (for
-example, a pre-built basket built on the food establishment's web/app surface).</p>
-<p>Conversion follows
-<a href="../../shopping/cart/#cart-to-checkout-conversion">Cart — Cart-to-Checkout Conversion</a>:
-the Business initializes the session from the cart's <code>food_establishment</code>,
-<code>line_items[]</code> (dishes, modifications, and notes), <code>buyer</code>, and <code>context</code>, and
-<strong>MUST</strong> ignore overlapping fields in the request. The Platform <strong>MAY</strong> omit
-<code>food_establishment</code> and <code>line_items</code> (or send <code>"line_items": []</code>) when
-providing <code>cart_id</code>. Checkout-only and extension fields — such as
-<code>fulfillment</code>, <code>tip</code>, and <code>payment</code> — <strong>MAY</strong> be sent alongside <code>cart_id</code>. The
-Business <strong>MUST</strong> reject requests containing <code>cart_id</code> if an out-of-band cart
-source is not recognized, and <strong>MUST NOT</strong> silently fall back to inline
-<code>line_items</code>. <code>cart_id</code> is an initialization input only and is omitted from
-checkout responses.</p>
+<p>The Platform can create a checkout using an out-of-band cart identifier
+recognized by both the Platform and Business (for example, a basket built on
+the food establishment's web or app surface). This does not require negotiating
+the Cart capability.</p>
+<p>When the Platform provides <code>cart_id</code>, the Business <strong>MUST</strong> initialize the
+checkout from the cart's <code>food_establishment</code> and <code>line_items[]</code> (dishes,
+modifications, and notes). The Business <strong>MUST</strong> use the cart's <code>buyer</code> and
+<code>context</code> in preference to overlapping checkout fields. The Platform <strong>MUST NOT</strong>
+include <code>food_establishment</code> or <code>line_items</code> alongside <code>cart_id</code>; see
+<a href="#create-checkout">Create Checkout</a> for source selection and rejection rules.
+The Platform <strong>MAY</strong> include checkout-only and extension fields — such as
+<code>fulfillment</code>, <code>tip</code>, and <code>payment</code> — alongside <code>cart_id</code>. The Business <strong>MUST</strong>
+reject the request without creating a checkout if out-of-band cart resolution
+is unsupported or the cart reference cannot be resolved. <code>cart_id</code> is an
+initialization input only and is omitted from checkout responses.</p>
+<p>Conversion follows the idempotency and cart lifecycle rules referenced in
+<a href="../../shopping/checkout/#create-checkout">Shopping Checkout — Create Checkout</a>
+and defined in
+<a href="../../shopping/cart/#cart-to-checkout-conversion">Shopping Cart — Cart-to-Checkout Conversion</a>.</p>
 <!-- ucp:example schema=food/checkout op=create direction=request -->
 <div class="language-json highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">&quot;cart_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cart_food_8912&quot;</span>
@@ -5973,13 +5977,13 @@ considerations follow
 <td style="text-align: left;">food_establishment</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#location-summary">Location Summary Response</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and optional when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
+<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and omitted when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/food/checkout/#line-item">Line Item Response</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST include <code>line_items</code> (with <code>food_establishment</code>) or <code>cart_id</code>, and MAY include both. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
+<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST provide exactly one source: <code>food_establishment</code> with <code>line_items</code>, or <code>cart_id</code>. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -6101,17 +6105,14 @@ considerations follow
 </table>
 <h3 id="create-checkout">Create Checkout<a class="headerlink" href="#create-checkout" title="Permanent link">&para;</a></h3>
 <p>Invoked when the buyer expresses intent to order from a food establishment.</p>
-<p>The create request initializes the checkout from one of two sources:
-<code>food_establishment</code> and <code>line_items</code> provided inline, or the contents of a cart
-identified by <code>cart_id</code> — e.g., an out-of-band communicated cart that both the Platform
-and Business acknowledge (see
-<a href="#cart-to-checkout-conversion">Cart-to-Checkout Conversion</a> and
-<a href="../../shopping/checkout/#create-checkout">Shopping Checkout — Create Checkout</a>).
-The Business <strong>MUST</strong> reject a create request that provides <code>cart_id</code> when
-out-of-band cart resolution is not supported (or when <code>cart_id</code> cannot be resolved),
-and <strong>MUST NOT</strong> ignore <code>cart_id</code> and initialize the checkout from inline
-<code>line_items</code> instead. The Business <strong>MUST</strong> also reject a create request
-that provides neither inline items nor <code>cart_id</code>.</p>
+<p>The Platform <strong>MUST</strong> provide exactly one source in a create request: either
+<code>cart_id</code> without <code>food_establishment</code> or <code>line_items</code>, or both
+<code>food_establishment</code> and <code>line_items</code> without <code>cart_id</code>. The Business <strong>MUST</strong>
+reject the request as invalid without creating a checkout if it contains
+<code>cart_id</code> with either inline source field, contains none of these fields, or
+contains only one inline source field without <code>cart_id</code>. For cart resolution,
+precedence, and conversion behavior, see
+<a href="#cart-to-checkout-conversion">Cart-to-Checkout Conversion</a>.</p>
 <p><strong>Inputs</strong></p>
 <table>
 <thead>
@@ -6127,19 +6128,19 @@ that provides neither inline items nor <code>cart_id</code>.</p>
 <td style="text-align: left;">food_establishment</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#location-summary">Location Summary</a></td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and optional when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
+<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and omitted when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/food/checkout/#line-item">Line Item</a>]</td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST include <code>line_items</code> (with <code>food_establishment</code>) or <code>cart_id</code>, and MAY include both. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
+<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST provide exactly one source: <code>food_establishment</code> with <code>line_items</code>, or <code>cart_id</code>. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cart_id</td>
 <td style="text-align: left;">string</td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Cart ID for checkout initialization, referencing an out-of-band cart mutually recognized by the Platform and Business. The Business MUST reject requests with an unsupported or unrecognized <code>cart_id</code>. Cart contents (<code>food_establishment</code>, <code>line_items</code>, <code>context</code>, <code>buyer</code>) take precedence over overlapping checkout fields; <code>food_establishment</code> and <code>line_items</code> may be omitted or empty.</td>
+<td style="text-align: left;">Cart ID for checkout initialization, referencing an out-of-band cart mutually recognized by the Platform and Business; Cart capability negotiation is not required. In create requests, <code>cart_id</code> is incompatible with <code>food_establishment</code> or <code>line_items</code>. The Business MUST reject requests with an unsupported or unrecognized <code>cart_id</code>. Cart <code>context</code> and <code>buyer</code> take precedence over overlapping checkout fields.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -6220,13 +6221,13 @@ indicates a newly added line item.</p>
 <td style="text-align: left;">food_establishment</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#location-summary">Location Summary</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and optional when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
+<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and omitted when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/food/checkout/#line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST include <code>line_items</code> (with <code>food_establishment</code>) or <code>cart_id</code>, and MAY include both. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
+<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST provide exactly one source: <code>food_establishment</code> with <code>line_items</code>, or <code>cart_id</code>. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>

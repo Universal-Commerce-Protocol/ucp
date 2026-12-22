@@ -7111,7 +7111,7 @@ custom scopes are defined in <a href="../../common/identity-linking/#scopes">Ide
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/shopping/checkout/#line-item">Line Item Response</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -7217,7 +7217,7 @@ custom scopes are defined in <a href="../../common/identity-linking/#scopes">Ide
 <tbody>
 <tr>
 <td style="text-align: left;"><strong>Create Checkout</strong></td>
-<td style="text-align: left;">Initiates a new checkout session. Called as soon as a user adds an item to a cart.</td>
+<td style="text-align: left;">Initiates a checkout session when the Buyer expresses purchase intent.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Get Checkout</strong></td>
@@ -7238,31 +7238,27 @@ custom scopes are defined in <a href="../../common/identity-linking/#scopes">Ide
 </tbody>
 </table>
 <h3 id="create-checkout">Create Checkout<a class="headerlink" href="#create-checkout" title="Permanent link">&para;</a></h3>
-<p>To be invoked by the platform when the user has expressed purchase intent
-(e.g., click on Buy) to initiate the checkout session with the item details.</p>
+<p>The Platform invokes this operation when the Buyer has expressed purchase intent
+(e.g., clicking Buy) to initiate the checkout session with the item details.</p>
 <p><strong>Recommendation</strong>: To minimize discrepancies and a streamlined user experience,
 product data (price/title etc.) provided by the business through the feeds
 <strong>SHOULD</strong> match the actual attributes returned in the response.</p>
-<p>The create request initializes the checkout from one of two item sources: the
-<code>line_items</code> provided inline, or the contents of a <a href="../cart/">Cart</a>
-identified by <code>cart_id</code>. The Platform <strong>MUST</strong> provide <code>line_items</code> or
-<code>cart_id</code>, and <strong>MAY</strong> provide both. Neither field is required on its own; the
-create request schema requires at least one of them. When both are present,
-the cart contents are authoritative and the Business ignores the overlapping
-checkout fields; see
-<a href="../cart/#cart-to-checkout-conversion">Cart → Cart-to-Checkout Conversion</a>
-for the conversion contract, including precedence, idempotent conversion, and
-cart lifecycle.</p>
+<p>The Platform <strong>MUST</strong> provide either <code>line_items</code> inline or a
+<a href="../cart/">Cart</a> identified by <code>cart_id</code>, and <strong>MUST NOT</strong> include
+other checkout-state inputs alongside <code>cart_id</code> (the Platform <strong>MAY</strong> include
+request-scoped <code>signals</code> and <code>attribution</code>). The Business <strong>MUST</strong> reject as
+invalid, without creating a checkout, a request that contains neither source,
+or that contains <code>cart_id</code> alongside recognized checkout-state inputs. See
+<a href="../cart/#cart-to-checkout-conversion">Cart-to-Checkout Conversion</a> for
+conversion by reference or value, idempotent conversion, and the cart
+lifecycle.</p>
 <p>The <code>cart_id</code> source is available only when the Cart capability is negotiated.
 The Platform <strong>MUST NOT</strong> provide <code>cart_id</code> otherwise. The Business <strong>MUST</strong>
 reject a create request that provides <code>cart_id</code> when the Cart capability is
-not negotiated, and <strong>MUST NOT</strong> ignore <code>cart_id</code> and initialize the checkout
-from the inline <code>line_items</code> instead. Schema validation establishes only that
-the request names an item source; it does not establish that the Cart
-capability is negotiated, that the cart exists, or that the Buyer may access
-it.</p>
-<p>The Business <strong>MUST</strong> reject a create request that provides neither
-<code>line_items</code> nor <code>cart_id</code> as an invalid request, without creating a checkout.</p>
+not negotiated. Schema validation checks only that the request names one item
+source (<code>line_items</code> or <code>cart_id</code>); it does not establish that the Cart
+capability is negotiated, that the cart exists, that the Buyer may access it,
+or that no other checkout-state inputs accompany <code>cart_id</code>.</p>
 <p><strong>Inputs</strong></p>
 <table>
 <thead>
@@ -7278,13 +7274,13 @@ it.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/shopping/checkout/#line-item">Line Item</a>]</td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cart_id</td>
 <td style="text-align: left;">string</td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Cart ID for checkout initialization. The Business MUST reject requests using it without negotiated Cart support. Cart contents take precedence over overlapping checkout fields; line_items may be omitted or empty.</td>
+<td style="text-align: left;">Cart ID for checkout initialization. Mutually exclusive with other checkout-state inputs on create (only request-scoped signals and attribution may accompany cart_id). Requires negotiated Cart support.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -7379,7 +7375,7 @@ Update Checkout is not permitted; see
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/shopping/checkout/#line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>

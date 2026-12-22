@@ -11253,13 +11253,13 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong>; optional on create, omitted on complete</td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cart_id</td>
 <td style="text-align: left;">string</td>
 <td style="text-align: left;">Optional; omitted on update &amp; complete</td>
-<td style="text-align: left;">Cart ID for checkout initialization. The Business MUST reject requests using it without negotiated Cart support. Cart contents take precedence over overlapping checkout fields; line_items may be omitted or empty.</td>
+<td style="text-align: left;">Cart ID for checkout initialization. Mutually exclusive with other checkout-state inputs on create (only request-scoped signals and attribution may accompany cart_id). Requires negotiated Cart support.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -11632,19 +11632,19 @@ within the UCP.</p>
 <td style="text-align: left;">food_establishment</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#location-summary">Location Summary</a></td>
 <td style="text-align: left;"><strong>Required</strong>; optional on create, omitted on complete</td>
-<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and optional when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
+<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and omitted when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#food-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong>; optional on create, omitted on complete</td>
-<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST include <code>line_items</code> (with <code>food_establishment</code>) or <code>cart_id</code>, and MAY include both. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
+<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST provide exactly one source: <code>food_establishment</code> with <code>line_items</code>, or <code>cart_id</code>. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cart_id</td>
 <td style="text-align: left;">string</td>
 <td style="text-align: left;">Optional; omitted on update &amp; complete</td>
-<td style="text-align: left;">Cart ID for checkout initialization, referencing an out-of-band cart mutually recognized by the Platform and Business. The Business MUST reject requests with an unsupported or unrecognized <code>cart_id</code>. Cart contents (<code>food_establishment</code>, <code>line_items</code>, <code>context</code>, <code>buyer</code>) take precedence over overlapping checkout fields; <code>food_establishment</code> and <code>line_items</code> may be omitted or empty.</td>
+<td style="text-align: left;">Cart ID for checkout initialization, referencing an out-of-band cart mutually recognized by the Platform and Business; Cart capability negotiation is not required. In create requests, <code>cart_id</code> is incompatible with <code>food_establishment</code> or <code>line_items</code>. The Business MUST reject requests with an unsupported or unrecognized <code>cart_id</code>. Cart <code>context</code> and <code>buyer</code> take precedence over overlapping checkout fields.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -17248,7 +17248,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -17424,7 +17424,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -17692,13 +17692,13 @@ within the UCP.</p>
 <td style="text-align: left;">food_establishment</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#location-summary">Location Summary</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and optional when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
+<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and omitted when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#food-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST include <code>line_items</code> (with <code>food_establishment</code>) or <code>cart_id</code>, and MAY include both. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
+<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST provide exactly one source: <code>food_establishment</code> with <code>line_items</code>, or <code>cart_id</code>. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -17956,7 +17956,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -18210,13 +18210,13 @@ within the UCP.</p>
 <td style="text-align: left;">food_establishment</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#location-summary">Location Summary</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and optional when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
+<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and omitted when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#food-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST include <code>line_items</code> (with <code>food_establishment</code>) or <code>cart_id</code>, and MAY include both. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
+<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST provide exactly one source: <code>food_establishment</code> with <code>line_items</code>, or <code>cart_id</code>. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -18422,7 +18422,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -18764,7 +18764,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -19377,7 +19377,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -19731,7 +19731,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -21127,7 +21127,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -21722,7 +21722,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -23159,7 +23159,7 @@ within the UCP.</p>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-purchase-options-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST include line_items or cart_id and MAY include both. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
+<td style="text-align: left;">List of line items being checked out. In create requests, the Platform MUST provide exactly one of line_items or cart_id. The Platform MUST include line_items in update requests and omits it from complete requests. The Business MUST include line_items in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -23579,13 +23579,13 @@ within the UCP.</p>
 <td style="text-align: left;">food_establishment</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#location-summary">Location Summary</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and optional when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
+<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and omitted when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#food-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST include <code>line_items</code> (with <code>food_establishment</code>) or <code>cart_id</code>, and MAY include both. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
+<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST provide exactly one source: <code>food_establishment</code> with <code>line_items</code>, or <code>cart_id</code>. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
@@ -23709,13 +23709,13 @@ within the UCP.</p>
 <td style="text-align: left;">food_establishment</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#location-summary">Location Summary</a></td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and optional when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
+<td style="text-align: left;">Food establishment location the checkout is associated with. In create requests, required when initializing with inline <code>line_items</code> and omitted when initializing via <code>cart_id</code>. Required in update requests and checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">line_items</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#food-types-line-item">Line Item</a>]</td>
 <td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST include <code>line_items</code> (with <code>food_establishment</code>) or <code>cart_id</code>, and MAY include both. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
+<td style="text-align: left;">List of dishes being checked out. In create requests, the Platform MUST provide exactly one source: <code>food_establishment</code> with <code>line_items</code>, or <code>cart_id</code>. The Platform MUST include <code>line_items</code> in update requests and omits it from complete requests. The Business MUST include <code>line_items</code> in checkout responses.</td>
 </tr>
 <tr>
 <td style="text-align: left;">buyer</td>
