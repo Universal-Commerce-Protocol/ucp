@@ -1195,6 +1195,84 @@ def test_extension_validation() -> None:
   )
 
 
+def test_direction_omits() -> None:
+  """Response examples must not carry fields that responses omit.
+
+  payment_instrument.credential is `ucp_response: "omit"`, but the schema is
+  open, so `ucp-schema validate` alone accepts a response that echoes it.
+  """
+  request = {
+    "properties": {
+      "payment": {
+        "properties": {
+          "instruments": {
+            "items": {"allOf": [{"properties": {"id": {}, "credential": {}}}]}
+          }
+        }
+      }
+    }
+  }
+  response = {
+    "properties": {
+      "id": {},
+      "payment": {
+        "properties": {
+          "instruments": {"items": {"allOf": [{"properties": {"id": {}}}]}}
+        }
+      },
+    }
+  }
+  echoed = {
+    "id": "chk_1",
+    "payment": {"instruments": [{"id": "pi_1", "credential": {"t": "x"}}]},
+  }
+  errors = v.check_direction_omits(echoed, response, request, "response")
+  _check(
+    "direction_omits_flags_echoed_credential",
+    errors
+    == [
+      '$.payment.instruments[0].credential: "credential" is omitted from'
+      " responses (declared only in requests)"
+    ],
+    f"got {errors}",
+  )
+  clean = {"id": "chk_1", "payment": {"instruments": [{"id": "pi_1"}]}}
+  _check(
+    "direction_omits_accepts_response_only_fields",
+    v.check_direction_omits(clean, response, request, "response") == [],
+  )
+  elided = {"payment": {"instruments": [{"id": "pi_1", "credential": "..."}]}}
+  _check(
+    "direction_omits_ignores_elided_fields",
+    v.check_direction_omits(elided, response, request, "response") == [],
+  )
+
+  if not _has_ucp_schema():
+    _check(
+      "direction_omits_process_block",
+      False,
+      "SKIPPED: ucp-schema binary not on PATH",
+    )
+    return
+  annotation = "schema=shopping/checkout extract=$.payment target=$.payment"
+  for name, instrument, expected in (
+    ("echoed", ', "credential": {"type": "card", "token": "tok_1"}', "fail"),
+    ("clean", "", "ok"),
+  ):
+    md = (
+      f"<!-- ucp:example {annotation} -->\n```json\n"
+      '{"payment": {"instruments": [{"id": "pi_1", "handler_id": "h_1",'
+      f' "type": "card"{instrument}}}]}}}}\n```\n'
+    )
+    result = _process(md)
+    _check(
+      f"direction_omits_process_block[{name}]",
+      result.status == expected
+      and (expected == "ok" or "omitted from responses" in result.message),
+      f"got {result.status}: {result.message}",
+    )
+
+
 def test_checkout_item_source_process_block() -> None:
   """Authored checkout create examples provide an item source before merge."""
   if not _has_ucp_schema():
@@ -1914,6 +1992,7 @@ def main() -> int:
   test_schema_cache_failure_can_retry()
   test_process_block_integration()
   test_extension_validation()
+  test_direction_omits()
   test_checkout_item_source_process_block()
   test_checkout_item_source()
   return _report()

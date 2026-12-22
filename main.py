@@ -450,7 +450,13 @@ def _reference_anchor_tag(schema: Path, fragment: str | None = None) -> str:
 def _link_text(raw_name: str, fragment: str | None, is_ucp: bool) -> str:
   """Visible text of a type link, e.g. 'Checkout Response'."""
   if fragment:
-    text = f"{_humanize(raw_name)} {_humanize(fragment)}".strip()
+    base, label = _humanize(raw_name), _humanize(fragment)
+    # 'catalog_search' + 'search_response' -> 'Catalog Search Response',
+    # not 'Catalog Search Search Response'.
+    head, _, rest = label.partition(" ")
+    if rest and base.split(" ")[-1] == head:
+      label = rest
+    text = f"{base} {label}".strip()
   else:
     text = _humanize(raw_name)
 
