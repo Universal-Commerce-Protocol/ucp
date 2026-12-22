@@ -359,6 +359,8 @@ stateDiagram-v2
 
     complete_in_progress --> requires_escalation: continue_url
     complete_in_progress --> completed
+    complete_in_progress --> incomplete: completion failed (recoverable)
+    complete_in_progress --> ready_for_complete: completion failed (recoverable)
 
     requires_escalation --> completed: continue_url
 
@@ -1103,6 +1105,72 @@ completes checkout and places the order from `ready_for_complete`.
 without changing its purchase terms. Changes to those terms **MUST** happen
 through Update Checkout before completion. This invariant ensures that the act
 of placing an order cannot also change what the Buyer authorized.
+
+A Business **MUST NOT** start a payment in response to a Complete Checkout
+request unless the Checkout is `ready_for_complete` when the request is
+received. Starting a payment means submitting an authorization, charge, or
+capture request to a payment provider for any instrument in the Checkout,
+or issuing a payment instruction that the Buyer completes outside the
+session, such as a payment code or slip. A capture, settlement, reversal,
+or reconciliation that belongs to a payment attempt already started for
+the Checkout is part of that attempt, not the start of a new payment, and
+the multiple provider operations that one attempt legitimately requires,
+such as the per-instrument operations of a split payment, are likewise
+part of that attempt. A duplicate request under the
+[idempotency rules](../../signatures.md#replay-protection) returns the
+original response. A duplicate request received while the original request
+is still being processed **MUST NOT** start an additional payment. For a
+new Complete Checkout request received when the Checkout is not
+`ready_for_complete`, the Business **MUST** leave the Checkout unchanged
+and return the current Checkout with an error Message that names what
+blocks completion.
+
+If more than one new Complete Checkout request for a Checkout is received
+before the first of them has moved the Checkout out of
+`ready_for_complete`, the Business **MUST** start a payment for at most
+one of them. The Business **MUST** record the payment attempt and move the
+Checkout out of `ready_for_complete` before it performs any external
+payment side effect for that request, so that only one request can start
+the Checkout's payment. This applies however the competing requests
+differ, including in idempotency key and in payment instrument.
+
+A Business **MUST NOT** report a Checkout as `ready_for_complete` while a
+payment started by an earlier Complete Checkout request for that Checkout
+is pending or of unknown outcome, or has succeeded and has not been voided
+or reversed. While a payment's outcome is unknown, the Business **MUST**
+reconcile that payment with its payment processor before it reports a
+status that permits a new Complete Checkout request, and **MUST** report
+the Checkout as `complete_in_progress` until that reconciliation
+establishes the payment's outcome. An outcome that remains unknown does
+not by itself make the Checkout ready again. Following a recoverable
+failure or cancellation of the completion, the Business **MAY** move the
+Checkout from `complete_in_progress` to `incomplete` or
+`ready_for_complete` only when no payment started for the Checkout
+remains capable of producing a payment. That is the case when no payment
+was started for the Checkout — for example, the completion failed on an
+inventory check or a downstream outage before any payment began — or
+when every payment started for the Checkout is known to have failed, or
+has been voided, reversed or canceled, or the payment provider has
+reported it expired; where more than one payment was started for the
+Checkout, the Business **MAY** do so only once every such payment is so
+resolved. While any payment started for the Checkout is pending or of
+unknown outcome, or has succeeded and has not been voided or reversed,
+neither move is permitted: a pending payment, or one whose outcome is
+still unknown, keeps the Checkout in `complete_in_progress`, and the
+Business **MUST NOT** report the Checkout as `ready_for_complete`, so
+no new payment can be started for the Checkout. These conditions apply
+whatever the reason the Business would otherwise leave
+`complete_in_progress`; an item becoming unavailable, for example, may
+be a reason to return the Checkout to `incomplete` once the conditions
+permit it, but it does not waive them. A payment the Buyer completes
+outside the session is pending from when its instruction is issued until
+the payment provider reports it paid, canceled, or expired. A due date or
+expiry shown to the Buyer does not by itself end it. While such a payment
+remains capable of producing a payment, the Business **MUST NOT** start a
+payment on another instrument; switching instruments requires the earlier
+payment to be resolved first, by provider-reported payment, cancellation,
+or expiry. Where the provider does not support cancellation, the earlier
+payment remains pending until the provider reports it paid or expired.
 
 The response is the checkout object:
 
