@@ -399,3 +399,54 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
     )
     calls.extend(platform.calls)
   return calls
+
+
+async def check_quantity_units(transport: str, bundle: Bundle):
+  """Refuse a sale basis the store does not sell in; never reinterpret it."""
+  item = "var_poster_pack_digital"
+
+  def line(quantity: int, **unit) -> dict:
+    asserted = {"quantity_unit": unit} if unit else {}
+    return {"item": {"id": item, **asserted}, "quantity": quantity}
+
+  each = line(1)
+  kilograms = line(150, unit="KGM", scale=2, display_text="kg")  # 1.50 kg
+
+  def refused(reply: dict, lines: list, what: str) -> None:
+    expect(reply["ucp"]["status"] == "success", f"units: {what} has no body")
+    expect(reply["line_items"] == lines, f"units: {what} changed the lines")
+    message = reply["messages"][0]
+    expect(message["code"] == "quantity_unit_mismatch", f"units: {what} code")
+    expect(message["severity"] == "recoverable", f"units: {what} severity")
+    expect(item in message["content"], f"units: {what} does not name the item")
+    expect("C62" in message["content"], f"units: {what} does not name the unit")
+
+  async with world(transport, "core") as platform:
+    for noun in ("cart", "checkout"):
+      # Asserting the store's own basis changes nothing.
+      for same in (
+        line(1, unit="C62", display_text="each"),
+        line(1, unit="C62", scale=0, display_text="piece"),
+      ):
+        body = {"line_items": [same], "buyer": BUYER}
+        made = await platform.send(f"create_{noun}", body)
+        expect("messages" not in made, f"units: {noun} refused a match")
+        expect(made["line_items"][0]["quantity"] == 1, "units: quantity")
+
+      # Create leaves out the refused line and keeps the others.
+      body = {"line_items": [kilograms, each], "buyer": BUYER}
+      mixed = await platform.send(f"create_{noun}", body)
+      refused(mixed, made["line_items"], f"create_{noun}")
+      body = {"line_items": [kilograms], "buyer": BUYER}
+      refused(await platform.send(f"create_{noun}", body), [], "only line")
+
+      # Update leaves the resource as it was.
+      reply = await platform.send(f"update_{noun}", body, made["id"])
+      refused(reply, made["line_items"], f"update_{noun}")
+      after = await platform.send(f"get_{noun}", id=made["id"])
+      expect(after == made, f"units: a refused update changed the {noun}")
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/quantity-units #{index} {call['operation']}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+    return platform.calls

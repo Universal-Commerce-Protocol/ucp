@@ -47,6 +47,7 @@ from reference.business.store import (
   CHECKOUT_EXPIRES_AT,
   CURRENCY,
   DISCOUNT_CODES,
+  EACH,
   Store,
   StoredCart,
   StoredCheckout,
@@ -116,6 +117,28 @@ def _stored(table: dict, id: str | None, noun: str):
   if id not in table:
     raise OutcomeError("not_found", f"{noun} not found or has expired.")
   return table[id]
+
+
+def _check_units(lines: list) -> tuple[list, list[models.MessageError]]:
+  """Split lines into those kept and errors for those refused.
+
+  The store sells by the piece and converts nothing, so it refuses a line
+  whose `quantity_unit` asserts any other unit or scale.
+  """
+  kept, refused = [], []
+  for line in lines:
+    unit = line.item.quantity_unit
+    if unit is None or (unit.unit, unit.scale or 0) == EACH:
+      kept.append(line)
+      continue
+    refused.append(
+      _error(
+        "quantity_unit_mismatch",
+        f"Item '{line.item.id}' is sold by the piece (unit C62, scale 0), "
+        f"not in unit {unit.unit} at scale {unit.scale or 0}.",
+      )
+    )
+  return kept, refused
 
 
 def _requested(call: Call, kind: type[StoredCart] = StoredCart):
@@ -280,10 +303,11 @@ def _cart(
 def create_cart(call: Call) -> models.Cart:
   """Start a cart from line items."""
   cart = _requested(call)
+  cart.line_items, refused = _check_units(cart.line_items)
   _priced(call, cart)  # raises for an unknown item; nothing is stored yet
   cart_id = call.store.new_id("cart")
   call.store.carts[cart_id] = cart
-  return _cart(call, cart_id)
+  return _cart(call, cart_id, *refused)
 
 
 @operation(CART)
@@ -297,6 +321,9 @@ def update_cart(call: Call) -> models.Cart:
   """Replace the whole cart with what the Platform sent."""
   _stored(call.store.carts, call.id, "Cart")  # an unknown cart ends the call
   cart = _requested(call)
+  _, refused = _check_units(cart.line_items)
+  if refused:
+    return _cart(call, call.id, *refused)
   try:
     _priced(call, cart)
   except OutcomeError as error:
@@ -404,6 +431,7 @@ def _offered(
 @operation(CHECKOUT)
 def create_checkout(call: Call) -> models.Checkout:
   """Start a checkout from line items or from a cart."""
+  refused = []
   cart_id = getattr(call.body, "cart_id", None)
   if cart_id is not None:
     if CART not in call.active:
@@ -424,10 +452,11 @@ def create_checkout(call: Call) -> models.Checkout:
     )
   else:
     checkout = _requested(call, StoredCheckout)
+    checkout.line_items, refused = _check_units(checkout.line_items)
   _priced(call, checkout)
   checkout_id = call.store.new_id("chk")
   call.store.checkouts[checkout_id] = checkout
-  return _checkout(call, checkout_id)
+  return _checkout(call, checkout_id, *refused)
 
 
 @operation(CHECKOUT)
@@ -441,6 +470,9 @@ def update_checkout(call: Call) -> models.Checkout:
   """Replace the whole checkout with what the Platform sent."""
   cart_id = _open(call).cart_id
   checkout = replace(_requested(call, StoredCheckout), cart_id=cart_id)
+  _, refused = _check_units(checkout.line_items)
+  if refused:
+    return _checkout(call, call.id, *refused)
   try:
     _priced(call, checkout)
   except OutcomeError as error:

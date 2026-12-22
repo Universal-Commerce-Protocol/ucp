@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from reference.generated.base import models
 
 CURRENCY = "USD"
+EACH = ("C62", 0)  # unit and scale of the sale basis: one piece
 CHECKOUT_EXPIRES_AT = "2026-01-01T06:00:00Z"  # six hours after "now"
 
 # code -> (title shown to the Buyer, percent off each line)

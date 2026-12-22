@@ -34,6 +34,7 @@ from reference.check.regressions import (
   check_idempotency,
   check_mcp_metadata,
   check_payment_readiness,
+  check_quantity_units,
 )
 from reference.check.transcripts import check_readme, check_transcripts
 
@@ -79,8 +80,20 @@ async def main(update: bool) -> None:
     print(
       f"ok  {transport}-conversion: reference-only conversion and lifecycle"
     )
+    calls[f"{transport}-units"] = await check_quantity_units(
+      transport, bundles["core"]
+    )
+    print(f"ok  {transport}-units: a sale basis is never reinterpreted")
 
-  for name in ("core", "discount", "errors", "payment", "empty", "conversion"):
+  for name in (
+    "core",
+    "discount",
+    "errors",
+    "payment",
+    "empty",
+    "conversion",
+    "units",
+  ):
     same = calls[f"rest-{name}"] == calls[f"mcp-{name}"]
     expect(same, f"{name}: REST and MCP carried different payloads")
   print("ok  REST and MCP carried identical payloads")
