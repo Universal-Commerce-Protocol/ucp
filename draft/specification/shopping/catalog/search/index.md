@@ -45,6 +45,7 @@ Filter criteria for narrowing search results. Standard filters are defined below
 | Name       | Type                                                         | Requirement | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ---------- | ------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | categories | Array[string]                                                | Optional    | Filter by product categories (OR logic — matches products in any listed categories). Values match against the value field in product category entries. Valid values can be discovered from the categories field in search results, merchant documentation, or standard taxonomies that businesses may align with.                                                                                                                                                |
+| condition  | Array[string]                                                | Optional    | Filter by variant condition labels (OR logic). A variant matches if its `condition` contains at least one requested label. A variant with no stated condition does not match.                                                                                                                                                                                                                                                                                    |
 | price      | [Price Filter](/draft/specification/reference/#price-filter) | Optional    | Price range filter denominated in context.currency. When context.currency matches the presentment currency, businesses apply the filter directly. When it differs, businesses SHOULD convert filter values to the presentment currency before applying; if conversion is not supported, businesses MAY ignore the filter and SHOULD indicate this via a message. When context.currency is absent, filter denomination is ambiguous and businesses MAY ignore it. |
 
 ### Price Filter
@@ -53,6 +54,18 @@ Filter criteria for narrowing search results. Standard filters are defined below
 | ---- | ------------------------------------------------ | ----------- | -------------------------------------- |
 | min  | [Amount](/draft/specification/reference/#amount) | Optional    | Minimum price in ISO 4217 minor units. |
 | max  | [Amount](/draft/specification/reference/#amount) | Optional    | Maximum price in ISO 4217 minor units. |
+
+### Condition Filter
+
+`filters.condition` matches a variant if its [`condition`](https://ucp.dev/draft/specification/shopping/catalog/#variant) contains any of the requested labels. A variant with no stated condition does not match. A match does not imply that other labels are absent: filtering for `new` also matches a variant with `["new", "secondhand"]`. Other specified filters still combine with AND.
+
+For example, to find variants labeled `new` or `refurbished`:
+
+```json
+{
+  "filters": { "condition": ["new", "refurbished"] }
+}
+```
 
 ## Pagination
 

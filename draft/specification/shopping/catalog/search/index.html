@@ -2025,6 +2025,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#condition-filter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Condition Filter
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4311,6 +4322,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#condition-filter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Condition Filter
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4576,6 +4598,12 @@ merchants MAY support additional custom filters via <code>additionalProperties</
 <td style="text-align: left;">Filter by product categories (OR logic — matches products in any listed categories). Values match against the value field in product category entries. Valid values can be discovered from the categories field in search results, merchant documentation, or standard taxonomies that businesses may align with.</td>
 </tr>
 <tr>
+<td style="text-align: left;">condition</td>
+<td style="text-align: left;">Array[string]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Filter by variant condition labels (OR logic). A variant matches if its <code>condition</code> contains at least one requested label. A variant with no stated condition does not match.</td>
+</tr>
+<tr>
 <td style="text-align: left;">price</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#price-filter">Price Filter</a></td>
 <td style="text-align: left;">Optional</td>
@@ -4608,6 +4636,18 @@ merchants MAY support additional custom filters via <code>additionalProperties</
 </tr>
 </tbody>
 </table>
+<h3 id="condition-filter">Condition Filter<a class="headerlink" href="#condition-filter" title="Permanent link">&para;</a></h3>
+<p><code>filters.condition</code> matches a variant if its
+<a href="../#variant"><code>condition</code></a> contains any of the requested labels. A
+variant with no stated condition does not match. A match does not imply that
+other labels are absent: filtering for <code>new</code> also matches a variant with
+<code>["new", "secondhand"]</code>. Other specified filters still combine with AND.</p>
+<p>For example, to find variants labeled <code>new</code> or <code>refurbished</code>:</p>
+<!-- ucp:example schema=shopping/catalog_search op=search direction=request -->
+<div class="language-json highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">&quot;filters&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;condition&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;new&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;refurbished&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">}</span>
+</span></code></pre></div>
 <h2 id="pagination">Pagination<a class="headerlink" href="#pagination" title="Permanent link">&para;</a></h2>
 <p>Cursor-based pagination for list operations. Cursors are opaque strings. A
 Business <strong>MAY</strong> encode them as stateless keyset tokens.</p>

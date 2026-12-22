@@ -15249,6 +15249,12 @@ within the UCP.</p>
 <td style="text-align: left;">Filter by product categories (OR logic — matches products in any listed categories). Values match against the value field in product category entries. Valid values can be discovered from the categories field in search results, merchant documentation, or standard taxonomies that businesses may align with.</td>
 </tr>
 <tr>
+<td style="text-align: left;">condition</td>
+<td style="text-align: left;">Array[string]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Filter by variant condition labels (OR logic). A variant matches if its <code>condition</code> contains at least one requested label. A variant with no stated condition does not match.</td>
+</tr>
+<tr>
 <td style="text-align: left;">price</td>
 <td style="text-align: left;"><a href="/draft/specification/reference/#price-filter">Price Filter</a></td>
 <td style="text-align: left;">Optional</td>
@@ -15545,6 +15551,12 @@ within the UCP.</p>
 <td style="text-align: left;"><a href="/draft/specification/reference/#shopping-types-availability">Availability</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Variant availability for purchase.</td>
+</tr>
+<tr>
+<td style="text-align: left;">condition</td>
+<td style="text-align: left;">Array[string]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Distinct condition labels for the item as sold, including whether it is offered for resale. Does not establish return eligibility. Well-known labels: <code>new</code> (unused), <code>used</code> (previously used), <code>refurbished</code> (restored to working order), <code>secondhand</code> (offered as a resale item; does not by itself assert prior use, wear, or refurbishment). Labels can describe complementary facts. Businesses SHOULD set <code>condition</code> explicitly on every physical-goods variant, including <code>["new"]</code>; it need not be supplied for non-physical goods. Omit when not stated. Platforms MUST NOT reject a variant because it has an unrecognized label or interpret that label as <code>new</code>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">options</td>
@@ -20196,6 +20208,12 @@ within the UCP.</p>
 <td style="text-align: left;">Variant availability for purchase.</td>
 </tr>
 <tr>
+<td style="text-align: left;">condition</td>
+<td style="text-align: left;">Array[string]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Distinct condition labels for the item as sold, including whether it is offered for resale. Does not establish return eligibility. Well-known labels: <code>new</code> (unused), <code>used</code> (previously used), <code>refurbished</code> (restored to working order), <code>secondhand</code> (offered as a resale item; does not by itself assert prior use, wear, or refurbishment). Labels can describe complementary facts. Businesses SHOULD set <code>condition</code> explicitly on every physical-goods variant, including <code>["new"]</code>; it need not be supplied for non-physical goods. Omit when not stated. Platforms MUST NOT reject a variant because it has an unrecognized label or interpret that label as <code>new</code>.</td>
+</tr>
+<tr>
 <td style="text-align: left;">options</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-selected-option">Selected Option</a>]</td>
 <td style="text-align: left;">Optional</td>
@@ -20476,6 +20494,12 @@ within the UCP.</p>
 <td style="text-align: left;"><a href="/draft/specification/reference/#shopping-types-availability">Availability</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Variant availability for purchase.</td>
+</tr>
+<tr>
+<td style="text-align: left;">condition</td>
+<td style="text-align: left;">Array[string]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Distinct condition labels for the item as sold, including whether it is offered for resale. Does not establish return eligibility. Well-known labels: <code>new</code> (unused), <code>used</code> (previously used), <code>refurbished</code> (restored to working order), <code>secondhand</code> (offered as a resale item; does not by itself assert prior use, wear, or refurbishment). Labels can describe complementary facts. Businesses SHOULD set <code>condition</code> explicitly on every physical-goods variant, including <code>["new"]</code>; it need not be supplied for non-physical goods. Omit when not stated. Platforms MUST NOT reject a variant because it has an unrecognized label or interpret that label as <code>new</code>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">options</td>
@@ -20796,6 +20820,12 @@ within the UCP.</p>
 <td style="text-align: left;">Array[string]</td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Filter by product categories (OR logic — matches products in any listed categories). Values match against the value field in product category entries. Valid values can be discovered from the categories field in search results, merchant documentation, or standard taxonomies that businesses may align with.</td>
+</tr>
+<tr>
+<td style="text-align: left;">condition</td>
+<td style="text-align: left;">Array[string]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Filter by variant condition labels (OR logic). A variant matches if its <code>condition</code> contains at least one requested label. A variant with no stated condition does not match.</td>
 </tr>
 <tr>
 <td style="text-align: left;">price</td>
@@ -22090,6 +22120,12 @@ within the UCP.</p>
 <td style="text-align: left;">Variant availability for purchase.</td>
 </tr>
 <tr>
+<td style="text-align: left;">condition</td>
+<td style="text-align: left;">Array[string]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Distinct condition labels for the item as sold, including whether it is offered for resale. Does not establish return eligibility. Well-known labels: <code>new</code> (unused), <code>used</code> (previously used), <code>refurbished</code> (restored to working order), <code>secondhand</code> (offered as a resale item; does not by itself assert prior use, wear, or refurbishment). Labels can describe complementary facts. Businesses SHOULD set <code>condition</code> explicitly on every physical-goods variant, including <code>["new"]</code>; it need not be supplied for non-physical goods. Omit when not stated. Platforms MUST NOT reject a variant because it has an unrecognized label or interpret that label as <code>new</code>.</td>
+</tr>
+<tr>
 <td style="text-align: left;">options</td>
 <td style="text-align: left;">Array[<a href="/draft/specification/reference/#shopping-types-selected-option">Selected Option</a>]</td>
 <td style="text-align: left;">Optional</td>
@@ -22272,6 +22308,12 @@ within the UCP.</p>
 <td style="text-align: left;"><a href="/draft/specification/reference/#shopping-types-availability">Availability</a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">Variant availability for purchase.</td>
+</tr>
+<tr>
+<td style="text-align: left;">condition</td>
+<td style="text-align: left;">Array[string]</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Distinct condition labels for the item as sold, including whether it is offered for resale. Does not establish return eligibility. Well-known labels: <code>new</code> (unused), <code>used</code> (previously used), <code>refurbished</code> (restored to working order), <code>secondhand</code> (offered as a resale item; does not by itself assert prior use, wear, or refurbishment). Labels can describe complementary facts. Businesses SHOULD set <code>condition</code> explicitly on every physical-goods variant, including <code>["new"]</code>; it need not be supplied for non-physical goods. Omit when not stated. Platforms MUST NOT reject a variant because it has an unrecognized label or interpret that label as <code>new</code>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">options</td>
