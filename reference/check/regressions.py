@@ -450,3 +450,34 @@ async def check_quantity_units(transport: str, bundle: Bundle):
       bundle.check_call(call, label)
       bundle.check_models(call, label)
     return platform.calls
+
+
+async def check_component_lines(transport: str, bundle: Bundle):
+  """Ignore lines that carry `parent_id` on update: no charge, no refusal."""
+  line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
+  async with world(transport, "core") as platform:
+    for noun in ("cart", "checkout"):
+      made = await platform.send(
+        f"create_{noun}", {"line_items": [line], "buyer": BUYER}
+      )
+      parent = made["line_items"][0]["id"]
+      # Neither charged when the store sells the item, nor refused when not.
+      for item in ("var_poster_pack_digital", "var_none"):
+        component = {"item": {"id": item}, "quantity": 1, "parent_id": parent}
+        body = {
+          "line_items": [{"id": parent, **line}, component],
+          "buyer": BUYER,
+        }
+        reply = await platform.send(f"update_{noun}", body, made["id"])
+        expect(reply == made, f"components: {item} changed the {noun}")
+
+      # The rest of the update still applies.
+      body["line_items"][0]["quantity"] = 2
+      reply = await platform.send(f"update_{noun}", body, made["id"])
+      expect(len(reply["line_items"]) == 1, "components: line was kept")
+      expect(reply["totals"][-1]["amount"] == 1800, "components: total")
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/component-lines #{index} {call['operation']}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+    return platform.calls

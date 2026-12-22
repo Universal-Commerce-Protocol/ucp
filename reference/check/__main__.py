@@ -29,6 +29,7 @@ from reference.check.negotiation import (
 )
 from reference.check.regressions import (
   check_cart_conversion,
+  check_component_lines,
   check_empty_checkout,
   check_extension_layers,
   check_idempotency,
@@ -84,6 +85,10 @@ async def main(update: bool) -> None:
       transport, bundles["core"]
     )
     print(f"ok  {transport}-units: a sale basis is never reinterpreted")
+    calls[f"{transport}-components"] = await check_component_lines(
+      transport, bundles["core"]
+    )
+    print(f"ok  {transport}-components: lines with parent_id are ignored")
 
   for name in (
     "core",
@@ -93,6 +98,7 @@ async def main(update: bool) -> None:
     "empty",
     "conversion",
     "units",
+    "components",
   ):
     same = calls[f"rest-{name}"] == calls[f"mcp-{name}"]
     expect(same, f"{name}: REST and MCP carried different payloads")

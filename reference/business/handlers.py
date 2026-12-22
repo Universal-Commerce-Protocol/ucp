@@ -144,8 +144,15 @@ def _check_units(lines: list) -> tuple[list, list[models.MessageError]]:
 def _requested(call: Call, kind: type[StoredCart] = StoredCart):
   """Read what the Platform set on a cart or checkout from the request."""
   body = call.body
+  # Lines with `parent_id` on an update are bundle components: ignored.
+  lines = [
+    line
+    for line in body.line_items or []
+    if not isinstance(line, models.LineItemUpdateRequest)
+    or line.parent_id is None
+  ]
   requested = kind(
-    line_items=body.line_items or [],
+    line_items=lines,
     codes=[],
     buyer=body.buyer,
     context=body.context,
