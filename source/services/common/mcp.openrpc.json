@@ -37,6 +37,12 @@
           { "$ref": "../../schemas/common/types/error_response.json" }
         ]
       },
+      "identity_result": {
+        "oneOf": [
+          { "$ref": "../../schemas/common/identity.json" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
       "meta": {
         "type": "object",
         "description": "Request metadata mapping to UCP standard headers.",
@@ -125,6 +131,22 @@
       "result": {
         "name": "response",
         "schema": {"$ref": "#/components/schemas/ask_result"}
+      }
+    },
+    {
+      "name": "get_identity",
+      "summary": "Get the authenticated buyer's identity profile",
+      "description": "Get the authenticated buyer's identity profile and negotiated identity extensions.",
+      "params": [
+        {
+          "name": "meta",
+          "required": true,
+          "schema": {"$ref": "#/components/schemas/meta"}
+        }
+      ],
+      "result": {
+        "name": "response",
+        "schema": {"$ref": "#/components/schemas/identity_result"}
       }
     }
   ]
