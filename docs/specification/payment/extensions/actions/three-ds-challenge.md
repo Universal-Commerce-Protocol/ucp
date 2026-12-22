@@ -85,6 +85,15 @@ provider-specific POST, such as submitting CReq to an ACS challenge URL. The
 Platform performs an ordinary navigation to it; it **MUST NOT** construct
 provider requests, parse challenge payloads, or relay 3DS protocol data.
 
+A Business-operated `config.url` can be used only if its origin is already
+allowed by the handler's trust policy; see
+[allowed origins](../authentication.md#surface-rendering-and-notifications). If
+a Platform cannot process an Action occurrence, it follows Payment
+Authentication's [decline rules](../authentication.md#decline-failure-and-abandonment)
+and the Checkout [Actions](../../../shopping/checkout/index.md#actions)
+fallback, handoff, and cancellation rules; Businesses provide `continue_url` as
+[Continue URL](../../../shopping/checkout/index.md#continue-url) requires.
+
 ## Platform Behavior
 
 The Platform **MUST**:

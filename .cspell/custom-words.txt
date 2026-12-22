@@ -221,5 +221,9 @@ vnd
 webm
 webmcp
 WebMCP
+# OAuth sender-constrained tokens (RFC 9449 DPoP)
+DPoP
+dpop
+algs
 # GS1 product data standards
 GDSN
