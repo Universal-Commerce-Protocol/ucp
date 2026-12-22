@@ -229,7 +229,7 @@ async def shop(platform: Platform, query: str, code: str = "WELCOME10"):
       )
       for line in checkout.line_items
     ],
-    buyer=models.Buyer(
+    buyer=models.BuyerUpdateRequest(
       first_name="Ada", last_name="Lovelace", email="ada@example.com"
     ),
     context=context,
