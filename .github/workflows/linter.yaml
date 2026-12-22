@@ -31,7 +31,9 @@ on:
       - "scripts/**"
       - "source/**"
       - "docs/**"
+      - "reference/**"
       - "*.py"
+      - "*.md"
 
 permissions:
   contents: read      # Required to checkout the code

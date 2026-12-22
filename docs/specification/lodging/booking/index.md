@@ -16,11 +16,6 @@
 
 # Booking Capability
 
-!!! note "Draft - Work in Progress"
-    This capability is in **draft status**. Implementers are cautioned that data
-    models, protocol bindings, and operational flows are under active iteration
-    and may undergo breaking changes as the specification evolves.
-
 * **Capability Name:** `dev.ucp.lodging.booking`
 
 ## Overview
@@ -57,7 +52,7 @@ Booking follows a progressive session lifecycle:
      |                  |                                 |
      | (platform can    |                                 | continue_url
      |  call Complete   |                                 |
-     | Booking Session) |                                 |
+     |     Booking)     |                                 |
      +--------+---------+                                 |
               |                                           |
               | Complete Booking                          |
@@ -121,7 +116,7 @@ Booking follows a progressive session lifecycle:
       policy), resolves binding rate rules, enforces accommodation unit
       capacity bounds, calculates authoritative totals (`totals[]`), and attaches
       binding cancellation terms (`policies[]`). A confirmed reservation is not created
-      until the session is finalized via Complete Booking Session.
+      until the session is finalized via Complete Booking.
 
 ### Pricing Scope
 
@@ -322,14 +317,14 @@ submits payment, the platform populates the `payment.instruments` array with the
 collected instrument data.
 
 The `payment` object is optional on booking session creation and update operations.
-At completion (`complete_booking_session`), `payment` is **REQUIRED** to establish the binding
+At completion (`complete_booking`), `payment` is **REQUIRED** to establish the binding
 payment agreement:
 
 * **Immediate Card Payments**: For immediate charges or upfront card guarantees,
   `payment.instruments` is populated with the collected instrument data.
 * **Payment Terms Confirmation**: Complete confirms the already-selected payment term;
   it does **not** transmit finalized terms. `selected_term_id` is intentionally omitted on
-  Complete because term selection occurs through Update (`update_booking_session`)
+  Complete because term selection occurs through Update (`update_booking`)
   which can change pricing and derived state before the session reaches `ready_for_complete`.
 * **No Instrument Required**: When no instrument is needed (e.g., deferred or pay-at-property reservations
   requiring no upfront card guarantee), an empty payment object (`payment: {}`) validates
@@ -345,7 +340,7 @@ platform receives messages indicating what's needed to progress.
 
 * **`incomplete`**: Booking session is missing required information or has
     issues that need resolution. Platform should inspect `messages` array for
-    context and should attempt to resolve via Update Booking Session.
+    context and should attempt to resolve via Update Booking.
 * **`requires_escalation`**: Booking session requires information that
     cannot be provided via API, or user input is required. Platform should
     inspect `messages` to understand what's needed. If any `recoverable` errors
@@ -355,7 +350,7 @@ platform receives messages indicating what's needed to progress.
     collected if required, lead guest identification via `booker` or
     primary guest assignment (`role: "primary"`), and all outstanding gating
     actions resolved) and platform
-    can finalize programmatically. Platform can call Complete Booking Session.
+    can finalize programmatically. Platform can call Complete Booking.
 * **`complete_in_progress`**: Business is processing the Complete Booking
     request. The response **MUST NOT** contain a `confirmation` field.
     See [Accepted Completion](../../shopping/checkout/index.md#accepted-completion)
@@ -373,9 +368,9 @@ platform receives messages indicating what's needed to progress.
 * **Inventory Hold Strategies**: Businesses **MAY** place a temporary soft hold on inventory
   for the duration of `expires_at`, or **MAY** employ optimistic concurrency by
   verifying inventory availability in real-time on session updates and performing final allocation
-  upon Complete Booking Session.
+  upon Complete Booking.
 * **Release Mechanisms**: If the booking flow is abandoned, the Platform **MAY**
-  call Cancel Booking Session to explicitly release any held inventory and session state.
+  call Cancel Booking to explicitly release any held inventory and session state.
   Otherwise any held resources are automatically released when `expires_at` elapses.
 
 ### Actions
@@ -391,10 +386,10 @@ Every Action gates the effect specified for its Action type. While `incomplete`,
 an Action may identify work the Business needs completed before it can return
 `ready_for_complete`. After processing the Action according to its Action type
 contract (e.g., redirecting buyer via `url_redirect`), the Platform **SHOULD** use
-Get Booking Session or a subsequent Update Booking Session to obtain the latest
+Get Booking or a subsequent Update Booking to obtain the latest
 booking state.
 
-If an Action prevents Complete Booking Session from being accepted, the Business
+If an Action prevents Complete Booking from being accepted, the Business
 **MUST** return the current booking session with `status: incomplete` (or
 `status: requires_escalation` if user handoff is required) and an error Message
 with `severity: "recoverable"` whose `path` selects that exact Action occurrence.
@@ -475,9 +470,9 @@ Businesses **MUST** provide `continue_url` when returning `status` =
   de-duplicate entries that share a `accommodation_type` or `rate_plan`.
 * **MUST** identify a lead guest by providing `booker` details or designating at
   least one guest with `role: "primary"` (including full legal name and contact
-  details) prior to invoking Complete Booking Session. A Platform that receives
+  details) prior to invoking Complete Booking. A Platform that receives
   `ready_for_complete` without an identified lead **MUST NOT** call Complete
-  Booking Session, and **SHOULD** correct the session via Update Booking Session
+  Booking, and **SHOULD** correct the session via Update Booking
   or escalate via `continue_url` if available.
 * **SHOULD** send `expected_pricing` when booking originates from an offer with known pricing,
   so the Business can perform price matching and offer reconciliation.
@@ -545,47 +540,47 @@ Businesses **MUST** provide `continue_url` when returning `status` =
 
 The Booking capability defines the following logical operations:
 
-| Operation                    | Description                                                                         |
-| :--------------------------- | :---------------------------------------------------------------------------------- |
-| **Create Booking Session**   | Initiates a new booking session. Called as soon as a user expresses booking intent. |
-| **Get Booking Session**      | Retrieves the current state of a booking session.                                   |
-| **Update Booking Session**   | Updates a booking session via full resource replacement.                            |
-| **Complete Booking Session** | Finalizes the booking and confirms the reservation.                                 |
-| **Cancel Booking Session**   | Cancels a booking session.                                                          |
+| Operation            | Description                                                                         |
+| :------------------- | :---------------------------------------------------------------------------------- |
+| **Create Booking**   | Initiates a new booking session. Called as soon as a user expresses booking intent. |
+| **Get Booking**      | Retrieves the current state of a booking session.                                   |
+| **Update Booking**   | Updates a booking session via full resource replacement.                            |
+| **Complete Booking** | Finalizes the booking and confirms the reservation.                                 |
+| **Cancel Booking**   | Cancels a booking session.                                                          |
 
-### Create Booking Session
+### Create Booking
 
 Invoked by the platform when the user expresses booking intent to initiate a
 session with upper-funnel property, stay, and stay date parameters.
 
-{{ method_fields('create_booking_session', 'lodging/rest.openapi.json', 'lodging/booking') }}
+{{ method_fields('create_booking', 'lodging/rest.openapi.json', 'lodging/booking') }}
 
-### Get Booking Session
+### Get Booking
 
 Retrieves the latest state of the booking session resource.
 
-{{ method_fields('get_booking_session', 'lodging/rest.openapi.json', 'lodging/booking') }}
+{{ method_fields('get_booking', 'lodging/rest.openapi.json', 'lodging/booking') }}
 
-### Update Booking Session
+### Update Booking
 
 Performs a full replacement of the booking session resource. The platform is
 **REQUIRED** to send the complete booking state containing any data updates
 (e.g., guest profiles, guest assignments, booker details).
 
-{{ method_fields('update_booking_session', 'lodging/rest.openapi.json', 'lodging/booking') }}
+{{ method_fields('update_booking', 'lodging/rest.openapi.json', 'lodging/booking') }}
 
-### Complete Booking Session
+### Complete Booking
 
 Final booking placement call. Invoked when payment has been collected and the
 user commits to finalize the reservation.
 
-{{ method_fields('complete_booking_session', 'lodging/rest.openapi.json', 'lodging/booking') }}
+{{ method_fields('complete_booking', 'lodging/rest.openapi.json', 'lodging/booking') }}
 
-### Cancel Booking Session
+### Cancel Booking
 
 Cancels an active booking session prior to completion.
 
-{{ method_fields('cancel_booking_session', 'lodging/rest.openapi.json', 'lodging/booking') }}
+{{ method_fields('cancel_booking', 'lodging/rest.openapi.json', 'lodging/booking') }}
 
 ## Transport Bindings
 

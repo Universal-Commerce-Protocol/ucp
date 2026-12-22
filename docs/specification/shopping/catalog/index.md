@@ -32,6 +32,7 @@ This enables product discovery before checkout, supporting use cases like:
 | :--- | :--- |
 | [`dev.ucp.shopping.catalog.search`](search.md) | Search for products using query text and filters. |
 | [`dev.ucp.shopping.catalog.lookup`](lookup.md) | Retrieve products or variants by identifier. |
+| [`dev.ucp.shopping.catalog.feed`](feed.md) | Materialized catalog feeds for offline indexing; extends the common [Feed capability](../../common/feed/index.md) with a record type. |
 
 ## Key Concepts
 
@@ -264,8 +265,8 @@ response because it does not recognize a media item's `type`. It **MAY**
 present such an item from `preview` and `name`, or omit it. Recognizing a
 `type` only enables type-specific presentation.
 
-A Platform **MAY** refuse to load or embed a media URL that does not use the
-`https` scheme.
+A Platform **MUST NOT** load or embed a media URL that does not use the `https`
+scheme.
 
 A Platform selects a rendition from `sources` by `mime_type` and dimensions. A
 Business that provides `sources` **SHOULD** include the rendition at `url`.
@@ -592,9 +593,17 @@ well-known scopes for user-authenticated access:
 Scope declaration, derivation, and rules for extending this set with
 custom scopes are defined in [Identity Linking — Scopes](../../common/identity-linking/index.md#scopes).
 
+[Catalog Feed](feed.md) access is Platform-level; no user-authenticated scope
+is defined for it (see the common
+[Feed capability](../../common/feed/index.md#scopes)).
+
 ## Transport Bindings
 
 The capabilities above are bound to specific transport protocols:
 
 * [REST Binding](rest.md): RESTful API mapping.
 * [MCP Binding](mcp.md): Model Context Protocol mapping via JSON-RPC.
+
+[Catalog Feed](feed.md) is document-based and defines no transport binding; a
+Platform fetches the endpoint and documents defined by the common
+[Feed capability](../../common/feed/index.md) directly.
