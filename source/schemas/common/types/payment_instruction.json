@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/payment_instruction.json",
+  "title": "Payment Instruction",
+  "description": "Where and how the Buyer pays one payment on an Order or a Booking: how much, who is owed, which account to pay into, and what to quote so the payment can be matched. Business-issued, response-only, and readable for as long as the payment is outstanding.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "amount",
+    "payee",
+    "account"
+  ],
+  "properties": {
+    "schedule_id": {
+      "type": "string",
+      "description": "The payment schedule this instruction settles. When present, MUST match one `payment.accepted_term.schedules[].id` on an Order, or one schedule `id` of the selected term in `payment.terms[]` on a Booking. Omitted when no Payment Terms schedule applies, such as a single transfer with no accepted term."
+    },
+    "invoice_id": {
+      "type": "string",
+      "description": "The invoice this instruction settles, once the Business has issued one. Omitted before an invoice exists, such as a deposit due on a proforma invoice. A Platform MUST NOT start a payment against an instruction whose invoice the Business reports as not payable, for example one on hold."
+    },
+    "amount": {
+      "$ref": "amount.json",
+      "description": "Full amount of this payment, in minor units of the Order's or Booking's `currency`. MUST equal the invoice's `amount` when `invoice_id` is present, otherwise the schedule's `amount` when `schedule_id` is present, otherwise the Order or Booking total. It is not reduced when part of the payment arrives."
+    },
+    "payee": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "name"
+      ],
+      "description": "The party the Buyer owes this payment to. MAY differ from the Business, for example a factoring company or a pay-later provider that paid the Business upfront. When it differs, Platforms SHOULD show the payee's name to the Buyer before the Buyer pays.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Legal name of the payee, as registered with its bank. Not a trading or store name."
+        },
+        "profile": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the payee's UCP profile. REQUIRED when the payee is not the Business and has a UCP profile; otherwise SHOULD be present when the payee has one. Identifies the payee by more than a display name, so a Platform can check it against another artifact that names the same payee. Platforms MUST compare it as an exact string."
+        }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "The bank account to pay into. Carries an IBAN where one exists, and otherwise an account number with whatever local routing details the destination needs.",
+      "properties": {
+        "iban": {
+          "type": "string",
+          "minLength": 1,
+          "description": "International Bank Account Number (ISO 13616), without spaces."
+        },
+        "bic": {
+          "type": "string",
+          "description": "Business Identifier Code (ISO 9362) of the receiving bank, also called the SWIFT code."
+        },
+        "account_number": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Account number, for destinations that don't use IBAN."
+        },
+        "bank_code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Local routing code of the receiving bank or branch. Its scheme is given by `bank_code_type`."
+        },
+        "bank_code_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Scheme of `bank_code`, drawn from an open vocabulary. Required when `bank_code` is present. Platforms MUST pass unrecognized values through unchanged.",
+          "examples": [
+            "aba_routing",
+            "sort_code",
+            "bsb",
+            "ifsc",
+            "cnaps",
+            "clabe",
+            "se_clearing",
+            "za_branch"
+          ]
+        },
+        "bank_name": {
+          "type": "string",
+          "description": "Name of the receiving bank, for display and for transfers that need it."
+        },
+        "country": {
+          "type": "string",
+          "description": "ISO 3166-1 alpha-2 country code of the receiving bank."
+        },
+        "dedicated": {
+          "type": "boolean",
+          "default": false,
+          "description": "True when the Business issued this account for this Order, Booking or schedule only, such as a virtual account. A payment into a dedicated account identifies the Order by itself, so `remittance_reference` MAY be omitted."
+        }
+      },
+      "dependentRequired": {
+        "bank_code": [
+          "bank_code_type"
+        ]
+      }
+    },
+    "remittance_reference": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The reference the Buyer MUST quote on the transfer so the payee can match the payment. Unless the payee requires its own reference (factoring, collection accounts), it SHOULD equal the invoice's `id` when `invoice_id` is present; otherwise, on an Order, the Order's `label` when the Business sets one, else its `id`; on a Booking, `confirmation.label` when present, else `confirmation.id`. A Booking's own `id` identifies the session, not the confirmed booking, and SHOULD NOT be used. REQUIRED unless `account.dedicated` is true."
+    },
+    "due_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 date-time by which the payment is due. Once the invoice is issued, this is the invoice's due date; before that, the schedule's `due_at`. Omitted while the due date depends on a future event."
+    },
+    "description": {
+      "$ref": "description.json",
+      "description": "Buyer-facing text about this payment, for display only. Platforms MUST NOT parse payee or account details out of it."
+    }
+  },
+  "allOf": [
+    {
+      "description": "The account carries an IBAN or an account number.",
+      "properties": {
+        "account": {
+          "anyOf": [
+            {
+              "required": [
+                "iban"
+              ]
+            },
+            {
+              "required": [
+                "account_number"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "A remittance reference is required unless the account is dedicated to this payment.",
+      "if": {
+        "not": {
+          "properties": {
+            "account": {
+              "properties": {
+                "dedicated": {
+                  "const": true
+                }
+              },
+              "required": [
+                "dedicated"
+              ]
+            }
+          },
+          "required": [
+            "account"
+          ]
+        }
+      },
+      "then": {
+        "required": [
+          "remittance_reference"
+        ]
+      }
+    }
+  ]
+}

@@ -225,3 +225,13 @@ WebMCP
 DPoP
 dpop
 algs
+IBAN
+iban
+ifsc
+cnaps
+clabe
+COBADEFFXXX
+ABNA
+ABNANL
+NWBK
+NWBKGB

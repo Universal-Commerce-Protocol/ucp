@@ -208,6 +208,211 @@ charges](split-payments.md#later-charges) defines. How a Business collects a
 schedule whose charge fails after completion is not defined by this
 extension.
 
+## Payment instructions
+
+A schedule says what is owed and when. When the Buyer pays it outside UCP, by
+bank transfer for example, the Buyer also needs to know who to pay, into which
+account, and what to quote so the payment can be matched. The Order carries
+that in `payment.instructions[]`, one entry per payment. A Booking carries it
+in the same place, for the selected term's schedules that are paid outside
+UCP, such as a deposit by bank transfer. Instructions are Business-issued: a
+Platform **MUST NOT** send them, including on the Booking's create, update and
+complete requests. On a Booking, a Business **MUST** return instructions only
+once `status` is `completed`, and **MUST** omit them before then: until the
+booking is confirmed there is nothing to pay against, and `confirmation`,
+which the reference below relies on, does not exist yet.
+
+* `amount` is the full amount of the payment. It **MUST** equal the `amount`
+  of the invoice named by `invoice_id` when present, otherwise the `amount` of
+  the schedule named by `schedule_id`, otherwise the Order or Booking total. It
+  is not reduced when part of the payment arrives.
+* `schedule_id` is omitted when no schedule applies, such as a single transfer
+  for the whole Order with no accepted term. A Business **MUST** return at
+  most one instruction without `schedule_id`.
+* A payment has one instruction even when the Business accepts it into more
+  than one account: the Business returns the account it wants paid.
+* Unless the payee requires its own reference (factoring, collection
+  accounts), `remittance_reference` **SHOULD** equal the invoice's `id` when
+  `invoice_id` is present. Otherwise it **SHOULD** equal the Order's `label`
+  when the Business sets one, else the Order's `id`. On a Booking it
+  **SHOULD** equal `confirmation.label` when present, else `confirmation.id`:
+  the Booking's own `id` identifies the session, not the confirmed booking.
+* `remittance_reference` is required unless the account is dedicated to this
+  payment (`account.dedicated`), such as a virtual account.
+* Once the invoice is issued, `due_at` is the invoice's due date. Before that,
+  it is the schedule's `due_at`, and it is omitted while the date depends on a
+  later event, as [Due dates](#due-dates) requires.
+* This extension does not carry the invoice itself. When `invoice_id` is
+  present, the Business is the only source for the invoice's amount and due
+  date, and a Platform cannot check `amount` or `due_at` against other UCP
+  data.
+* `payee.name` is the name the payee's bank holds for the account, not a
+  trading or store name. Where the Buyer's bank checks the name before a
+  transfer, as under the EU's Verification of Payee or the UK's Confirmation
+  of Payee, any other name shows as a mismatch.
+* `payee` **MAY** differ from the Business, for example a factoring company or
+  a pay-later provider that paid the Business upfront. A Platform **SHOULD**
+  show the payee's name to the Buyer before the Buyer pays.
+* `payee.profile` is the payee's UCP profile URL, so the payee can be matched
+  by identifier rather than by name. A Business **MUST** include it when the
+  payee is not the Business and has a UCP profile, such as a pay-later
+  provider that financed the schedule, and **SHOULD** include it in other
+  cases where the payee has one. A Platform **MUST** compare it as an exact
+  string, and **MUST NOT** rely on schema validation of its `uri` format.
+
+A Business **MUST** keep the instructions readable on the Order or Booking for
+as long as the payment is outstanding, not only in the response that completes the
+Checkout. A Business **MUST** store each instruction when it first returns it,
+and serve that stored copy afterwards, rather than building it again from its
+current bank settings. Otherwise a later edit to those settings would change
+every outstanding instruction without anyone seeing it. A change to those
+settings is not a change to a stored instruction while its account can still
+receive the payment: the Business keeps serving it, with no warning. When the
+account can no longer receive the payment, the Business **MUST** replace the
+instruction. The stored instruction is the one the Business stands behind, and
+payment details it shows the Buyer elsewhere, such as in an order email,
+**SHOULD** match it.
+
+A Booking that reaches `completed` is immutable, with one exception:
+`payment.instructions` and the `payment_instructions_changed` warning. They
+describe a payment the Business is still owed, such as a deposit due weeks
+after booking, so the Business keeps them current while that payment is
+outstanding, as this section requires. Every other field of a completed
+Booking stays as it was, and a Platform reads the current instructions with
+[Get Booking](../../lodging/booking/index.md#get-booking).
+
+When a Platform knows the Buyer has paid part of a payment, it **MUST NOT**
+ask the Buyer to pay `amount` again, and **MUST NOT** work out what remains
+itself. Whether a part payment counts toward what is owed depends on the
+payee: some apply it, and some leave an invoice open for its full amount. How
+a Business reports what remains is not defined by this extension.
+
+A Platform **MUST NOT** start a payment against an instruction whose invoice
+the Business reports as not payable, for example one on hold. How a Business
+reports that an invoice is not payable is not defined by this extension.
+
+Invoice-redirection fraud usually keeps the payee's name and replaces the
+account. An instruction stays the same instruction while its `schedule_id`
+stays the same or, without `schedule_id`, while it is the one instruction for
+the whole Order or Booking. Adding `invoice_id` once the invoice is issued
+does not make it a new one. Once a Business has returned an instruction, a
+change to its `account` or `payee` **MUST** be reported as a
+`payment_instructions_changed` warning in `messages[]`, with `presentation:
+"disclosure"` and `path` set to the changed entry. This includes a Business
+replacing a stored instruction because its own account changed, such as a
+closed account. The Business **MUST** repeat the warning in every response
+while that payment is outstanding, so a Platform that did not read the Order
+or Booking in between still sees it. A Platform **MUST** get the Buyer's
+confirmation before an agent pays into a changed account.
+
+A Net 30 term financed by a pay-later provider. The provider paid the Business
+upfront, so the Buyer pays the provider, quoting the invoice:
+
+<!-- ucp:example schema=common/payment_terms def=order_payment -->
+```json
+{
+  "accepted_term": {
+    "id": "net30",
+    "title": "Pay in 30 days",
+    "schedules": [
+      {
+        "id": "sch_net30",
+        "type": "deferred",
+        "description": { "plain": "Due 30 days after the invoice date." },
+        "amount": 1250000
+      }
+    ]
+  },
+  "instructions": [
+    {
+      "schedule_id": "sch_net30",
+      "invoice_id": "INV-2026-0042",
+      "amount": 1250000,
+      "payee": {
+        "name": "Example Pay Later GmbH",
+        "profile": "https://pay.example-provider.com/.well-known/ucp"
+      },
+      "account": {
+        "iban": "DE89370400440532013000",
+        "bic": "COBADEFFXXX",
+        "country": "DE"
+      },
+      "remittance_reference": "INV-2026-0042",
+      "due_at": "2027-01-12T00:00:00Z"
+    }
+  ]
+}
+```
+
+A deposit on a Booking, paid into a virtual account the Business issued for
+this booking only. The account identifies the payment by itself, so there is
+no `remittance_reference`:
+
+<!-- ucp:example schema=common/payment_terms def=booking_payment op=read direction=response -->
+```json
+{
+  "terms": [
+    {
+      "id": "deposit_balance",
+      "title": "30% deposit now, balance at check-in",
+      "schedules": [
+        {
+          "id": "sch_deposit",
+          "type": "deferred",
+          "description": { "plain": "30% deposit by bank transfer, due by 4 March 2027." },
+          "amount": 18000,
+          "due_at": "2027-03-04T23:59:59Z"
+        },
+        {
+          "id": "sch_balance",
+          "type": "at_property",
+          "description": { "plain": "Balance paid at the property on arrival." },
+          "amount": 42000
+        }
+      ]
+    }
+  ],
+  "selected_term_id": "deposit_balance",
+  "instructions": [
+    {
+      "schedule_id": "sch_deposit",
+      "amount": 18000,
+      "payee": { "name": "Example Hotel B.V." },
+      "account": {
+        "iban": "NL91ABNA0417164300",
+        "bic": "ABNANL2A",
+        "country": "NL",
+        "dedicated": true
+      },
+      "due_at": "2027-03-04T23:59:59Z"
+    }
+  ]
+}
+```
+
+A single bank transfer for a whole Order, with no accepted term. There is no
+schedule to name, so `schedule_id` is omitted, and the reference is the
+Order's `label`:
+
+<!-- ucp:example schema=common/payment_terms def=order_payment -->
+```json
+{
+  "instructions": [
+    {
+      "amount": 8950,
+      "payee": { "name": "Example Store Ltd" },
+      "account": {
+        "iban": "GB29NWBK60161331926819",
+        "bic": "NWBKGB2L",
+        "country": "GB"
+      },
+      "remittance_reference": "ORD-10457",
+      "description": { "plain": "Pay by bank transfer within 7 days, quoting ORD-10457." }
+    }
+  ]
+}
+```
+
 ## Disclosures
 
 Some terms carry display obligations. An installment plan with a finance charge
@@ -306,8 +511,9 @@ terms and the selected term.
 
 ### Order Payment
 
-On the Order, `payment` carries the accepted term. The terms offered at checkout
-are not projected.
+On the Order, `payment` carries the accepted term and, for payments made
+outside UCP, the [payment instructions](#payment-instructions). The terms
+offered at checkout are not projected.
 
 The accepted term is the agreement, not a running balance. When the Order is
 created, a Business **MUST** ensure its schedule amounts sum to the Order
@@ -319,6 +525,14 @@ what happened after.
 
 {{ extension_schema_fields('payment_terms.json#/$defs/order_payment', 'payment/extensions/terms') }}
 
+### Booking Payment
+
+On a Booking, `payment` carries the available terms and the selected term, as
+on a Checkout, and the [payment instructions](#payment-instructions) for the
+selected term's schedules that are paid outside UCP.
+
+{{ extension_schema_fields('payment_terms.json#/$defs/booking_payment', 'payment/extensions/terms') }}
+
 ### Entities
 
 #### Payment Term
@@ -328,6 +542,10 @@ what happened after.
 #### Payment Schedule
 
 {{ schema_fields('types/payment_schedule', 'payment/extensions/terms') }}
+
+#### Payment Instruction
+
+{{ schema_fields('types/payment_instruction', 'payment/extensions/terms') }}
 
 ## Examples
 
@@ -655,6 +873,14 @@ Platforms **MUST**:
 * Process disclosures attached to terms per
   [Warning Presentation](../../shopping/checkout/index.md#warning-presentation), escalating through
   `continue_url` when the rendering contract cannot be honored.
+* Not send `payment.instructions` on any request.
+* Get the Buyer's confirmation before an agent pays into an account that a
+  `payment_instructions_changed` warning reports as changed.
+* Not ask the Buyer to pay `amount` again after part of the payment arrives,
+  and not work out what remains itself.
+* Not start a payment against an instruction whose invoice the Business reports
+  as not payable.
+* Compare `payee.profile` as an exact string.
 
 Platforms **MAY** use `type` and `due_at` for enhanced presentation — calendar
 views, countdowns, reminders. This is optional; recognizing a `type` never
@@ -687,6 +913,14 @@ Businesses **MUST**:
   only in the paired policy `description`.
 * Carry the accepted term onto the Order as `payment.accepted_term`, along with
   any disclosure that governed it.
+* Store each payment instruction when it first returns it, serve that stored
+  copy while the payment is outstanding, and replace it only when its account
+  can no longer receive the payment.
+* Report a change to an instruction's `account` or `payee` as a
+  `payment_instructions_changed` warning, and repeat it in every response while
+  that payment is outstanding.
+* Return Booking instructions only once the Booking is `completed`.
+* Include `remittance_reference` unless the account is dedicated to the payment.
 
 Businesses **SHOULD**:
 
