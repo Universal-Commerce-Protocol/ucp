@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/redeemable_payment_instrument.json",
+  "title": "Redeemable Payment Instrument",
+  "description": "A payment instrument that holds value the Buyer redeems, such as a gift card or store credit. This schema does not define the credential; the payment handler that offers the instrument defines it.",
+  "allOf": [
+    {
+      "$ref": "payment_instrument.json"
+    },
+    {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "redeemable",
+          "description": "Indicates this is a redeemable payment instrument."
+        },
+        "display": {
+          "type": "object",
+          "description": "Display information for this redeemable payment instrument.",
+          "properties": {
+            "balance": {
+              "$ref": "amount.json",
+              "description": "Value available to redeem, in the minor units of the currency of the resource that carries the instrument."
+            }
+          }
+        }
+      }
+    }
+  ]
+}
