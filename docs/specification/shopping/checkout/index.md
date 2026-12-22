@@ -937,6 +937,12 @@ item.
 The `continue_url` field enables checkout handoff from platform to business UI,
 allowing the buyer to continue and finalize the checkout session.
 
+When a browser-driving platform holds an active user token and `continue_url`'s
+origin publishes an endpoint, it can set up a web session via
+[Identity Linking Browser Sessions](../../common/identity-linking/index.md#browser-sessions),
+passing `continue_url` as that section describes; otherwise it opens
+`continue_url` directly.
+
 ### Availability
 
 Businesses **MUST** provide `continue_url` when returning `status` =
