@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/payment_intent_reference.json",
+  "name": "dev.ucp.common.payment.intent_reference",
+  "title": "Payment Intent Reference Extension",
+  "description": "Extends Checkout with an optional reference, supplied by the Platform, to the buyer's authorization record that the agent acted under, and carries that reference onto the resulting Order. Only the reference travels; the authorization record itself stays with the buyer's side unless the buyer produces it, for example in a dispute.",
+  "$defs": {
+    "intent_reference": {
+      "title": "Intent Reference",
+      "type": "object",
+      "description": "A reference to the buyer's authorization record for this purchase. `scheme` names the evidence format so a verifier knows how to check the reference against the record; `value` is the reference itself, typically a digest of the record. The value is opaque to the Business.",
+      "required": ["scheme", "value"],
+      "properties": {
+        "scheme": {
+          "$ref": "types/reverse_domain_name.json",
+          "description": "Reverse-domain identifier of the evidence format, chosen by whoever defines that format (e.g., 'com.example.authorization.sha256'). Identifiers under `dev.ucp.*` are reserved for formats UCP itself defines."
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "The reference, encoded as the scheme defines (e.g., a lowercase hexadecimal SHA-256 digest of the authorization record). It MUST NOT contain personal data or the contents of the authorization record."
+        }
+      }
+    },
+    "dev.ucp.shopping.checkout": {
+      "title": "Checkout with Intent Reference",
+      "description": "Checkout extended with a reference to the buyer's authorization record.",
+      "allOf": [
+        {
+          "$ref": "../shopping/checkout.json"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "intent_reference": {
+              "$ref": "#/$defs/intent_reference",
+              "description": "Reference to the buyer's authorization record that the agent acted under. Set by the Platform; echoed unchanged by the Business.",
+              "ucp_request": {
+                "create": "optional",
+                "update": "optional",
+                "complete": "optional"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "dev.ucp.shopping.order": {
+      "title": "Order with Intent Reference",
+      "description": "Order extended with the intent reference in effect when the Checkout completed.",
+      "allOf": [
+        {
+          "$ref": "../shopping/order.json"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "intent_reference": {
+              "$ref": "#/$defs/intent_reference",
+              "description": "The intent reference in effect when the Checkout completed. Fixed for the life of the Order."
+            }
+          }
+        }
+      ]
+    }
+  }
+}
