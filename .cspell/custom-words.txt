@@ -219,6 +219,10 @@ mpegurl
 usdz
 vnd
 webm
+INBOM
+incoterm
+Incoterms
+LOCODE
 webmcp
 WebMCP
 # OAuth sender-constrained tokens (RFC 9449 DPoP)
