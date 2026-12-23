@@ -399,3 +399,61 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
     )
     calls.extend(platform.calls)
   return calls
+
+
+async def check_search_filters(transport: str, bundle: Bundle):
+  """Apply every search filter, or say in a message that it was dropped."""
+  usd = {"currency": "USD"}
+  dropped = "unsupported_filter"
+  # (query, filters, context, ids of the first variants returned, codes)
+  cases = [
+    ("poster", {"price": {"max": 900}}, usd, ["var_poster_pack_digital"], []),
+    ("poster", {"price": {"max": 899}}, usd, [], []),
+    ("guide", {"price": {"min": 2400}}, usd, ["var_field_guide_annotated"], []),
+    ("guide", {"price": {"min": 1801, "max": 2399}}, usd, [], []),
+    ("poster", {"categories": ["shoes"]}, usd, [], []),
+    ("poster", {"condition": ["refurbished"]}, usd, [], []),
+    (
+      "poster",
+      {"price": {"max": 1}},
+      {"currency": "EUR"},
+      ["var_poster_pack_digital"],
+      [dropped],
+    ),
+    (
+      "poster",
+      {"price": {"max": 1}},
+      {},
+      ["var_poster_pack_digital"],
+      [dropped],
+    ),
+    (
+      "poster",
+      {"com.example.color": ["red"]},
+      usd,
+      ["var_poster_pack_digital"],
+      [dropped],
+    ),
+    # A dropped filter does not stop the others from being applied.
+    (
+      "poster",
+      {"com.example.color": ["red"], "price": {"max": 1}},
+      usd,
+      [],
+      [dropped],
+    ),
+  ]
+  async with world(transport, "core") as platform:
+    for query, filters, context, ids, codes in cases:
+      body = {"query": query, "filters": filters, "context": context}
+      reply = await platform.send("search_catalog", body)
+      what = f"{transport}/filters {filters} {context}"
+      first = [product["variants"][0]["id"] for product in reply["products"]]
+      expect(first == ids, f"{what}: returned {first}")
+      messages = reply.get("messages", [])
+      expect([m["code"] for m in messages] == codes, f"{what}: {messages}")
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/filters #{index}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+    return platform.calls

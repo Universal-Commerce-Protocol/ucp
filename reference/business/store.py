@@ -135,14 +135,42 @@ class Store:
           return Item(item_id, title, variant["price"]["amount"])
     return None
 
-  def search(self, query: str) -> list[dict]:
-    """Return products whose title or description contains every term."""
+  def search(
+    self,
+    query: str,
+    categories: list[str] | None = None,
+    condition: list[str] | None = None,
+    price: dict | None = None,
+  ) -> list[dict]:
+    """Return products that contain every term and pass every filter.
+
+    Price and condition must hold for one and the same variant. Variants
+    that match come first in each product.
+    """
     terms = query.lower().split()
-    return [
-      product
-      for product in PRODUCTS
-      if all(
-        term in f"{product['title']} {product['description']['plain']}".lower()
-        for term in terms
+    low, high = (price or {}).get("min"), (price or {}).get("max")
+
+    def matches(variant: dict) -> bool:
+      amount = variant["price"]["amount"]
+      return (
+        (low is None or amount >= low)
+        and (high is None or amount <= high)
+        and (
+          condition is None
+          or not set(condition).isdisjoint(variant.get("condition", []))
+        )
       )
-    ]
+
+    found = []
+    for product in PRODUCTS:
+      text = f"{product['title']} {product['description']['plain']}".lower()
+      labels = {category["value"] for category in product.get("categories", [])}
+      if not all(term in text for term in terms):
+        continue
+      if categories is not None and labels.isdisjoint(categories):
+        continue
+      if not any(map(matches, product["variants"])):
+        continue
+      variants = sorted(product["variants"], key=lambda v: not matches(v))
+      found.append({**product, "variants": variants})
+    return found

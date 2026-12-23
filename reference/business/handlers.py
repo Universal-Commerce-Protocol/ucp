@@ -36,6 +36,7 @@ have handlers here.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
@@ -236,7 +237,8 @@ def search_catalog(call: Call) -> models.CatalogSearchResponse:
     return models.CatalogSearchResponse(
       ucp=call.ucp, products=[], messages=[missing]
     )
-  found = call.store.search(query)
+  filters, messages = _supported_filters(body)
+  found = call.store.search(query, **filters)
   page = body.pagination
   start = int(page.cursor) if page and (page.cursor or "").isdigit() else 0
   end = start + (page and page.limit or 10)
@@ -247,7 +249,42 @@ def search_catalog(call: Call) -> models.CatalogSearchResponse:
     pagination=models.PaginationResponse(
       has_next_page=more, cursor=str(end) if more else None
     ),
+    messages=messages or None,
   )
+
+
+def _supported_filters(
+  body: models.CatalogSearchRequest,
+) -> tuple[dict, list[models.MessageInfo]]:
+  """Split filters into those the store applies and a message for each other.
+
+  A filter that is dropped is always reported, so the Platform never
+  presents broadened results as if they met the Buyer's limits.
+  """
+  if not body.filters:
+    return {}, []
+  applied, messages = {}, []
+  currency = body.context and body.context.currency
+  for name, value in body.filters.model_dump(exclude_none=True).items():
+    if name in ("categories", "condition") or (
+      name == "price" and currency == CURRENCY
+    ):
+      applied[name] = value
+    else:
+      reason = (
+        f"Prices are in {CURRENCY}; set context.currency to match."
+        if name == "price"
+        else "This store does not support it."
+      )
+      messages.append(
+        models.MessageInfo(
+          type="info",
+          code="unsupported_filter",
+          path=f"$.filters[{json.dumps(name)}]",
+          content=f"The {name} filter was not applied. {reason}",
+        )
+      )
+  return applied, messages
 
 
 # --- cart -------------------------------------------------------------------
