@@ -93,6 +93,8 @@ Both `lookup_catalog` and `get_product` accept optional `filters` to
 narrow the returned products and variants. Filters use the same schema
 and AND semantics as [Search Filters](search.md#search-filters) — for
 example, a price filter excludes variants outside the specified range.
+A [taxonomy filter](search.md#taxonomy-filter) matches the resolved Product
+by vocabulary and concept, not its individual variants or options.
 
 Filters apply *after* identifier resolution (lookup) or option selection
 (get_product). An identifier that resolves to a product whose variants

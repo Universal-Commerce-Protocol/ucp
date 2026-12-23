@@ -221,7 +221,7 @@ restricted to footwear. It declares both `dev.ucp.common.feed` and
     "currency": "CAD"
   },
   "filters": {
-    "categories": ["Footwear"]
+    "taxonomy": [{ "id": "merchant", "value": "Footwear" }]
   },
   "generated_at": "2026-09-22T06:10:00Z",
   "expires_at": "2026-09-29T06:10:00Z",

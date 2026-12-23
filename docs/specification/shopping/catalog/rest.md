@@ -87,7 +87,7 @@ Maps to the [Catalog Search](search.md) capability.
         "intent": "looking for comfortable everyday shoes"
       },
       "filters": {
-        "categories": ["Footwear"],
+        "taxonomy": [{ "id": "merchant", "value": "Footwear > Running" }],
         "price": {
           "max": 15000
         }

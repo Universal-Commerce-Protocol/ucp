@@ -961,6 +961,40 @@ def test_catalog_taxonomy() -> None:
   )
 
 
+def test_catalog_taxonomy_filters() -> None:
+  """Search and both Lookup operations share the taxonomy filter contract."""
+  if not _has_ucp_schema():
+    _check("catalog_taxonomy_filters", False, "ucp-schema binary not on PATH")
+    return
+
+  ref = {"id": "com.example.taxonomy", "value": "shoes"}
+  cases = (
+    ("shopping/catalog_search", "search", {}),
+    ("shopping/catalog_lookup", "lookup", {"ids": ["sku_123"]}),
+    ("shopping/catalog_lookup", "get_product", {"id": "sku_123"}),
+  )
+  for schema, operation, request in cases:
+    for name, filters, error_path in (
+      ("qualified", {"taxonomy": [ref]}, None),
+      ("legacy", {"categories": ["Shoes"]}, None),
+      ("bare", {"taxonomy": ["Shoes"]}, "/filters/taxonomy/0"),
+      ("missing_id", {"taxonomy": [{"value": "shoes"}]}, "/filters/taxonomy/0"),
+    ):
+      valid, errors = v.validate_payload(
+        {**request, "filters": filters},
+        schema,
+        "request",
+        operation,
+        _SCHEMA_BASE,
+      )
+      matches = any(error.get("path") == error_path for error in errors)
+      _check(
+        f"catalog_taxonomy_filter_{operation}_{name}",
+        valid if error_path is None else not valid and matches,
+        str(errors),
+      )
+
+
 def test_process_block_integration() -> None:
   """End-to-end through process_block. Requires ucp-schema on PATH."""
   if not _has_ucp_schema():
@@ -1955,6 +1989,7 @@ def main() -> int:
   test_nested_allof_scaffold_coverage()
   test_scaffold_resolution()
   test_catalog_taxonomy()
+  test_catalog_taxonomy_filters()
   test_jsonpath_quoted_keys()
   test_pointer_escaping()
   test_resolve_schema_cache_key()

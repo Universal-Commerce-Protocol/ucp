@@ -390,7 +390,8 @@ transition, `categories` remains optional on products and variants. Prefer
 `taxonomy` for new integrations. Where an old entry names a known vocabulary,
 move its inner `taxonomy` string to `id` and keep its `value`. For an entry
 without a vocabulary, use the actual source vocabulary or a merchant-owned
-identifier rather than guessing an external taxonomy.
+identifier rather than guessing an external taxonomy. See
+[Taxonomy Filter](search.md#taxonomy-filter) for the corresponding filter.
 
 {{ schema_fields('types/taxonomy_reference', 'shopping/catalog') }}
 

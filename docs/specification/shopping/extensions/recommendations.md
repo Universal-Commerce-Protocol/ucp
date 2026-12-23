@@ -451,7 +451,12 @@ form one joint set, and every anchor's product is excluded on every page:
 {
   "relation": "complementary",
   "references": [{ "id": "prod_tent_4p" }, { "id": "prod_stove_2b" }],
-  "filters": { "categories": ["Sleeping Bags", "Camp Lighting"] },
+  "filters": {
+    "taxonomy": [
+      { "id": "merchant", "value": "Sleeping Bags" },
+      { "id": "merchant", "value": "Camp Lighting" }
+    ]
+  },
   "context": { "address_country": "US", "currency": "USD" },
   "pagination": { "limit": 10 }
 }
