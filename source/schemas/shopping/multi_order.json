@@ -12,7 +12,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "ID of a line item in the checkout's `line_items`."
+          "description": "ID of a top-level line item (one without `parent_id`) in the checkout's `line_items`. A bundle's components go with their parent and are not listed."
         },
         "quantity": {
           "type": "integer",

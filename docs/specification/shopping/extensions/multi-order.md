@@ -119,9 +119,15 @@ All three are response-only. A Platform never sends them.
 
 1. The Business **MUST** return `order_groups` whenever it can compute the
     partition. In every response that carries it:
-    * every line item's quantity is fully allocated across the groups;
-    * for each total type, the group entries sum to the checkout's entry of
-        that type. This places each fee, tax or tip on exactly one charge;
+    * every top-level line item's quantity is fully allocated across the
+        groups. A group names top-level line items only: a line item carrying
+        `parent_id` is not listed, and the bundle goes with its parent, since
+        [Nested Line Items](../checkout/index.md#nested-line-items) counts
+        top-level lines only. An item the Business charges on its own is a
+        top-level line, not a component;
+    * for each total type, the group entries add up to the sum of the
+        checkout's entries of that type. This places each fee, tax or tip on
+        exactly one charge;
     * each group becomes one order, and one charge on each instrument that
         funds it.
 2. Complete Checkout **MUST** produce exactly the partition the Business last
@@ -163,7 +169,12 @@ until #628 lands, rule 2 is the only guard.
     all authorizations succeed.
 3. If a reversal cannot finish synchronously, the checkout stays
     `complete_in_progress` until it is reconciled. It **MUST NOT** report
-    `completed` with a partial order set.
+    `completed` with a partial order set. Once every charge has failed or been
+    reversed, no payment for the checkout can still succeed, and the Business
+    returns it to `incomplete` with the errors of rule 2, as in the
+    synchronous case. This is the recovery from `complete_in_progress` that
+    [#1245](https://github.com/Universal-Commerce-Protocol/ucp/pull/1245)
+    defines.
 4. Replaying Complete Checkout with the same idempotency key returns the same
     order set. A partial internal failure **MUST NOT** recreate orders that
     already exist.
@@ -184,9 +195,12 @@ until #628 lands, rule 2 is the only guard.
 ## Messages
 
 * **`order_group_id`** names the group a message concerns. A Business **MUST**
-    set it on every `payment_failed` error raised while completing a checkout
-    with more than one group, and its value **MUST** be the `id` of a group in
-    `order_groups`.
+    set it on every `payment_failed` error for a group's charge, and its value
+    **MUST** be the `id` of a group in `order_groups`. A `payment_failed`
+    raised before any group is charged, for example when the submitted
+    instruments break
+    [Instrument Cardinality](../../overview/index.md#payment-handlers),
+    concerns no group and carries no `order_group_id`.
 * **Separate charges.** A Business that wants the Buyer to expect several
     charges before Complete Checkout **SHOULD** say so in a warning with
     `presentation: "disclosure"` and `path: "$.order_groups"`, so the Platform
