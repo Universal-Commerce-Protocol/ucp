@@ -375,6 +375,9 @@ Buyer inputs such as desired fulfillment method types, shipping addresses, and
 Business Location selections; the Business returns the resulting fulfillment
 state.
 
+For identity-linked business-populated response values, see
+[Business-Populated Response Values](../../common/identity-linking/index.md#business-populated-response-values).
+
 === "Request"
 
     <!-- ucp:example schema=shopping/checkout op=update direction=request -->
@@ -490,12 +493,17 @@ state.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 500
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 5900
         }
       ],
       "links": [
@@ -689,12 +697,17 @@ Follow-up calls after initial `fulfillment` data to update selection.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 1000
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 6400
         }
       ],
       "links": [
@@ -891,12 +904,17 @@ for status and `order` semantics.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 1000
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 6400
         }
       ],
       "links": [
@@ -1051,12 +1069,17 @@ for status and `order` semantics.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 1000
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 6400
         }
       ],
       "links": [
@@ -1209,12 +1232,17 @@ for status and `order` semantics.
           "amount": 5000
         },
         {
+          "type": "fulfillment",
+          "display_text": "Shipping",
+          "amount": 1000
+        },
+        {
           "type": "tax",
           "amount": 400
         },
         {
           "type": "total",
-          "amount": 5400
+          "amount": 6400
         }
       ],
       "links": [
@@ -1471,7 +1499,9 @@ authentication is required, the REST transport **MAY** use:
 
 1. **Open API**: No authentication required for public operations.
 2. **API Keys**: Via `X-API-Key` header.
-3. **OAuth 2.0**: Via `Authorization: Bearer {token}` header. Identifies the
+3. **OAuth 2.0**: Via the `Authorization` header, as `Bearer {token}` or
+   `DPoP {token}` with a `DPoP` proof header for sender-constrained
+   tokens. Identifies the
    platform for agent-authenticated access, or both platform and user for
    user-authenticated access (see [Identity Linking](../../common/identity-linking/index.md)).
 4. **Mutual TLS**: For high-security environments.

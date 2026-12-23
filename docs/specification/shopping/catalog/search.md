@@ -41,8 +41,9 @@ A valid search request MUST include at least one of: a `query` string,
 one or more `filters`, or an extension-defined input. When `query` is
 omitted, the request represents a browse operation — the business returns
 products matching the provided filters without text-relevance ranking.
-Extensions MAY define additional inputs (e.g., visual similarity,
-product references).
+Extensions MAY define additional inputs (e.g., visual similarity, or the
+product references defined by the
+[Catalog Recommendations](../extensions/recommendations.md) extension).
 
 Implementations MUST validate that incoming requests contain at least one
 recognized input and SHOULD reject empty or invalid requests with an
@@ -60,6 +61,23 @@ merchants MAY support additional custom filters via `additionalProperties`.
 ### Price Filter
 
 {{ schema_fields('types/price_filter', 'shopping/catalog') }}
+
+### Condition Filter
+
+`filters.condition` matches a variant if its
+[`condition`](index.md#variant) contains any of the requested labels. A
+variant with no stated condition does not match. A match does not imply that
+other labels are absent: filtering for `new` also matches a variant with
+`["new", "secondhand"]`. Other specified filters still combine with AND.
+
+For example, to find variants labeled `new` or `refurbished`:
+
+<!-- ucp:example schema=shopping/catalog_search op=search direction=request -->
+```json
+{
+  "filters": { "condition": ["new", "refurbished"] }
+}
+```
 
 ## Pagination
 

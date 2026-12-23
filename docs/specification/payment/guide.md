@@ -912,6 +912,11 @@ Before publishing a payment handler specification, verify:
 - [ ] The gated effect, emission conditions, and sequencing are documented
 - [ ] Instrument and handler association is unambiguous
 - [ ] The allowed origins of any handler-operated Action surfaces are documented
+- [ ] If Business-operated surfaces are permitted, the handler documents how a
+  Platform approves Business origins without treating the Business's
+  declaration alone as authorization; if it uses profile configuration, it
+  also documents which `config` member selects or narrows those origins and
+  how it maps to the runtime handler
 - [ ] Unsupported, abandoned, expired, and failed fallbacks are documented
 - [ ] Safe-retry conditions are defined, or retrying the same occurrence is forbidden
 - [ ] Server-side outcome observation and pending-attempt cleanup are defined
@@ -982,7 +987,7 @@ specifications:
 
 - **[Tokenization Guide](tokenization.md)** — Guide for building
   tokenization payment handlers
-- **[Google Pay Handler](https://developers.google.com/merchant/ucp/guides/google-pay-payment-handler){ target="_blank" }**
+- **[Google Pay Handler](https://developers.google.com/pay/api/universal-commerce-protocol/google-pay-payment-handler){ target="_blank" }**
   — Handler for Google Pay integration
-- **[Shop Pay Handler](https://shopify.dev/docs/agents/checkout/shop-pay-handler){ target="_blank" }**
+- **[Shop Pay Handler](https://shopify.dev/docs/agents/carts-and-checkout/shop-pay-handler){ target="_blank" }**
   — Handler for Shop Pay integration

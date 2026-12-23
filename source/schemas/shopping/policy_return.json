@@ -397,8 +397,7 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/policies_item"
-              },
-              "ucp_request": "omit"
+              }
             }
           }
         }
