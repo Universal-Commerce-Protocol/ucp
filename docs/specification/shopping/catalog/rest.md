@@ -120,10 +120,10 @@ Maps to the [Catalog Search](search.md) capability.
             "plain": "Lightweight running shoes with responsive cushioning."
           },
           "url": "https://business.example.com/products/blue-runner-pro",
-          "categories": [
-            { "value": "187", "taxonomy": "google_product_category" },
-            { "value": "aa-8-1", "taxonomy": "shopify" },
-            { "value": "Footwear > Running", "taxonomy": "merchant" }
+          "taxonomy": [
+            { "id": "google_product_category", "value": "187" },
+            { "id": "shopify", "value": "aa-8-1" },
+            { "id": "merchant", "value": "Footwear > Running" }
           ],
           "price_range": {
             "min": { "amount": 12000, "currency": "USD" },

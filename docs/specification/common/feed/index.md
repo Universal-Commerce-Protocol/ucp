@@ -634,7 +634,7 @@ updates the base element with the same `id` using these rules; it cannot
 insert or delete an element. Unmentioned base elements stay unchanged, and
 unmatched supplemental elements are ignored. Every other list is replaced
 whole, like any other member: a supplement that carries a Product's
-`categories` carries the complete list. Because members are replaced whole, an
+`taxonomy` carries the complete list. Because members are replaced whole, an
 incomplete member, such as a `price` without `currency`, produces a composed
 record that fails validation and is handled as [Malformed
 Records](#malformed-records), rather than one that silently keeps the base
