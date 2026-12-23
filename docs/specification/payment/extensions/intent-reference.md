@@ -102,6 +102,10 @@ The Platform sends the reference with `complete_checkout`. It may also send it
 earlier, on `create_checkout` or `update_checkout`; the value in effect when the
 Checkout completes is the one that travels to the Order.
 
+Because `update_checkout` replaces the Checkout, an update that leaves out
+`intent_reference` clears it. A Platform that wants the reference kept sends it
+again on each update and on `complete_checkout`.
+
 <!-- ucp:example schema=common/payment_intent_reference def=intent_reference op=complete direction=request extract=$.intent_reference -->
 ```json
 {
@@ -170,6 +174,8 @@ Platforms **MUST**:
 Platforms **SHOULD**:
 
 * Send `intent_reference` no later than `complete_checkout`.
+* Send it again on every `update_checkout` and on `complete_checkout` for as
+  long as it should be kept.
 * Use a scheme whose `value` is a digest, so the reference reveals nothing about
   the authorization record.
 
@@ -178,7 +184,8 @@ Platforms **SHOULD**:
 Businesses **MUST**:
 
 * Echo the `intent_reference` they hold, unchanged, on every Checkout response
-  after receiving it.
+  while it is set.
+* Treat an `update_checkout` that leaves out `intent_reference` as clearing it.
 * Carry the `intent_reference` in effect at completion onto the Order, and not
   change it for the life of the Order.
 * Accept a reference whose scheme they do not recognize.
@@ -197,4 +204,6 @@ Businesses **MAY**:
 This extension does not define any evidence format, how an authorization record
 is created or signed, or how a dispute is decided. A reference alone is not
 proof of authorization: it lets a party who later receives the record confirm
-that it is the record the order was placed under.
+that it is the record the order was placed under. Equally, an Order with no
+`intent_reference`, or with a scheme the reader does not recognize, says nothing
+either way about whether the buyer authorized the purchase.
