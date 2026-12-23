@@ -93,6 +93,8 @@ Both `lookup_catalog` and `get_product` accept optional `filters` to
 narrow the returned products and variants. Filters use the same schema
 and AND semantics as [Search Filters](search.md#search-filters) — for
 example, a price filter excludes variants outside the specified range.
+A [taxonomy filter](search.md#taxonomy-filter) matches the resolved Product
+by vocabulary and concept, not its individual variants or options.
 
 Filters apply *after* identifier resolution (lookup) or option selection
 (get_product). An identifier that resolves to a product whose variants
@@ -189,7 +191,26 @@ relative to `product.selected`:
 
 These fields appear on each option value in `product.options[].values[]`. They
 reflect availability **relative to the effective selections**. Changing a
-selection changes the availability map.
+selection changes the availability map. Detail options and their values use
+the same [taxonomy references](index.md#taxonomy-reference) as other catalog
+responses:
+
+<!-- ucp:example schema=shopping/catalog_lookup op=get_product def=detail_product_option -->
+```json
+{
+  "name": "Color",
+  "taxonomy": [{ "id": "com.example.colors", "value": "color" }],
+  "values": [
+    {
+      "label": "Blue",
+      "taxonomy": [{ "id": "com.example.colors", "value": "blue" }],
+      "available": true,
+      "exists": true
+    },
+    { "label": "Red", "available": false, "exists": true }
+  ]
+}
+```
 
 ### Request
 

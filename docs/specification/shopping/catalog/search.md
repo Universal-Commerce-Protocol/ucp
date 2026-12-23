@@ -19,7 +19,7 @@
 * **Capability Name:** `dev.ucp.shopping.catalog.search`
 
 Performs a search against the business's product catalog. Supports free-text
-queries, filtering by category and price, and pagination.
+queries, filtering by taxonomy, condition, and price, and pagination.
 
 ## Operation
 
@@ -57,6 +57,35 @@ Filter criteria for narrowing search results. Standard filters are defined below
 merchants MAY support additional custom filters via `additionalProperties`.
 
 {{ schema_fields('types/search_filters', 'shopping/catalog') }}
+
+### Taxonomy Filter
+
+`filters.taxonomy` matches a Product if any requested `{id, value}` pair
+matches an entry in that Product's `taxonomy`. Both strings must match the
+same entry. The same `value` in a different vocabulary is not a match.
+References on variants, options, and option values do not by themselves
+match this Product filter. As with other filters, different filter fields
+combine with AND.
+
+For example, browse for products classified as either of these merchant terms:
+
+<!-- ucp:example schema=shopping/catalog_search op=search direction=request -->
+```json
+{
+  "filters": {
+    "taxonomy": [
+      { "id": "merchant", "value": "Footwear" },
+      { "id": "merchant", "value": "Apparel" }
+    ]
+  }
+}
+```
+
+The legacy `filters.categories` continues to match bare values against the
+Product's legacy `categories` during the transition. Use `filters.taxonomy`
+for new integrations and supply the vocabulary of each requested term. The
+shared filter also applies to [Catalog Lookup](lookup.md#filters) requests and
+[Catalog Feed](feed.md#filters) manifests.
 
 ### Price Filter
 

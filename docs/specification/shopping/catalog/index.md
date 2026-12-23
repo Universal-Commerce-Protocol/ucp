@@ -368,15 +368,74 @@ alternate formats such as glTF and USDZ.
 
 {{ schema_fields('types/media_model_3d', 'shopping/catalog') }}
 
+### Taxonomy Reference
+
+Products, variants, options, and option values can each carry `taxonomy`: an
+array of `{id, value}` references. `id` identifies a vocabulary; `value` is an
+opaque concept identifier within that vocabulary. A node can carry several
+references, from different vocabularies or from the same vocabulary. A
+reference describes the node that carries it. It does not supply a new
+selection key or make references from different vocabularies equivalent.
+
+Use an established vocabulary name where one exists (for example,
+`google_product_category` or `shopify`). Otherwise use a reverse-domain name
+or a URI controlled by the vocabulary owner, such as `com.example.sizing`.
+A Business can use its own vocabulary for merchant-specific concepts. UCP
+standardizes the reference shape, not the catalog vocabulary or mappings
+between vocabularies. Platforms can still display names and labels when they
+do not recognize a reference.
+
+`taxonomy` is the replacement for the legacy `categories` field. During the
+transition, `categories` remains optional on products and variants. Prefer
+`taxonomy` for new integrations. Where an old entry names a known vocabulary,
+move its inner `taxonomy` string to `id` and keep its `value`. For an entry
+without a vocabulary, use the actual source vocabulary or a merchant-owned
+identifier rather than guessing an external taxonomy. See
+[Taxonomy Filter](search.md#taxonomy-filter) for the corresponding filter.
+
+{{ schema_fields('types/taxonomy_reference', 'shopping/catalog') }}
+
 ### Product Option
+
+`name` is display text in the response language. An option can carry taxonomy
+references that describe its axis without standardizing its display name.
+Its values can have their own references. In this example both size concepts
+come from one merchant-owned vocabulary:
+
+<!-- ucp:example schema=shopping/types/product_option op=read direction=response -->
+```json
+{
+  "name": "Size",
+  "taxonomy": [{ "id": "com.example.sizing", "value": "shoe_size" }],
+  "values": [
+    {
+      "id": "size_9_10_5",
+      "label": "US M 9 / W 10.5",
+      "taxonomy": [
+        { "id": "com.example.sizing", "value": "us_m_9" },
+        { "id": "com.example.sizing", "value": "us_w_10_5" }
+      ]
+    }
+  ]
+}
+```
 
 {{ schema_fields('types/product_option', 'shopping/catalog') }}
 
 ### Option Value
 
+`label` is display text. If present, the value's `id` identifies the merchant's
+selectable value. It is distinct from `taxonomy[].id`, which names a vocabulary.
+
 {{ schema_fields('types/option_value', 'shopping/catalog') }}
 
 ### Selected Option
+
+In a response, each `name` in a Variant's `options` matches the `name` of its
+option in the enclosing Product's `options` in the same response language.
+Use that match to find the option's taxonomy references. Selection still uses
+the merchant's option value ID when available, with name and label matching
+as before; it does not use external taxonomy identifiers.
 
 {{ schema_fields('types/selected_option', 'shopping/catalog') }}
 

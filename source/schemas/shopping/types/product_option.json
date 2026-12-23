@@ -11,7 +11,12 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "Option name (e.g., 'Size', 'Color')."
+      "description": "Option name as displayed to the buyer, in the response language (e.g., 'Size', 'Color', 'Colour')."
+    },
+    "taxonomy": {
+      "type": "array",
+      "items": { "$ref": "taxonomy_reference.json" },
+      "description": "External or merchant vocabulary concepts describing what this option varies."
     },
     "values": {
       "type": "array",
