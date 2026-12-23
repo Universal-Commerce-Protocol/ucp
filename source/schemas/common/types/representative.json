@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/representative.json",
+  "title": "Representative",
+  "description": "A person who acts for an organization, such as an owner or the person who pays its invoices. At least one of `email` or `phone_number` MUST be provided.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["id", "name", "roles"],
+  "anyOf": [
+    {
+      "required": ["email"]
+    },
+    {
+      "required": ["phone_number"]
+    }
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Identifier of this person within the containing resource. The Platform assigns it, and the Business refers to the person by it."
+    },
+    "name": {
+      "type": "string",
+      "description": "Full name of the person."
+    },
+    "title": {
+      "type": "string",
+      "description": "Position of the person in the organization (e.g., 'Owner', 'Controller')."
+    },
+    "roles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "What the person does for the organization in this relationship. Well-known values: `primary` (the main contact for the relationship), `accounts_payable` (receives and pays invoices), `purchasing` (places orders), `owner` (holds an ownership interest), `officer` (can bind the organization). Businesses MUST ignore a role that they do not recognize.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "email": {
+      "type": "string",
+      "description": "Email address of the person."
+    },
+    "phone_number": {
+      "type": "string",
+      "description": "Phone number of the person in E.164 format."
+    }
+  }
+}
