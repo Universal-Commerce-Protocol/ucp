@@ -240,6 +240,51 @@ was `exact` or `featured` (server-selected). See
 media item as the first element. Platforms **SHOULD** treat the first media
 item they present as featured.
 
+`condition` describes the condition of the item as sold, including whether it
+is offered for resale. It is an optional array of distinct labels from an open
+vocabulary:
+
+| Label | Meaning |
+| --- | --- |
+| `new` | Unused. |
+| `used` | Previously used. |
+| `refurbished` | Restored to working order by the manufacturer, the Business, or a third party. |
+| `secondhand` | Offered as a resale item. Does not, by itself, assert prior use, wear, or refurbishment. |
+
+Labels can describe complementary facts. For example, `["used", "refurbished"]`
+states that the item was both used and restored. `["refurbished"]` alone does
+not say whether the item was previously used, and `["new", "secondhand"]`
+describes an unused item offered for resale. Report only labels supported by
+the source data; when that source states a single label, use a one-element
+array. An importer may use a default defined by the source format itself;
+it should not infer a condition when the source has no such default. For
+example:
+
+<!-- ucp:example schema=shopping/types/variant op=read -->
+```json
+{
+  "id": "variant_123",
+  "title": "Refurbished phone",
+  "description": { "plain": "A previously used phone restored to working order." },
+  "price": { "amount": 25000, "currency": "USD" },
+  "condition": ["used", "refurbished"]
+}
+```
+
+`condition` does not describe the item's state when returned or establish
+return eligibility, which is governed by the applicable
+[return policy](../extensions/return-policy.md#eligibility).
+
+Condition is set per variant because variants of one product can differ (for
+example, a new and a refurbished edition of the same phone). Businesses
+**SHOULD** set `condition` explicitly on every physical-goods variant,
+including `["new"]`. It need not be supplied for non-physical goods, such as
+digital goods, gift cards, or services. If the condition is not stated, omit
+`condition` rather than sending an empty array or assuming `new`. Platforms
+**MUST NOT** reject a variant because it has an unrecognized label or treat
+that label as `new`. See [Condition Filter](search.md#condition-filter) for
+how to match labels in a catalog request.
+
 {{ schema_fields('types/variant', 'shopping/catalog') }}
 
 ### Price
