@@ -47,6 +47,7 @@ from reference.business.store import (
   CHECKOUT_EXPIRES_AT,
   CURRENCY,
   DISCOUNT_CODES,
+  EACH,
   Store,
   StoredCart,
   StoredCheckout,
@@ -118,11 +119,60 @@ def _stored(table: dict, id: str | None, noun: str):
   return table[id]
 
 
+def _previous(line, stored: dict, named: set):
+  """Take the stored line that `line` updates: by its id, or by its item."""
+  if line.id in stored:
+    return stored.pop(line.id)
+  for id, candidate in stored.items():
+    if id not in named and candidate.item.id == line.item.id:
+      return stored.pop(id)
+  return None
+
+
+def _check_units(call: Call, lines: list, before: list | None = None):
+  """Return the lines to store, and an error for each line refused.
+
+  The store sells by the piece and converts nothing, so it refuses a line
+  whose `quantity_unit` asserts any other unit or scale. On update, a refused
+  line stays as it was in `before`. `_priced` reports items not sold here.
+  """
+  kept, refused = [], []
+  stored = {f"li_{n}": line for n, line in enumerate(before or [], 1)}
+  named = {line.id for line in lines} if stored else set()
+  for line in lines:
+    previous = _previous(line, stored, named) if stored else None
+    unit = line.item.quantity_unit
+    if (
+      unit is None
+      or (unit.unit, unit.scale or 0) == EACH
+      or not call.store.item(line.item.id)
+    ):
+      kept.append(line)
+      continue
+    if previous:
+      kept.append(previous)
+    refused.append(
+      _error(
+        "quantity_unit_mismatch",
+        f"Item '{line.item.id}' is sold by the piece (unit C62, scale 0), "
+        f"not in unit {unit.unit} at scale {unit.scale or 0}.",
+      )
+    )
+  return kept, refused
+
+
 def _requested(call: Call, kind: type[StoredCart] = StoredCart):
   """Read what the Platform set on a cart or checkout from the request."""
   body = call.body
+  # Lines with `parent_id` on an update are bundle components: ignored.
+  lines = [
+    line
+    for line in body.line_items or []
+    if not isinstance(line, models.LineItemUpdateRequest)
+    or line.parent_id is None
+  ]
   requested = kind(
-    line_items=body.line_items or [],
+    line_items=lines,
     codes=[],
     buyer=body.buyer,
     context=body.context,
@@ -280,10 +330,11 @@ def _cart(
 def create_cart(call: Call) -> models.Cart:
   """Start a cart from line items."""
   cart = _requested(call)
+  cart.line_items, refused = _check_units(call, cart.line_items)
   _priced(call, cart)  # raises for an unknown item; nothing is stored yet
   cart_id = call.store.new_id("cart")
   call.store.carts[cart_id] = cart
-  return _cart(call, cart_id)
+  return _cart(call, cart_id, *refused)
 
 
 @operation(CART)
@@ -295,8 +346,11 @@ def get_cart(call: Call) -> models.Cart:
 @operation(CART)
 def update_cart(call: Call) -> models.Cart:
   """Replace the whole cart with what the Platform sent."""
-  _stored(call.store.carts, call.id, "Cart")  # an unknown cart ends the call
+  before = _stored(call.store.carts, call.id, "Cart")
   cart = _requested(call)
+  cart.line_items, refused = _check_units(
+    call, cart.line_items, before.line_items
+  )
   try:
     _priced(call, cart)
   except OutcomeError as error:
@@ -304,7 +358,7 @@ def update_cart(call: Call) -> models.Cart:
     # it stands, not an error response.
     return _cart(call, call.id, _error(error.code, str(error)))
   call.store.carts[call.id] = cart
-  return _cart(call, call.id)
+  return _cart(call, call.id, *refused)
 
 
 @operation(CART)
@@ -404,6 +458,7 @@ def _offered(
 @operation(CHECKOUT)
 def create_checkout(call: Call) -> models.Checkout:
   """Start a checkout from line items or from a cart."""
+  refused = []
   cart_id = getattr(call.body, "cart_id", None)
   if cart_id is not None:
     if CART not in call.active:
@@ -424,10 +479,11 @@ def create_checkout(call: Call) -> models.Checkout:
     )
   else:
     checkout = _requested(call, StoredCheckout)
+    checkout.line_items, refused = _check_units(call, checkout.line_items)
   _priced(call, checkout)
   checkout_id = call.store.new_id("chk")
   call.store.checkouts[checkout_id] = checkout
-  return _checkout(call, checkout_id)
+  return _checkout(call, checkout_id, *refused)
 
 
 @operation(CHECKOUT)
@@ -439,14 +495,17 @@ def get_checkout(call: Call) -> models.Checkout:
 @operation(CHECKOUT)
 def update_checkout(call: Call) -> models.Checkout:
   """Replace the whole checkout with what the Platform sent."""
-  cart_id = _open(call).cart_id
-  checkout = replace(_requested(call, StoredCheckout), cart_id=cart_id)
+  before = _open(call)
+  checkout = replace(_requested(call, StoredCheckout), cart_id=before.cart_id)
+  checkout.line_items, refused = _check_units(
+    call, checkout.line_items, before.line_items
+  )
   try:
     _priced(call, checkout)
   except OutcomeError as error:
     return _checkout(call, call.id, _error(error.code, str(error)))
   call.store.checkouts[call.id] = checkout
-  return _checkout(call, call.id)
+  return _checkout(call, call.id, *refused)
 
 
 @operation(CHECKOUT)
