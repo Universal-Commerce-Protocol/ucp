@@ -440,11 +440,65 @@ async def check_quantity_units(transport: str, bundle: Bundle):
       body = {"line_items": [kilograms], "buyer": BUYER}
       refused(await platform.send(f"create_{noun}", body), [], "only line")
 
-      # Update leaves the resource as it was.
+      # Update leaves the refused line as it was.
       reply = await platform.send(f"update_{noun}", body, made["id"])
       refused(reply, made["line_items"], f"update_{noun}")
       after = await platform.send(f"get_{noun}", id=made["id"])
       expect(after == made, f"units: a refused update changed the {noun}")
+
+      # The rest of the update applies, whether lines are named by id or not.
+      guide = {"item": {"id": "var_field_guide_standard"}, "quantity": 1}
+      renamed = {**BUYER, "first_name": "Grace"}
+      weighed = {
+        "item": {
+          **guide["item"],
+          "quantity_unit": kilograms["item"]["quantity_unit"],
+        },
+        "quantity": 150,
+      }
+      for ids in ({}, {"id": "li_1"}), ({}, {}):
+        both = await platform.send(
+          f"create_{noun}", {"line_items": [guide, each], "buyer": BUYER}
+        )
+        body = {
+          "line_items": [{**line(3), **ids[0]}, {**weighed, **ids[1]}],
+          "buyer": renamed,
+        }
+        reply = await platform.send(f"update_{noun}", body, both["id"])
+        got = [(i["item"]["id"], i["quantity"]) for i in reply["line_items"]]
+        expect(
+          got == [(item, 3), ("var_field_guide_standard", 1)],
+          f"units: update_{noun} stored {got}",
+        )
+        expect(
+          reply["buyer"] == renamed, f"units: update_{noun} lost the Buyer"
+        )
+        message = first_message(reply)
+        expect(message == ("error", "quantity_unit_mismatch"), "units: mixed")
+
+      # A refused line that was not there before is left out, also when it
+      # names an item that another line already updates.
+      for extra in (weighed, kilograms):
+        body = {"line_items": [each, extra], "buyer": BUYER}
+        reply = await platform.send(f"update_{noun}", body, made["id"])
+        expect(
+          reply["line_items"] == made["line_items"],
+          f"units: update_{noun} added a line",
+        )
+
+      # An unknown item is reported as unknown, whatever its unit.
+      unknown = {
+        "item": {**weighed["item"], "id": "var_none"},
+        "quantity": 150,
+      }
+      body = {"line_items": [unknown], "buyer": BUYER}
+      for call in (
+        (f"create_{noun}", body),
+        (f"update_{noun}", body, made["id"]),
+      ):
+        reply = await platform.send(*call)
+        message = first_message(reply)
+        expect(message == ("error", "item_unavailable"), "units: unknown item")
     for index, call in enumerate(platform.calls, 1):
       label = f"{transport}/quantity-units #{index} {call['operation']}"
       bundle.check_call(call, label)
