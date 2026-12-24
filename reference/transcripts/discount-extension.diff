@@ -33,7 +33,7 @@
  Request-Id: 34beb3f0-6ff2-5972-87c1-f7424dcc08f6
  Content-Type: application/json
 
-@@ -204,7 +212,7 @@
+@@ -206,7 +214,7 @@
  ```http
  POST /carts HTTP/1.1
  Host: business.example
@@ -42,7 +42,7 @@
  Idempotency-Key: 3e019fad-9e26-5365-96b0-aa3cb9f80b39
  Request-Id: 9e1160ef-c65b-53e7-a832-8fd7bf465aa2
  Content-Type: application/json
-@@ -223,7 +231,10 @@
+@@ -225,7 +233,10 @@
    "ucp": {
      "version": "{{ ucp_version }}",
      "status": "success",
@@ -54,7 +54,7 @@
    },
    "id": "cart_1",
    "line_items": [
-@@ -250,14 +261,15 @@
+@@ -252,14 +263,15 @@
  ```http
  PUT /carts/cart_1 HTTP/1.1
  Host: business.example
@@ -72,7 +72,7 @@
  }
  ```
 
-@@ -269,7 +281,10 @@
+@@ -271,7 +283,10 @@
    "ucp": {
      "version": "{{ ucp_version }}",
      "status": "success",
@@ -84,7 +84,7 @@
    },
    "id": "cart_1",
    "line_items": [
-@@ -281,13 +296,33 @@
+@@ -283,13 +298,33 @@
          "price": 1800
        },
        "quantity": 2,
@@ -121,7 +121,7 @@
  }
  ```
 
-@@ -296,7 +331,7 @@
+@@ -298,7 +333,7 @@
  ```http
  GET /carts/cart_1 HTTP/1.1
  Host: business.example
@@ -130,7 +130,7 @@
  Request-Id: 1f3a2090-3a5c-5800-9321-baee9172e84f
  ```
 
-@@ -308,7 +343,10 @@
+@@ -310,7 +345,10 @@
    "ucp": {
      "version": "{{ ucp_version }}",
      "status": "success",
@@ -142,7 +142,7 @@
    },
    "id": "cart_1",
    "line_items": [
-@@ -320,13 +358,33 @@
+@@ -322,13 +360,33 @@
          "price": 1800
        },
        "quantity": 2,
@@ -179,7 +179,7 @@
  }
  ```
 
-@@ -335,7 +393,7 @@
+@@ -337,7 +395,7 @@
  ```http
  POST /checkout-sessions HTTP/1.1
  Host: business.example
@@ -188,7 +188,7 @@
  Idempotency-Key: 22e6bca5-005a-5d07-b17a-57f27fada0d5
  Request-Id: 3e6e47a9-24a4-5fa7-9695-22302cf2ab58
  Content-Type: application/json
-@@ -351,7 +409,10 @@
+@@ -353,7 +411,10 @@
    "ucp": {
      "version": "{{ ucp_version }}",
      "status": "success",
@@ -200,7 +200,7 @@
      "payment_handlers": {
        "com.example.mock_pay": [
          {
-@@ -372,13 +433,21 @@
+@@ -374,13 +435,21 @@
          "price": 1800
        },
        "quantity": 2,
@@ -224,7 +224,7 @@
    "messages": [
      {
        "type": "error",
-@@ -393,7 +462,19 @@
+@@ -395,7 +464,19 @@
      {"type": "privacy_policy", "url": "https://business.example/privacy"}
    ],
    "expires_at": "2026-01-01T06:00:00Z",
@@ -245,7 +245,7 @@
  }
  ```
 
-@@ -402,7 +483,7 @@
+@@ -404,7 +485,7 @@
  ```http
  PUT /checkout-sessions/chk_1 HTTP/1.1
  Host: business.example
@@ -254,7 +254,7 @@
  Idempotency-Key: cedddb2c-62da-53b6-a7a8-cc38c5f727eb
  Request-Id: 8e3828cc-7908-55fc-8cd7-621ea4bb5dac
  Content-Type: application/json
-@@ -410,7 +491,8 @@
+@@ -412,7 +493,8 @@
  {
    "line_items": [{"item": {"id": "var_field_guide_standard"}, "quantity": 2}],
    "buyer": {"first_name": "Ada", "last_name": "Lovelace", "email": "ada@example.com"},
@@ -264,7 +264,7 @@
  }
  ```
 
-@@ -422,7 +504,10 @@
+@@ -424,7 +506,10 @@
    "ucp": {
      "version": "{{ ucp_version }}",
      "status": "success",
@@ -276,7 +276,7 @@
      "payment_handlers": {
        "com.example.mock_pay": [
          {
-@@ -443,20 +528,40 @@
+@@ -445,20 +530,40 @@
          "price": 1800
        },
        "quantity": 2,
@@ -320,7 +320,7 @@
  }
  ```
 
-@@ -465,7 +570,7 @@
+@@ -467,7 +572,7 @@
  ```http
  GET /checkout-sessions/chk_1 HTTP/1.1
  Host: business.example
@@ -329,7 +329,7 @@
  Request-Id: 2888ddde-5c2c-55f8-b6af-7f043e724719
  ```
 
-@@ -477,7 +582,10 @@
+@@ -479,7 +584,10 @@
    "ucp": {
      "version": "{{ ucp_version }}",
      "status": "success",
@@ -341,7 +341,7 @@
      "payment_handlers": {
        "com.example.mock_pay": [
          {
-@@ -498,20 +606,40 @@
+@@ -500,20 +608,40 @@
          "price": 1800
        },
        "quantity": 2,
@@ -385,7 +385,7 @@
  }
  ```
 
-@@ -520,7 +648,7 @@
+@@ -522,7 +650,7 @@
  ```http
  POST /checkout-sessions/chk_1/complete HTTP/1.1
  Host: business.example
@@ -394,7 +394,7 @@
  Idempotency-Key: aa9af1cd-73be-5edd-bdbd-4f76c53579c3
  Request-Id: 47b61b88-9972-5da2-b3d3-95da42efdcc2
  Content-Type: application/json
-@@ -547,7 +675,10 @@
+@@ -549,7 +677,10 @@
    "ucp": {
      "version": "{{ ucp_version }}",
      "status": "success",
@@ -406,7 +406,7 @@
      "payment_handlers": {
        "com.example.mock_pay": [
          {
-@@ -568,18 +699,38 @@
+@@ -570,18 +701,38 @@
          "price": 1800
        },
        "quantity": 2,
