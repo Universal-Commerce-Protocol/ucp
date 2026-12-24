@@ -204,6 +204,11 @@ Businesses **MAY**:
 This extension does not define any evidence format, how an authorization record
 is created or signed, or how a dispute is decided. A reference alone is not
 proof of authorization: it lets a party who later receives the record confirm
-that it is the record the order was placed under. Equally, an Order with no
-`intent_reference`, or with a scheme the reader does not recognize, says nothing
-either way about whether the buyer authorized the purchase.
+that it is the record the order was placed under. For schemes that support
+verification, a matching reference identifies the authorization record the
+Platform referenced at checkout completion. It does not establish that the
+authorization was still in force, or that it covered the order, at that time;
+that must be established from the record or from separate evidence of its
+status. Equally, an Order with no `intent_reference`, or with a scheme the
+reader does not recognize, says nothing either way about whether the buyer
+authorized the purchase.
