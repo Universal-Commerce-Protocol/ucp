@@ -24,6 +24,7 @@ wire traffic.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from reference.generated.base import models
@@ -40,13 +41,27 @@ def _price(amount: int) -> dict:
   return {"amount": amount, "currency": CURRENCY}
 
 
-def _product(key: str, title: str, blurb: str, variants: dict) -> dict:
-  """Build a catalog product; `variants` maps a variant title to a price."""
+def _product(
+  key: str,
+  title: str,
+  blurb: str,
+  variants: dict,
+  categories: Sequence[str] = (),
+  conditions: dict | None = None,
+) -> dict:
+  """Build a catalog product; `variants` maps a variant title to a price.
+
+  `conditions` maps a variant title to its condition labels. Categories and
+  conditions are left out of the product when they are not given.
+  """
+  conditions = conditions or {}
+  labels = [{"value": name, "taxonomy": "merchant"} for name in categories]
   prices = sorted(variants.values())
   return {
     "id": f"prod_{key}",
     "title": title,
     "description": {"plain": blurb},
+    **({"categories": labels} if labels else {}),
     "price_range": {"min": _price(prices[0]), "max": _price(prices[-1])},
     "variants": [
       {
@@ -55,6 +70,7 @@ def _product(key: str, title: str, blurb: str, variants: dict) -> dict:
         "description": {"plain": f"{title}, {name.lower()}."},
         "price": _price(amount),
         "availability": {"available": True},
+        **({"condition": conditions[name]} if name in conditions else {}),
       }
       for name, amount in variants.items()
     ],
@@ -67,6 +83,8 @@ PRODUCTS = [
     "Field Guide to Commerce Protocols",
     "An illustrated e-book on how agents and businesses trade.",
     {"Standard edition": 1800, "Annotated edition": 2400},
+    categories=["Books"],
+    conditions={"Annotated edition": ["new"]},
   ),
   _product(
     "poster_pack",
@@ -135,14 +153,42 @@ class Store:
           return Item(item_id, title, variant["price"]["amount"])
     return None
 
-  def search(self, query: str) -> list[dict]:
-    """Return products whose title or description contains every term."""
+  def search(
+    self,
+    query: str,
+    categories: list[str] | None = None,
+    condition: list[str] | None = None,
+    price: dict | None = None,
+  ) -> list[dict]:
+    """Return products that contain every term and pass every filter.
+
+    Price and condition must hold for one and the same variant. As in
+    catalog lookup, variants that do not match are left out of the product.
+    `price_range` still covers all of the product's variants.
+    """
     terms = query.lower().split()
-    return [
-      product
-      for product in PRODUCTS
-      if all(
-        term in f"{product['title']} {product['description']['plain']}".lower()
-        for term in terms
+    low, high = (price or {}).get("min"), (price or {}).get("max")
+
+    def matches(variant: dict) -> bool:
+      amount = variant["price"]["amount"]
+      return (
+        (low is None or amount >= low)
+        and (high is None or amount <= high)
+        and (
+          condition is None
+          or not set(condition).isdisjoint(variant.get("condition", []))
+        )
       )
-    ]
+
+    found = []
+    for product in PRODUCTS:
+      text = f"{product['title']} {product['description']['plain']}".lower()
+      labels = {category["value"] for category in product.get("categories", [])}
+      if not all(term in text for term in terms):
+        continue
+      if categories is not None and labels.isdisjoint(categories):
+        continue
+      variants = [v for v in product["variants"] if matches(v)]
+      if variants:
+        found.append({**product, "variants": variants})
+    return found

@@ -399,3 +399,75 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
     )
     calls.extend(platform.calls)
   return calls
+
+
+async def check_search_filters(transport: str, bundle: Bundle):
+  """Apply every search filter, or say in a message that it was dropped."""
+  usd = {"currency": "USD"}
+  dropped = "unsupported_filter"
+  standard, annotated = "var_field_guide_standard", "var_field_guide_annotated"
+  # (query, filters, context, ids of all variants returned, codes)
+  cases = [
+    ("poster", {"price": {"max": 900}}, usd, ["var_poster_pack_digital"], []),
+    ("poster", {"price": {"max": 899}}, usd, [], []),
+    ("guide", {}, usd, [standard, annotated], []),
+    # Variants that do not match are left out, not only moved down.
+    ("guide", {"price": {"min": 2400}}, usd, [annotated], []),
+    ("guide", {"price": {"min": 1801, "max": 2399}}, usd, [], []),
+    (
+      "guide",
+      {"categories": ["shoes", "Books"]},
+      usd,
+      [standard, annotated],
+      [],
+    ),
+    ("guide", {"categories": ["shoes"]}, usd, [], []),
+    ("poster", {"categories": ["Books"]}, usd, [], []),
+    ("guide", {"condition": ["used", "new"]}, usd, [annotated], []),
+    ("guide", {"condition": ["refurbished"]}, usd, [], []),
+    # Price and condition each match a variant here, but not the same one.
+    ("guide", {"condition": ["new"], "price": {"max": 1800}}, usd, [], []),
+    (
+      "poster",
+      {"price": {"max": 1}},
+      {"currency": "EUR"},
+      ["var_poster_pack_digital"],
+      [dropped],
+    ),
+    (
+      "poster",
+      {"price": {"max": 1}},
+      {},
+      ["var_poster_pack_digital"],
+      [dropped],
+    ),
+    (
+      "poster",
+      {"com.example.color": ["red"]},
+      usd,
+      ["var_poster_pack_digital"],
+      [dropped],
+    ),
+    # A dropped filter does not stop the others from being applied.
+    (
+      "poster",
+      {"com.example.color": ["red"], "price": {"max": 1}},
+      usd,
+      [],
+      [dropped],
+    ),
+  ]
+  async with world(transport, "core") as platform:
+    for query, filters, context, ids, codes in cases:
+      body = {"query": query, "filters": filters, "context": context}
+      reply = await platform.send("search_catalog", body)
+      what = f"{transport}/filters {filters} {context}"
+      found = [v["id"] for p in reply["products"] for v in p["variants"]]
+      expect(found == ids, f"{what}: returned {found}")
+      messages = reply.get("messages", [])
+      expect([m["code"] for m in messages] == codes, f"{what}: {messages}")
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/filters #{index}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+    return platform.calls
