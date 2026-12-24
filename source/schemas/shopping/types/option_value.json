@@ -15,6 +15,22 @@
     "label": {
       "type": "string",
       "description": "Display text for this option value (e.g., 'Small', 'Blue')."
+    },
+    "swatch": {
+      "type": "object",
+      "description": "Visual sample of this option value (e.g., a color dot or a fabric chip) that a Platform can show instead of, or next to, its label.",
+      "minProperties": 1,
+      "properties": {
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Solid swatch color: an sRGB color (IEC 61966-2-1) in the six-digit hex notation of CSS Color Module Level 3, #RRGGBB, case-insensitive and without alpha (e.g., '#1F4E9C')."
+        },
+        "image_url": {
+          "$ref": "../../common/types/https_url.json",
+          "description": "Swatch image, such as a color chip, a fabric close-up, or a pattern. SHOULD be square and at least 64x64 pixels."
+        }
+      }
     }
   }
 }
