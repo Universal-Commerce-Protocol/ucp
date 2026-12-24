@@ -503,9 +503,27 @@ on option values and returns variants matching the selection.
           {
             "name": "Color",
             "values": [
-              {"label": "Blue", "available": true, "exists": true},
-              {"label": "Red", "available": true, "exists": true},
-              {"label": "Green", "available": false, "exists": true}
+              {
+                "label": "Blue",
+                "available": true,
+                "exists": true,
+                "swatch": {"color": "#1F4E9C"}
+              },
+              {
+                "label": "Red",
+                "available": true,
+                "exists": true,
+                "swatch": {"color": "#C62828"}
+              },
+              {
+                "label": "Green",
+                "available": false,
+                "exists": true,
+                "swatch": {
+                  "color": "#2E7D32",
+                  "image_url": "https://cdn.example.com/swatches/runner-pro-green.jpg"
+                }
+              }
             ]
           },
           {
@@ -559,7 +577,8 @@ on option values and returns variants matching the selection.
 
 Green is out of stock (`available: false, exists: true`). Size 11 doesn't
 exist in Blue (`exists: false`). Variants returned match the Color=Blue
-selection.
+selection. Each Color value carries a `swatch`; Green's swatch also has an
+image, which a Platform shows instead of the color.
 
 #### Product Not Found
 
