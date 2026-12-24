@@ -2263,8 +2263,8 @@ UCP supports **HTTP/1.1** (or higher) using RESTful patterns.
     (e.g., 200, 201, 400, 401, 500).
 - **Request-Id:** Every request to a REST operation **MUST** include a
     `Request-Id` header carrying a UUID that identifies the request for
-    tracing across network layers and components. A Business **MUST** reject
-    a request without it with `400 Bad Request`.
+    tracing across network layers and components. A Business **MAY** reject
+    a request without it with a `4xx` status code.
 
 ### Model Context Protocol (MCP)
 
