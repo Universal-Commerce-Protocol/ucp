@@ -243,6 +243,7 @@ own profile URL on each request via the `UCP-Agent` header.
 
 ```text
 POST /checkout-sessions HTTP/1.1
+Request-Id: 52e6116a-d78a-42fd-941c-d529808c8847
 UCP-Agent: profile="https://agent.example/profiles/shopping-agent.json"
 ```
 

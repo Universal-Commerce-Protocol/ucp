@@ -130,6 +130,7 @@ prices them and asks for a fulfillment method.
     <!-- ucp:example schema=food/checkout op=create direction=request -->
     ```json
     POST /checkout-sessions HTTP/1.1
+    Request-Id: 10bcafd2-4617-4b4e-9861-4d9e03d931ac
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
     ...other required headers...
@@ -309,6 +310,7 @@ resolved tip.
     <!-- ucp:example schema=food/fulfillment def=dev.ucp.food.checkout op=update direction=request -->
     ```json
     PUT /checkout-sessions/chk_food_7187 HTTP/1.1
+    Request-Id: 47ef9d89-98ea-432b-877a-3e4a2f89e01a
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
     ...other required headers...
@@ -499,6 +501,7 @@ and returns the order confirmation.
     <!-- ucp:example schema=food/checkout op=complete direction=request -->
     ```json
     POST /checkout-sessions/chk_food_7187/complete HTTP/1.1
+    Request-Id: 04ba5feb-8a33-4c4b-83e9-a59d11f73710
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
     ...other required headers...
@@ -589,6 +592,7 @@ and returns the order confirmation.
     <!-- ucp:example skip reason="GET request has no body" -->
     ```json
     GET /checkout-sessions/chk_food_7187 HTTP/1.1
+    Request-Id: a7491f86-e697-482b-92dd-e10ae2d1fa8c
     UCP-Agent: profile="https://platform.example/profile"
     ...other required headers...
     ```
@@ -623,6 +627,7 @@ and returns the order confirmation.
     <!-- ucp:example skip reason="cancel request has no body" -->
     ```json
     POST /checkout-sessions/chk_food_7187/cancel HTTP/1.1
+    Request-Id: 2e944c30-060e-492a-9b86-36ce9c303d95
     UCP-Agent: profile="https://platform.example/profile"
     Idempotency-Key: 883e1733-a52e-44f7-9049-779988773333
     ...other required headers...
@@ -805,6 +810,7 @@ is present) per RFC 9421:
 POST /checkout-sessions HTTP/1.1
 Host: food.example.com
 Content-Type: application/json
+Request-Id: 48e26f11-b1c4-451c-9548-55261cbd1cdb
 UCP-Agent: profile="https://platform.example/.well-known/ucp"
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 Content-Digest: sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:

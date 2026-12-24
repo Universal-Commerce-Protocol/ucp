@@ -607,6 +607,7 @@ A user-authenticated request that presents the token:
 ```http
 GET /orders/order_abc123 HTTP/1.1
 Host: merchant.example.com
+Request-Id: f15aced0-0f29-4801-96cd-9161b5af9585
 UCP-Agent: profile="https://agent.example.com/.well-known/ucp"
 Authorization: DPoP <token>
 DPoP: <dpop-proof>

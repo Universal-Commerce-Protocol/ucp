@@ -993,6 +993,7 @@ in the UCP-Agent header:
 
 ```text
 POST /checkout-sessions HTTP/1.1
+Request-Id: 2112263e-d9be-4b02-b4c5-faa359692206
 UCP-Agent: profile="https://agent.example/profiles/shopping-agent.json"
 Content-Type: application/json
 
@@ -2260,6 +2261,10 @@ UCP supports **HTTP/1.1** (or higher) using RESTful patterns.
     for creation, `GET` for retrieval).
 - **Status Codes:** Implementations **MUST** use standard HTTP status codes
     (e.g., 200, 201, 400, 401, 500).
+- **Request-Id:** Every request to a REST operation **MUST** include a
+    `Request-Id` header carrying a UUID that identifies the request for
+    tracing across network layers and components. A Business **MAY** reject
+    a request without it with a `4xx` status code.
 
 ### Model Context Protocol (MCP)
 

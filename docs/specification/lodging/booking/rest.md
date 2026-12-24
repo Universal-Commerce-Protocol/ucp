@@ -110,6 +110,7 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version
     <!-- ucp:example schema=lodging/booking op=create direction=request -->
     ```json
     POST /booking-sessions HTTP/1.1
+    Request-Id: 2f8a7558-e89b-46e4-b3b0-7d995e111d97
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
     ...other required headers...
@@ -302,6 +303,7 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version
     <!-- ucp:example schema=lodging/booking op=create direction=request -->
     ```json
     POST /booking-sessions HTTP/1.1
+    Request-Id: f346ca26-b4c2-40d5-891a-31aa7054aa26
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
     ...other required headers...
@@ -540,6 +542,7 @@ place to set these expectations via `messages`.
     <!-- ucp:example schema=lodging/booking op=update direction=request -->
     ```json
     PUT /booking-sessions/{id} HTTP/1.1
+    Request-Id: 5e369774-86bc-4515-9ff8-0cdd105167c9
     UCP-Agent: profile="https://platform.example/profile"
     Content-Type: application/json
     ...other required headers...
@@ -1547,6 +1550,7 @@ is present) per RFC 9421:
 POST /booking-sessions HTTP/1.1
 Host: business.example.com
 Content-Type: application/json
+Request-Id: c0aecf48-d48a-4b53-84dc-0ac5f2823c87
 UCP-Agent: profile="https://platform.example/.well-known/ucp"
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 Content-Digest: sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:
