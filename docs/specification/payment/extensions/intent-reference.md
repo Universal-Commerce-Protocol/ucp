@@ -59,6 +59,10 @@ control, following [Namespace Governance](../../overview/index.md#namespace-gove
 Identifiers under `dev.ucp.*` are reserved for formats UCP itself defines; this
 extension defines none.
 
+A scheme identifier names one format. A change to that format that existing
+verifiers cannot check takes a new identifier, so a reference is always read
+under the format it was created with.
+
 A Business does not need to recognize a scheme to store and forward the
 reference.
 

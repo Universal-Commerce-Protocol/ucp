@@ -13,7 +13,7 @@
       "properties": {
         "scheme": {
           "$ref": "types/reverse_domain_name.json",
-          "description": "Reverse-domain identifier of the evidence format, chosen by whoever defines that format (e.g., 'com.example.authorization.sha256'). Identifiers under `dev.ucp.*` are reserved for formats UCP itself defines."
+          "description": "Reverse-domain identifier of the evidence format, chosen by whoever defines that format (e.g., 'com.example.authorization.sha256'). One identifier names one format; a change that existing verifiers cannot check takes a new identifier. Identifiers under `dev.ucp.*` are reserved for formats UCP itself defines."
         },
         "value": {
           "type": "string",
