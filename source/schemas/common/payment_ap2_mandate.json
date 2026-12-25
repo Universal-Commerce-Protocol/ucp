@@ -123,6 +123,10 @@
             "processing_entry_id": {
               "type": "string",
               "description": "Identifier of the corresponding payment processing entry. A later `succeeded` receipt with the same `type` and `processing_entry_id` is a follow-up and does not change the totals again."
+            },
+            "capture_receipt": {
+              "$ref": "#/$defs/receipt_hash",
+              "description": "On a `refund`, the hash of the `succeeded` `capture` receipt in the same chain whose funds the refund returns, computed like `prev`. A `refund_reversal` carries the same value as the refund it reverses. Omitted when a refund returns funds from more than one capture."
             }
           }
         }
@@ -395,6 +399,7 @@
         "receipt_capture_exceeds_authorization",
         "receipt_authorization_after_mandate_expiry",
         "receipt_refund_exceeds_capture",
+        "receipt_refund_capture_mismatch",
         "receipt_exceeds_seller_total",
         "receipt_mandate_unknown",
         "reconciliation_adjustment_mismatch"
