@@ -577,6 +577,9 @@ bytes.
     compute it.
 * **`prev`** is computed over the previous receipt's compact JWS in the same
     chain, and is `null` when `seq` is 1.
+* **`event.ref.capture_receipt`**, when present on a `refund` or
+    `refund_reversal`, is computed the same way over the compact JWS of the
+    `capture` receipt whose funds the refund returns.
 
 Receipts form one chain per **`(iss, mandate_ref)`** pair, not per Order.
 `seq` starts at 1 and increases by exactly 1 within a chain. `totals` are
@@ -798,6 +801,10 @@ When order receipts are negotiated, the business:
     dispute window of the payment method used.
 10. **MUST NOT** include card numbers, payment tokens or buyer personal data in
     a receipt.
+11. **SHOULD**, on a `refund` that returns funds from a single capture, set
+    `event.ref.capture_receipt` to the hash of that capture's `succeeded`
+    receipt, and **MUST** carry the same value on any `refund_reversal` of
+    that refund.
 
 ### Platform Verification
 
@@ -844,7 +851,13 @@ When order receipts are negotiated, the platform:
     mandate carries no `exp`, or the platform does not hold it verified, this
     check is not established and no outcome is reported. Captures, releases
     and refunds against an existing authorization are not checked against
-    `exp`.
+    `exp`. For each `refund` or `refund_reversal` that carries
+    `event.ref.capture_receipt`, it also checks that the value is the hash of
+    a `succeeded` `capture` receipt earlier in the same chain
+    (`receipt_refund_capture_mismatch`). This catches a refund whose totals are
+    within bounds but that cites a capture from another chain, such as one
+    spending against a different mandate. Like the totals checks, it is not
+    established after recomputation has stopped in that chain.
 7. **SHOULD**, when `event.seller_id` is present, also check per seller that
     succeeded captures do not exceed that seller's attributed total and that
     refunds do not exceed that seller's captures. This is a **SHOULD** because
@@ -879,6 +892,7 @@ the money has already moved:
 | `receipt_capture_exceeds_authorization`      | `captured` exceeds `authorized` for the chain.                                           |
 | `receipt_authorization_after_mandate_expiry` | A new authorization's `occurred_at` is after the Payment Mandate's verified `exp`.       |
 | `receipt_refund_exceeds_capture`             | `refunded` exceeds `captured` for the chain.                                             |
+| `receipt_refund_capture_mismatch`            | A refund cites a `capture_receipt` that is not a succeeded capture earlier in its chain. |
 | `receipt_exceeds_seller_total`               | A seller's captures exceed what is attributed to it, or its refunds exceed its captures. |
 | `receipt_mandate_unknown`                    | `mandate_ref` is unknown, or `iss` is not the business it covers.                        |
 | `reconciliation_adjustment_mismatch`         | Succeeded refunds disagree with the cited adjustment, or it does not exist.              |
@@ -897,8 +911,9 @@ the money has already moved:
 * **Movements the Order never reports are invisible to the platform.** A
     refund made at the processor and never reported on the Order cannot be
     detected from receipts. A business **SHOULD** compare its receipt chains
-    against its processor's records of captures and refunds: a `succeeded`
-    movement with no mandate-bound receipt is unaccounted-for movement.
+    against its processor's records of captures, refunds and their
+    reversals: a `succeeded` movement with no mandate-bound receipt is
+    unaccounted-for movement.
 * **Refusals are not receipts.** A platform or agent that refuses to request
     a movement moves no money, so no receipt is issued. A platform that records
     such a refusal **SHOULD** include the `mandate_ref`, and the
