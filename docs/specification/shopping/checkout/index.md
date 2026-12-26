@@ -1578,7 +1578,7 @@ logic of their own.
 
 Invariants of `totals[]`:
 
-* Every entry carries a `type` and an `amount`. Platforms SHOULD use
+* Every entry carries a `type` and an `amount`. Platforms MUST use
   `display_text` when provided. Well-known types have default display labels
   as fallback (see table below); unknown types MUST include `display_text`.
 * Amounts are signed integers — negative values are subtractive (e.g.,
