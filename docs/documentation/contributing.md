@@ -18,8 +18,10 @@ Find something to work on:
 Routine fixes and minor updates can be submitted directly as pull requests:
 
 * Bug fixes
-* Clarifications to documentation or schema property descriptions
+* Clarifications to documentation prose, guides and tutorials
 * Schema examples and tutorial additions
+
+Schema property descriptions are part of the normative schemas under `source/`, so changing one is a Core Schema Modification and follows [Major Changes](#major-changes-enhancement-proposal-required) below.
 
 ### Major Changes (Enhancement Proposal Required)
 
