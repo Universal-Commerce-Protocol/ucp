@@ -486,8 +486,22 @@ def test_loyalty_catalog_lookup_one_of_all_of_renders_prose(
   macros: dict,
 ) -> None:
   """Top-level oneOf without branch `type` renders prose, not an empty table."""
-  loyalty = macros["extension_schema_fields"](
-    "loyalty.json#/$defs/dev.ucp.shopping.catalog.lookup", "reference"
+  # The shape common/loyalty.json used for catalog lookup before it mirrored
+  # the capability's operation shapes; no schema in source/ has it now.
+  loyalty = _render_synthetic_schema(
+    macros,
+    {
+      "oneOf": [
+        {
+          "title": title,
+          "allOf": [
+            {"type": "object", "properties": {"products": {"type": "array"}}},
+            {"type": "object", "properties": {"loyalty": {"type": "object"}}},
+          ],
+        }
+        for title in ("Lookup Response", "Get Product Response")
+      ]
+    },
   )
   union_prose = _render_synthetic_schema(
     macros,
@@ -512,6 +526,54 @@ def test_loyalty_catalog_lookup_one_of_all_of_renders_prose(
     )
     in union_prose,
     f"loyalty={loyalty!r} union={union_prose!r}",
+  )
+
+
+def test_extensions_mirror_container_operation_shapes() -> None:
+  """An extension of a container capability mirrors its operation shapes.
+
+  Catalog search and lookup have no root body; they define one shape per
+  operation under `$defs` (`search_response`, `get_product_response`).
+  ucp-schema composes an extension onto such a capability shape by shape,
+  through a nested `$defs` in the extension's entry for the capability.
+  An entry written as a root-level `allOf` or `oneOf` passes lint and
+  cannot be composed.
+  """
+  schemas = REPO_ROOT / "source" / "schemas"
+  documents = {
+    path: json.loads(path.read_text(encoding="utf-8"))
+    for path in sorted(schemas.rglob("*.json"))
+  }
+  names = {d["name"] for d in documents.values() if d.get("name")}
+  containers = {}
+  for document in documents.values():
+    shapes = {
+      name
+      for name in document.get("$defs", {})
+      if name.endswith(("_request", "_response"))
+    }
+    extends = names & set(document.get("$defs", {}))
+    has_root_body = "properties" in document
+    if document.get("name") and shapes and not extends and not has_root_body:
+      containers[document["name"]] = shapes
+  checked = 0
+  problems = []
+  for path, document in documents.items():
+    for name, entry in document.get("$defs", {}).items():
+      if name not in containers or not isinstance(entry, dict):
+        continue
+      checked += 1
+      mirrored = set(entry.get("$defs", {}))
+      where = f"{path.relative_to(schemas)}#/$defs/{name}"
+      if not mirrored:
+        problems.append(f"{where} has no nested $defs")
+      elif not mirrored <= containers[name]:
+        unknown = sorted(mirrored - containers[name])
+        problems.append(f"{where} names unknown shapes {unknown}")
+  _check(
+    "extensions_mirror_container_operation_shapes",
+    checked >= 8 and not problems,
+    f"checked {checked}; " + "; ".join(problems),
   )
 
 
@@ -1993,6 +2055,7 @@ def main() -> int:
   test_restore_fragment_refs_without_nested_ids()
   test_webhook_body_resolves_as_response(macros)
   test_loyalty_catalog_lookup_one_of_all_of_renders_prose(macros)
+  test_extensions_mirror_container_operation_shapes()
   test_recursive_schema_and_all_of_constraint_branch(macros)
   test_fragment_ref_real_anchor_vs_title_fallback(macros)
   test_union_any_of_and_map_restoration_and_rendering(macros)
