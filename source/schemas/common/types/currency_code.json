@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/currency_code.json",
+  "title": "Currency Code",
+  "description": "ISO 4217 alphabetic currency code: three uppercase letters (e.g., 'USD', 'EUR', 'JPY'). Amounts in this currency are in its minor unit, as described in amount.json.",
+  "type": "string",
+  "pattern": "^[A-Z]{3}$"
+}
