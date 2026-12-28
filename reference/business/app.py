@@ -33,7 +33,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route as HttpRoute
 
 from reference import build
-from reference.business import mcp, negotiation, rest
+from reference.business import local, mcp, negotiation, rest
 from reference.business.handlers import CHECKOUT, OPERATIONS, Call, OutcomeError
 from reference.business.negotiation import ProtocolError
 from reference.business.store import Store
@@ -299,11 +299,12 @@ class Business:
 def serve():
   """Build the application for `make serve`: local development only.
 
-  The specification requires HTTPS for endpoints and for profile URLs. This
-  entry point relaxes that for loopback addresses so the Business can be
-  tried from a terminal. Do not deploy it.
+  `reference.business.local` runs it on https://localhost with a local
+  certificate. Profile URLs on loopback hosts skip the check that a profile
+  host is public, so the Business can fetch the example Platform profiles it
+  hosts itself. Do not deploy it.
   """
-  base_url = os.environ.get("REFERENCE_BASE_URL", "http://localhost:8182")
+  base_url = os.environ.get("REFERENCE_BASE_URL", "https://localhost:8182")
   profiles = build.platform_profiles()
 
   async def platform_profile(request):
@@ -312,4 +313,5 @@ def serve():
     return JSONResponse(profiles[request.path_params["name"]])
 
   hosted = HttpRoute("/platform/{name}.json", platform_profile)
-  return Business(httpx2.AsyncClient(), base_url, local=True).app([hosted])
+  http = httpx2.AsyncClient(verify=local.context())
+  return Business(http, base_url, local=True).app([hosted])

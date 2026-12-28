@@ -36,6 +36,7 @@ from mcp import Client, MCPError
 from mcp.client.streamable_http import streamable_http_client
 
 from reference import build
+from reference.business import local
 from reference.business.negotiation import negotiate
 from reference.generated.base import models
 
@@ -265,12 +266,13 @@ async def shop(platform: Platform, query: str, code: str = "WELCOME10"):
 async def main() -> None:
   """Shop at a Business started with `make serve`."""
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-  parser.add_argument("--business", default="http://localhost:8182")
+  parser.add_argument("--business", default="https://localhost:8182")
   parser.add_argument("--profile", default="discount", help="core or discount")
   parser.add_argument("--transport", default="mcp", choices=["mcp", "rest"])
   parser.add_argument("--query", default="field guide")
   args = parser.parse_args()
-  async with httpx2.AsyncClient() as http:
+  # Trust the certificate `make serve` issued, as well as public ones.
+  async with httpx2.AsyncClient(verify=local.context()) as http:
     # `make serve` also hosts the sample Platform profiles, for convenience.
     profile_url = f"{args.business}/platform/{args.profile}.json"
     platform = Platform(http, args.profile, profile_url, args.transport)

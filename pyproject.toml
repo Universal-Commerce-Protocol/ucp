@@ -29,6 +29,7 @@ dev = [
 # The reference implementation in reference/. Kept out of `dev` so a docs-only
 # build does not install a web server and an MCP SDK.
 reference = [
+    "cryptography>=50.0.2",
     "datamodel-code-generator[http]>=0.50.0",
     "httpx2>=2.16.0",
     "jsonschema>=4.26.0",

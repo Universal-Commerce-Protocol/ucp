@@ -94,7 +94,8 @@ class Profiles:
     """Fetch through `http` and accept what `validator` finds no fault with.
 
     `validator` checks a document against the Platform profile schema.
-    `local` relaxes HTTPS for loopback development. Pass `resolver=None`
+    `local` lets profiles on loopback hosts, as served by `make serve`,
+    skip the check that a profile host is public. Pass `resolver=None`
     only when `http` cannot reach a network, as in the in-process check,
     where there are no addresses to vet.
     """
@@ -113,7 +114,7 @@ class Profiles:
     loopback = self.local and parts.hostname in _LOOPBACK_HOSTS
     if not parts.hostname or parts.username or parts.password:
       raise ProtocolError(f"Malformed URL: {url}", "invalid_profile_url")
-    if parts.scheme != "https" and not loopback:
+    if parts.scheme != "https":
       raise ProtocolError(
         f"Profile URL must use https: {url}", "invalid_profile_url"
       )

@@ -64,3 +64,9 @@ jobs:
       # fails if the wire no longer matches reference/transcripts/.
       - name: Run the reference implementation
         run: make -C reference check
+
+      # Starts the Business as `make serve` does and runs `make shop` against
+      # it over REST and MCP, so the local run in reference/README.md keeps
+      # working.
+      - name: Run the reference implementation locally
+        run: make -C reference check-serve

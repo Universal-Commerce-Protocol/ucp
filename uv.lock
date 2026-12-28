@@ -1763,6 +1763,7 @@ dev = [
     { name = "yamllint" },
 ]
 reference = [
+    { name = "cryptography" },
     { name = "datamodel-code-generator", extra = ["http"] },
     { name = "httpx2" },
     { name = "jsonschema" },
@@ -1789,6 +1790,7 @@ dev = [
     { name = "yamllint", specifier = "==1.35.1" },
 ]
 reference = [
+    { name = "cryptography", specifier = ">=50.0.2" },
     { name = "datamodel-code-generator", extras = ["http"], specifier = ">=0.50.0" },
     { name = "httpx2", specifier = ">=2.16.0" },
     { name = "jsonschema", specifier = ">=4.26.0" },
