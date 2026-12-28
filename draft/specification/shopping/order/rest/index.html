@@ -4541,7 +4541,9 @@
 <h3 id="base-url">Base URL<a class="headerlink" href="#base-url" title="Permanent link">&para;</a></h3>
 <p>All UCP REST endpoints are relative to the business's base URL, which is
 discovered through the UCP profile at <code>/.well-known/ucp</code>. The endpoint for the
-order capability is defined in the <code>rest.endpoint</code> field of the business profile.</p>
+order capability is the <code>endpoint</code> of the entry with
+<code>"transport": "rest"</code> under <code>ucp.services["dev.ucp.shopping"]</code> in the business
+profile.</p>
 <h3 id="content-types">Content Types<a class="headerlink" href="#content-types" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Response</strong>: <code>application/json</code></li>
