@@ -149,6 +149,43 @@
           }
         }
       }
+    },
+    "/identity": {
+      "get": {
+        "operationId": "get_identity",
+        "summary": "Get Identity",
+        "description": "Get the authenticated buyer's identity profile and negotiated identity extensions.",
+        "security": [
+          {
+            "oauth2_bearer": []
+          }
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/signature" },
+          { "$ref": "#/components/parameters/signature_input" },
+          { "$ref": "#/components/parameters/request_id" },
+          { "$ref": "#/components/parameters/user_agent" },
+          { "$ref": "#/components/parameters/ucp_agent" },
+          { "$ref": "#/components/parameters/accept_language" },
+          { "$ref": "#/components/parameters/accept_encoding" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Identity profile retrieved",
+            "headers": {
+              "Cache-Control": { "$ref": "#/components/headers/cache_control" },
+              "Signature": { "$ref": "#/components/headers/signature" },
+              "Signature-Input": { "$ref": "#/components/headers/signature_input" },
+              "Content-Digest": { "$ref": "#/components/headers/content_digest" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/identity_response" }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -255,6 +292,14 @@
       }
     },
     "headers": {
+      "cache_control": {
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "no-store",
+        "description": "Required on sensitive per-user responses such as `GET /identity`. Set to `no-store`."
+      },
       "signature": {
         "required": false,
         "schema": {
@@ -302,6 +347,12 @@
       "ask_response": {
         "oneOf": [
           { "$ref": "../../schemas/common/ask.json#/$defs/ask_response" },
+          { "$ref": "../../schemas/common/types/error_response.json" }
+        ]
+      },
+      "identity_response": {
+        "oneOf": [
+          { "$ref": "../../schemas/common/identity.json" },
           { "$ref": "../../schemas/common/types/error_response.json" }
         ]
       }
