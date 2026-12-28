@@ -1111,8 +1111,8 @@ through Update Checkout before completion. This invariant ensures that the act
 of placing an order cannot also change what the Buyer authorized.
 
 A Business **MUST NOT** start a payment in response to a Complete Checkout
-request unless the Checkout is `ready_for_complete` when the request is
-received. Starting a payment means submitting an authorization, charge, or
+request unless the Checkout is `ready_for_complete` when the Business
+records the payment attempt. Starting a payment means submitting an authorization, charge, or
 capture request to a payment provider for any instrument in the Checkout,
 or issuing a payment instruction that the Buyer completes outside the
 session, such as a payment code or slip. A capture, settlement, reversal,
@@ -1135,7 +1135,11 @@ before the first of them has moved the Checkout out of
 one of them. The Business **MUST** record the payment attempt and move the
 Checkout out of `ready_for_complete` before it performs any external
 payment side effect for that request, so that only one request can start
-the Checkout's payment. This applies however the competing requests
+the Checkout's payment. In the same atomic step, the Business **MUST**
+check that the Checkout is still `ready_for_complete` and has not passed
+`expires_at`. If either check fails, it **MUST NOT** start a payment or
+place an order, and it answers as for a request received when the Checkout
+is not `ready_for_complete`. This applies however the competing requests
 differ, including in idempotency key and in payment instrument.
 
 A Business **MUST NOT** report a Checkout as `ready_for_complete` while a
