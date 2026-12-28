@@ -33,6 +33,16 @@
             "complete": "omit"
           },
           "ucp_response": "omit"
+        },
+        "cart_id": {
+          "$comment": "Prohibits cart_id in the inline source branch.",
+          "not": {},
+          "ucp_request": {
+            "create": "optional",
+            "update": "omit",
+            "complete": "omit"
+          },
+          "ucp_response": "omit"
         }
       }
     },
@@ -41,6 +51,26 @@
         "cart_id": {
           "ucp_request": {
             "create": "required",
+            "update": "omit",
+            "complete": "omit"
+          },
+          "ucp_response": "omit"
+        },
+        "food_establishment": {
+          "$comment": "Prohibits food_establishment in the cart_id branch.",
+          "not": {},
+          "ucp_request": {
+            "create": "optional",
+            "update": "omit",
+            "complete": "omit"
+          },
+          "ucp_response": "omit"
+        },
+        "line_items": {
+          "$comment": "Prohibits line_items in the cart_id branch.",
+          "not": {},
+          "ucp_request": {
+            "create": "optional",
             "update": "omit",
             "complete": "omit"
           },
@@ -61,7 +91,7 @@
     },
     "food_establishment": {
       "$ref": "../common/types/location_summary.json",
-      "description": "Food establishment location the checkout is associated with. In create requests, required when initializing with inline `line_items` and optional when initializing via `cart_id`. Required in update requests and checkout responses.",
+      "description": "Food establishment location the checkout is associated with. In create requests, required when initializing with inline `line_items` and omitted when initializing via `cart_id`. Required in update requests and checkout responses.",
       "ucp_request": {
         "create": "optional",
         "update": "required",
@@ -73,7 +103,7 @@
       "items": {
         "$ref": "types/line_item.json"
       },
-      "description": "List of dishes being checked out. In create requests, the Platform MUST include `line_items` (with `food_establishment`) or `cart_id`, and MAY include both. The Platform MUST include `line_items` in update requests and omits it from complete requests. The Business MUST include `line_items` in checkout responses.",
+      "description": "List of dishes being checked out. In create requests, the Platform MUST provide exactly one source: `food_establishment` with `line_items`, or `cart_id`. The Platform MUST include `line_items` in update requests and omits it from complete requests. The Business MUST include `line_items` in checkout responses.",
       "ucp_request": {
         "create": "optional",
         "update": "required",
@@ -82,7 +112,7 @@
     },
     "cart_id": {
       "type": "string",
-      "description": "Cart ID for checkout initialization, referencing an out-of-band cart mutually recognized by the Platform and Business. The Business MUST reject requests with an unsupported or unrecognized `cart_id`. Cart contents (`food_establishment`, `line_items`, `context`, `buyer`) take precedence over overlapping checkout fields; `food_establishment` and `line_items` may be omitted or empty.",
+      "description": "Cart ID for checkout initialization, referencing an out-of-band cart mutually recognized by the Platform and Business; Cart capability negotiation is not required. In create requests, `cart_id` is incompatible with `food_establishment` or `line_items`. The Business MUST reject requests with an unsupported or unrecognized `cart_id`. Cart `context` and `buyer` take precedence over overlapping checkout fields.",
       "ucp_request": {
         "create": "optional",
         "update": "omit",

@@ -120,7 +120,9 @@ def wire(model) -> dict:
 
   Only what was set is sent: no nulls, and no defaults filled in.
   """
-  return model.model_dump(mode="json", exclude_unset=True, exclude_none=True)
+  return model.model_dump(
+    mode="json", by_alias=True, exclude_unset=True, exclude_none=True
+  )
 
 
 def platform_profiles() -> dict[str, dict]:
