@@ -1670,6 +1670,13 @@ this response root (e.g., `$.line_items[0]`). See
 
 #### Legal Identification
 
+In a request, the platform sends `type` and `number`:
+
+{{ schema_fields('legal_identification_req', 'shopping/checkout') }}
+
+In a response, the business never returns `number` and can return the masked
+`last_digits` hint:
+
 {{ schema_fields('legal_identification', 'shopping/checkout') }}
 
 ### Payment Credential
