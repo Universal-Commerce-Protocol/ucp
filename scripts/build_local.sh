@@ -150,6 +150,12 @@ git archive "$GH_PAGES_BRANCH" $EXTRACT_LIST | tar -x -C "$OUTPUT_DIR"
 # Add redirects for all specification files (mirroring .github/workflows/docs.yml)
 rm -rf "$OUTPUT_DIR/specification"
 (cd "$OUTPUT_DIR" && ln -s latest/specification specification)
+# Send browsers on unversioned /specification/ URLs to /latest/ (as deploy_main does)
+if [ -d "$OUTPUT_DIR/latest/specification" ]; then
+	python3 scripts/spec_redirects.py "$OUTPUT_DIR/latest"
+else
+	echo "Warning: $OUTPUT_DIR/latest/specification not found; skipping spec redirects."
+fi
 
 echo "=== Build Complete! ==="
 echo "To serve the fully built site (with versioning):"
