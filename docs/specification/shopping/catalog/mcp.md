@@ -627,9 +627,27 @@ Maps to the [Catalog Lookup](lookup.md#get-product-get_product) capability. Retu
               {
                 "name": "Color",
                 "values": [
-                  {"label": "Blue", "available": true, "exists": true},
-                  {"label": "Red", "available": true, "exists": true},
-                  {"label": "Green", "available": false, "exists": true}
+                  {
+                    "label": "Blue",
+                    "available": true,
+                    "exists": true,
+                    "swatch": {"color": "#1F4E9C"}
+                  },
+                  {
+                    "label": "Red",
+                    "available": true,
+                    "exists": true,
+                    "swatch": {"color": "#C62828"}
+                  },
+                  {
+                    "label": "Green",
+                    "available": false,
+                    "exists": true,
+                    "swatch": {
+                      "color": "#2E7D32",
+                      "image_url": "https://cdn.example.com/swatches/runner-pro-green.jpg"
+                    }
+                  }
                 ]
               },
               {
