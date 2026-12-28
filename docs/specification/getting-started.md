@@ -169,7 +169,7 @@ Initialize the application and define an in-memory database to store sessions.
 
 ### 2. Create Checkout Endpoint (Route & Header Validation)
 
-Define the endpoint to create a checkout session. UCP requires `Idempotency-Key` and `UCP-Agent` headers.
+Define the endpoint to create a checkout session. UCP requires `Idempotency-Key` and `UCP-Agent` headers, and every REST request must also carry a `Request-Id` header (see [REST Transport](overview/index.md#rest-transport-core)).
 
 === "Python"
 
@@ -184,6 +184,7 @@ Define the endpoint to create a checkout session. UCP requires `Idempotency-Key`
     async def create_checkout(
         body: CheckoutCreateRequest,
         idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+        request_id: Annotated[str, Header(alias="Request-Id")],
         ucp_agent: Annotated[str, Header(alias="UCP-Agent")]
     ):
         """Create a new UCP checkout session."""
@@ -202,10 +203,11 @@ Define the endpoint to create a checkout session. UCP requires `Idempotency-Key`
       // 1. Validate required UCP headers
       const idempotencyKey = req.header('Idempotency-Key');
       const ucpAgent = req.header('UCP-Agent');
+      const requestId = req.header('Request-Id');
 
-      if (!idempotencyKey || !ucpAgent) {
+      if (!idempotencyKey || !ucpAgent || !requestId) {
         return res.status(400).json({
-          error: 'Missing required headers (Idempotency-Key, UCP-Agent)'
+          error: 'Missing required headers (Idempotency-Key, UCP-Agent, Request-Id)'
         });
       }
 
@@ -417,7 +419,7 @@ Construct the UCP metadata block, advertising supported payment handlers, and as
 
 ### 5. Get Checkout Endpoint
 
-Implement the retrieval route so the platform can fetch the checkout state. Per [UCP Header Requirements](shopping/checkout/rest.md#specific-header-requirements), UCP requires the `UCP-Agent` header on all requests (not just mutating operations like create, update, or complete).
+Implement the retrieval route so the platform can fetch the checkout state. Per [UCP Header Requirements](shopping/checkout/rest.md#specific-header-requirements), UCP requires the `UCP-Agent` header on all requests (not just mutating operations like create, update, or complete), and [REST Transport](overview/index.md#rest-transport-core) requires `Request-Id` on all requests as well.
 
 === "Python"
 
@@ -430,7 +432,8 @@ Implement the retrieval route so the platform can fetch the checkout state. Per 
     )
     async def get_checkout(
         id: str,
-        ucp_agent: Annotated[str, Header(alias="UCP-Agent")]
+        ucp_agent: Annotated[str, Header(alias="UCP-Agent")],
+        request_id: Annotated[str, Header(alias="Request-Id")]
     ):
         """Retrieve an existing checkout session."""
         if id not in checkout_sessions:
@@ -445,9 +448,10 @@ Implement the retrieval route so the platform can fetch the checkout state. Per 
     app.get('/checkout-sessions/:id', (req, res) => {
       // 1. Validate required UCP headers
       const ucpAgent = req.header('UCP-Agent');
-      if (!ucpAgent) {
+      const requestId = req.header('Request-Id');
+      if (!ucpAgent || !requestId) {
         return res.status(400).json({
-          error: 'Missing required header (UCP-Agent)'
+          error: 'Missing required headers (UCP-Agent, Request-Id)'
         });
       }
 
@@ -511,6 +515,7 @@ Send a `POST` request to create a checkout session with one item:
     curl -X POST http://127.0.0.1:8080/checkout-sessions \
       -H "Content-Type: application/json" \
       -H "Idempotency-Key: test-key-123" \
+      -H "Request-Id: 0b8c3f6e-5a1d-4c2e-9f47-3d6a2b1e8c90" \
       -H "UCP-Agent: profile=\"https://platform.example/profile\"" \
       -d '{
         "line_items": [
@@ -530,6 +535,7 @@ Send a `POST` request to create a checkout session with one item:
     curl -X POST http://127.0.0.1:3000/checkout-sessions \
       -H "Content-Type: application/json" \
       -H "Idempotency-Key: test-key-123" \
+      -H "Request-Id: 0b8c3f6e-5a1d-4c2e-9f47-3d6a2b1e8c90" \
       -H "UCP-Agent: profile=\"https://platform.example/profile\"" \
       -d '{
         "line_items": [
@@ -628,14 +634,16 @@ Retrieve the session using the `id` returned from the previous step:
 
     ```bash
     curl "http://127.0.0.1:8080/checkout-sessions/<replace-with-your-checkout-id>" \
-      -H "UCP-Agent: profile=\"https://platform.example/profile\""
+      -H "UCP-Agent: profile=\"https://platform.example/profile\"" \
+      -H "Request-Id: 7e2d4a19-6c3b-4f85-a0d2-9b1c5e8f3a47"
     ```
 
 === "Node.js"
 
     ```bash
     curl "http://127.0.0.1:3000/checkout-sessions/<replace-with-your-checkout-id>" \
-      -H "UCP-Agent: profile=\"https://platform.example/profile\""
+      -H "UCP-Agent: profile=\"https://platform.example/profile\"" \
+      -H "Request-Id: 7e2d4a19-6c3b-4f85-a0d2-9b1c5e8f3a47"
     ```
 
 ---
@@ -681,6 +689,7 @@ If you want to verify your code, expand the section below to see the complete fi
         async def create_checkout(
             body: CheckoutCreateRequest,
             idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+            request_id: Annotated[str, Header(alias="Request-Id")],
             ucp_agent: Annotated[str, Header(alias="UCP-Agent")]
         ):
             """Create a new UCP checkout session."""
@@ -774,7 +783,8 @@ If you want to verify your code, expand the section below to see the complete fi
         )
         async def get_checkout(
             id: str,
-            ucp_agent: Annotated[str, Header(alias="UCP-Agent")]
+            ucp_agent: Annotated[str, Header(alias="UCP-Agent")],
+            request_id: Annotated[str, Header(alias="Request-Id")]
         ):
             """Retrieve an existing checkout session."""
             if id not in checkout_sessions:
@@ -808,10 +818,11 @@ If you want to verify your code, expand the section below to see the complete fi
           // 1. Validate required UCP headers
           const idempotencyKey = req.header('Idempotency-Key');
           const ucpAgent = req.header('UCP-Agent');
+          const requestId = req.header('Request-Id');
 
-          if (!idempotencyKey || !ucpAgent) {
+          if (!idempotencyKey || !ucpAgent || !requestId) {
             return res.status(400).json({
-              error: 'Missing required headers (Idempotency-Key, UCP-Agent)'
+              error: 'Missing required headers (Idempotency-Key, UCP-Agent, Request-Id)'
             });
           }
 
@@ -912,9 +923,10 @@ If you want to verify your code, expand the section below to see the complete fi
         app.get('/checkout-sessions/:id', (req, res) => {
           // 1. Validate required UCP headers
           const ucpAgent = req.header('UCP-Agent');
-          if (!ucpAgent) {
+          const requestId = req.header('Request-Id');
+          if (!ucpAgent || !requestId) {
             return res.status(400).json({
-              error: 'Missing required header (UCP-Agent)'
+              error: 'Missing required headers (UCP-Agent, Request-Id)'
             });
           }
 

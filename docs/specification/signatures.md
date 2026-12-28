@@ -263,6 +263,7 @@ thumbprint as `keyid`, and adds `created`, `expires`, and
 POST /checkout-sessions HTTP/1.1
 Host: merchant.example.com
 Content-Type: application/json
+Request-Id: 4e18bea8-00ae-446b-92bc-49a020ed9190
 UCP-Agent: profile="https://platform.example/.well-known/ucp"
 Signature-Agent: sig1="https://platform.example/.well-known/ucp";type=jwks_uri
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
@@ -523,6 +524,7 @@ sign_rest_request(method, path, query, body_bytes, idempotency_key, webhook_id,
 POST /checkout-sessions HTTP/1.1
 Host: merchant.example.com
 Content-Type: application/json
+Request-Id: 6275daa7-3cdb-4cd5-8b88-2e22c67abe0d
 UCP-Agent: profile="https://platform.example/.well-known/ucp"
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 Content-Digest: sha-256=:X48E9q...:
@@ -544,6 +546,7 @@ Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 ```http
 GET /checkout-sessions/chk_123 HTTP/1.1
 Host: merchant.example.com
+Request-Id: 0d72fc87-7240-4255-b148-9c18124caf2d
 Signature-Input: sig1=("@method" "@authority" "@path");keyid="platform-2026"
 Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 ```
@@ -835,6 +838,7 @@ The `Idempotency-Key` header is included in the signed components:
 ```http
 POST /checkout-sessions HTTP/1.1
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
+Request-Id: 12d6e34f-1e44-4476-bdd1-c99825156bc1
 Signature-Input: sig1=("@method" "@authority" "@path" "idempotency-key" ...);keyid="platform-2026"
 Signature: sig1=:6G4i8TS6oUkGrx8KnCFUpsSPwd74...:
 ```

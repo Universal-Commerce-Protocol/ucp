@@ -212,6 +212,7 @@ applies to all lookups in the batch.
     POST /catalog/lookup HTTP/1.1
     Host: business.example.com
     Content-Type: application/json
+    Request-Id: b8fe7aae-e5c1-47f1-9a82-ffab17209b5f
 
     {
       "ids": ["prod_abc123", "prod_def456"],
@@ -367,6 +368,7 @@ on option values and returns variants matching the selection.
     POST /catalog/product HTTP/1.1
     Host: business.example.com
     Content-Type: application/json
+    Request-Id: dede6d8f-d199-4239-93eb-79ba46b58025
 
     {
       "id": "prod_abc123",
