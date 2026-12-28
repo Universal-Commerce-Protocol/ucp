@@ -215,7 +215,7 @@ standard formats:
 
 - **REST**: OpenAPI 3.x (JSON format)
 - **MCP**: OpenRPC (JSON format)
-- **A2A**: Agent Card Specification
+- **A2A**: Agent Card Specification (A2A protocol version 1.0)
 - **EP(embedded)**: OpenRPC (JSON format)
 
 A service is identified by its reverse-domain registry key (e.g.,
