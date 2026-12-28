@@ -528,6 +528,27 @@ Performs a full replacement of the booking session resource. The platform is
 
 Final booking placement call. Invoked when payment has been collected and the
 user commits to finalize the reservation.
+It is a command, not an update: it finalizes the booking session without
+changing its terms. A Business **MUST NOT** complete a booking
+on terms other than those in the booking session it last returned to the
+Platform. The terms are each stay (dates, accommodation type, rate plan with its
+title and description, occupancy and totals), the root totals, the selected
+payment term with its schedules, and the policies. An extension that adds
+booked terms states which of its fields count. A field that only reports the
+current state of an unchanged term is not a change: a cancellation policy's
+`refundability` that reads `partially_refundable` because its free window has
+passed, with the same terms, is the same policy.
+
+If any of the terms changed, the Business returns the booking session with
+`status: requires_escalation`, the current terms, one error Message with
+`severity: "requires_buyer_review"` for each changed term, whose `path`
+selects that term, and no `confirmation`. The Platform hands off via
+`continue_url`, where the buyer reviews the current terms. Once the buyer has
+accepted them, the Business returns the booking session to
+`ready_for_complete`, and the Platform **MAY** call Complete Booking again on
+those terms. When the session returned `policies[]` before completion, a
+`completed` response **MUST** include the `policies[]` that govern the booked
+stay.
 
 {{ method_fields('complete_booking', 'lodging/rest.openapi.json', 'lodging/booking') }}
 
