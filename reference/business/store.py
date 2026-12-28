@@ -28,6 +28,9 @@ from dataclasses import dataclass
 
 from reference.generated.base import models
 
+# The buyer as the Platform sent it: each operation has its own request model.
+StoredBuyer = models.BuyerCreateRequest | models.BuyerUpdateRequest
+
 CURRENCY = "USD"
 CHECKOUT_EXPIRES_AT = "2026-01-01T06:00:00Z"  # six hours after "now"
 
@@ -98,7 +101,7 @@ class StoredCart:
 
   line_items: list[models.LineItemCreateRequest]
   codes: list[str]  # discount codes, as submitted
-  buyer: models.Buyer | None = None
+  buyer: StoredBuyer | None = None
   context: models.Context | None = None
 
 

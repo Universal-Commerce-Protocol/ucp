@@ -48,6 +48,7 @@ from reference.business.store import (
   CURRENCY,
   DISCOUNT_CODES,
   Store,
+  StoredBuyer,
   StoredCart,
   StoredCheckout,
 )
@@ -116,6 +117,18 @@ def _stored(table: dict, id: str | None, noun: str):
   if id not in table:
     raise OutcomeError("not_found", f"{noun} not found or has expired.")
   return table[id]
+
+
+def _buyer(stored: StoredBuyer | None) -> models.Buyer | None:
+  """Return the buyer the Platform set, as the response model.
+
+  A request carries its own buyer model per operation, because the buyer's
+  identity fields are not accepted on complete. The response always uses
+  `Buyer`.
+  """
+  if stored is None:
+    return None
+  return models.Buyer.model_validate(stored.model_dump(exclude_unset=True))
 
 
 def _requested(call: Call, kind: type[StoredCart] = StoredCart):
@@ -269,7 +282,7 @@ def _cart(
     currency=CURRENCY,
     totals=priced.totals,
     **({"discounts": priced.discounts} if priced.discounts is not None else {}),
-    buyer=cart.buyer,
+    buyer=_buyer(cart.buyer),
     context=cart.context,
     messages=[*priced.warnings, *problems] or None,
     continue_url=f"{call.base_url}/cart/{cart_id}",
@@ -358,7 +371,7 @@ def _checkout(
     currency=CURRENCY,
     totals=priced.totals,
     **({"discounts": priced.discounts} if priced.discounts is not None else {}),
-    buyer=checkout.buyer,
+    buyer=_buyer(checkout.buyer),
     context=checkout.context,
     messages=[*priced.warnings, *errors] or None,
     links=[
