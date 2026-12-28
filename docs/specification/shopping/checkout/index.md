@@ -367,7 +367,8 @@ stateDiagram-v2
     canceled
     note right of canceled
         Session invalid/expired
-        (from any active state)
+        (from any active state, subject to
+        the payment conditions in Complete Checkout)
     end note
 ```
 
@@ -1175,6 +1176,14 @@ payment to be resolved first, by provider-reported payment, cancellation,
 or expiry. Where the provider does not support cancellation, the earlier
 payment remains pending until the provider reports it paid or expired.
 
+A Business **MUST NOT** move a Checkout to `canceled`, on Cancel Checkout
+or on expiry, while any payment started for the Checkout is pending or of
+unknown outcome, or has succeeded and has not been voided or reversed. On
+Cancel Checkout, the Business **MAY** first ask its payment provider to
+cancel a pending payment, and reports `canceled` only once the provider
+confirms it. If the provider cannot cancel it, the Business returns an
+error and leaves the Checkout unchanged.
+
 The response is the checkout object:
 
 * When completion finishes synchronously, `status` is `completed` and the
@@ -1216,7 +1225,9 @@ This operation will be used to cancel a checkout session, if it can be canceled.
 If the checkout session cannot be canceled (e.g. checkout session is
 already canceled or completed), then businesses **SHOULD** send back an error
 indicating the operation is not allowed. Any checkout session with a status
-that is not equal to `completed` or `canceled` **SHOULD** be cancelable.
+that is not equal to `completed` or `canceled`, and with no payment that is
+pending, of unknown outcome, or succeeded and not voided or reversed,
+**SHOULD** be cancelable.
 
 {{ method_fields('cancel_checkout', 'shopping/rest.openapi.json', 'shopping/checkout') }}
 
