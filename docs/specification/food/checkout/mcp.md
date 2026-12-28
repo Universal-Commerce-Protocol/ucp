@@ -688,8 +688,10 @@ and optionally a pickup `label`) if completion succeeds. See
                   "handler_id": "processor_tokenizer_1",
                   "type": "card",
                   "selected": true,
-                  "brand": "visa",
-                  "last_digits": "4242",
+                  "display": {
+                    "brand": "visa",
+                    "last_digits": "4242"
+                  },
                   "credential": {
                     "type": "token",
                     "token": "tok_visa_4242"
@@ -750,8 +752,10 @@ and optionally a pickup `label`) if completion succeeds. See
                 "handler_id": "processor_tokenizer_1",
                 "type": "card",
                 "selected": true,
-                "brand": "visa",
-                "last_digits": "4242"
+                "display": {
+                  "brand": "visa",
+                  "last_digits": "4242"
+                }
               }
             ]
           },

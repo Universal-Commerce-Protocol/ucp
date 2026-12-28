@@ -176,14 +176,12 @@ Maps to the [Create Checkout](index.md#create-checkout) operation.
             },
             "line_items": [
               {
-                "id": "li_1",
                 "item": {
                   "id": "item_123"
                 },
                 "quantity": 1
               }
             ],
-            "currency": "USD",
             "fulfillment": {
               "methods": [
                 {
@@ -447,7 +445,6 @@ For identity-linked business-populated response values, see
                 "quantity": 1
               }
             ],
-            "currency": "USD",
             "fulfillment": {
               "methods": [
                 {

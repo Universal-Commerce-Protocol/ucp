@@ -512,8 +512,10 @@ and returns the order confirmation.
             "handler_id": "processor_tokenizer_1",
             "type": "card",
             "selected": true,
-            "brand": "visa",
-            "last_digits": "4242",
+            "display": {
+              "brand": "visa",
+              "last_digits": "4242"
+            },
             "credential": {
               "type": "token",
               "token": "tok_visa_4242"
@@ -567,8 +569,10 @@ and returns the order confirmation.
             "handler_id": "processor_tokenizer_1",
             "type": "card",
             "selected": true,
-            "brand": "visa",
-            "last_digits": "4242"
+            "display": {
+              "brand": "visa",
+              "last_digits": "4242"
+            }
           }
         ]
       },

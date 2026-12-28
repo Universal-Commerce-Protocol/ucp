@@ -581,14 +581,12 @@ cards in an `immediate` group, exactly one card.
         "id": "pi_gc_1",
         "handler_id": "handler_gc",
         "type": "gift_card",
-        "credential": { "type": "gift_card", "token": "gc_abc123" },
         "amount": 2500
       },
       {
         "id": "pi_card_1",
         "handler_id": "handler_card",
         "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" },
         "amount": 0
       }
     ]
@@ -649,14 +647,12 @@ two cards.
         "id": "pi_card_1",
         "handler_id": "handler_card",
         "type": "card",
-        "credential": { "type": "card", "token": "tok_visa_xxxx" },
         "amount": 2500
       },
       {
         "id": "pi_card_2",
         "handler_id": "handler_card",
         "type": "card",
-        "credential": { "type": "card", "token": "tok_mc_yyyy" },
         "amount": 0
       }
     ]
