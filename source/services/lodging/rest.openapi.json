@@ -453,7 +453,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "Identifies the UCP agent making the call. All requests MUST include the UCP-Agent header containing the signer's profile URI using RFC 8941 Dictionary syntax. The URL MUST point to /.well-known/ucp. Format: profile=\"https://example.com/.well-known/ucp\"."
+        "description": "Identifies the UCP agent making the call. All requests MUST include the UCP-Agent header containing the signer's profile URI using RFC 8941 Dictionary syntax. For business profiles, the URL MUST point to /.well-known/ucp; platform profile URLs are not path-constrained. Format: profile=\"https://example.com/.well-known/ucp\"."
       },
       "accept_language": {
         "name": "Accept-Language",
