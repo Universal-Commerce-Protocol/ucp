@@ -128,7 +128,7 @@ The Universal Commerce Protocol ecosystem is organized into dedicated Git reposi
 * **📜 [`/ucp-schema`](https://github.com/Universal-Commerce-Protocol/ucp-schema){ target="_blank" }**: JSON schemas and Rust-based validation and generation tooling.
 * **🧪 [`/conformance`](https://github.com/Universal-Commerce-Protocol/conformance){ target="_blank" }**: Protocol conformance test suite written in pytest.
 * **⚙️ [`/python-sdk`](https://github.com/Universal-Commerce-Protocol/python-sdk){ target="_blank" } & [`/js-sdk`](https://github.com/Universal-Commerce-Protocol/js-sdk){ target="_blank" }**: Official language SDKs generated from protocol schemas.
-* **🔎 [`/samples`](https://github.com/Universal-Commerce-Protocol/samples){ target="_blank" }**: Reference merchant implementations (FastAPI, Node.js).
+* **🔎 [`/samples`](https://github.com/Universal-Commerce-Protocol/samples){ target="_blank" }**: Sample merchant implementations (Python/FastAPI).
 * **♥️ [`/.github`](https://github.com/Universal-Commerce-Protocol/.github){ target="_blank" }**: Organization-wide health files, issue templates (`enhancement-proposal.yml`, `bug-report.yml`), and community governance defaults.
 
 ---
