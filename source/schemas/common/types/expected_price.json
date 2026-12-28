@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/expected_price.json",
+  "title": "ExpectedPrice",
+  "description": "A pricing breakdown entry with a category and amount.  ",
+  "type": "object",
+  "required": [
+    "type",
+    "amount"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "Price category. Well-known values: subtotal, tax, fee, total.",
+      "ucp_response": "omit"
+    },
+    "amount": {
+      "$ref": "signed_amount.json",
+      "ucp_response": "omit"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "enum": ["subtotal", "tax", "fee"] } }, "required": ["type"] },
+      "then": { "properties": { "amount": { "minimum": 0 } } }
+    }
+  ]
+}

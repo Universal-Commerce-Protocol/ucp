@@ -107,6 +107,16 @@
       "$ref": "../../common/types/totals.json",
       "description": "Totals breakdown for this stay.",
       "ucp_request": "omit"
-    }
+    },
+	"expected_pricing": {
+	  "$ref": "../../common/types/pricing.json",
+	  "description": "Expected pricing breakdown for this stay.",
+	  "ucp_request": {
+	    "create": "optional",
+	    "update": "optional",
+	    "complete": "omit"
+	  },
+	  "ucp_resonse": "omit"
+	}
   }
 }
