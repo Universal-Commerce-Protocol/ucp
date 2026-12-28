@@ -377,8 +377,10 @@ alternate formats such as glTF and USDZ.
 An option value can carry a `swatch`: a visual sample of the value, such as a
 color dot or a fabric chip, that a Platform can show instead of, or next to,
 the value's `label`. A Platform renders `color` as a solid fill and `image_url`
-as an image, and **SHOULD** show the image when both are present. `color` is an
-sRGB color written in the six-digit hex notation of
+as an image, and **SHOULD** show the image when both are present. If the image
+cannot be loaded, a Platform **SHOULD** show `color` when it is present, and
+the value's `label` otherwise. `color` is an sRGB color written in the
+six-digit hex notation of
 [CSS Color Module Level 3](https://www.w3.org/TR/css-color-3/), such as
 `#1F4E9C`.
 
