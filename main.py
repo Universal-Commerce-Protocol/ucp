@@ -933,6 +933,20 @@ def _operation_directions(is_webhook: bool) -> tuple[str, str]:
   return ("response", "request") if is_webhook else ("request", "response")
 
 
+def _success_response(operation: dict) -> dict:
+  """Return the operation's own response: its first 2xx, as declared.
+
+  A create operation answers `201` with the resource it created, and also
+  declares `200` for the error response it returns when nothing was
+  created. Reading the first 2xx in declaration order picks `201` there and
+  `200` everywhere else.
+  """
+  for code, response in operation.get("responses", {}).items():
+    if str(code).startswith("2"):
+      return response
+  return {}
+
+
 def _security_header_rows(data: dict, operation: dict) -> list[dict]:
   """Header rows for the authentication schemes an operation accepts.
 
@@ -3016,13 +3030,8 @@ def define_env(env):
     all_parameters = path_parameters + operation.get("parameters", [])
 
     # 4. Extract Response Schema.
-    res_schema = {}
-    responses = operation.get("responses", {})
-    for code in ("200", "201"):
-      if code in responses:
-        res_content = responses[code].get("content", {})
-        res_schema = res_content.get("application/json", {}).get("schema", {})
-        break
+    res_content = _success_response(operation).get("content", {})
+    res_schema = res_content.get("application/json", {}).get("schema", {})
 
     # Targeted reference resolution: only resolve the top-level ref and
     # 'allOf' children (e.g. "complete_checkout") without expanding every
@@ -3213,10 +3222,8 @@ def define_env(env):
       ]
     )
 
-    # 3. Extract Response Headers (Assumes 200 OK).
-    res_headers_defs = (
-      operation.get("responses", {}).get("200", {}).get("headers", {})
-    )
+    # 3. Extract Response Headers from the operation's own response.
+    res_headers_defs = _success_response(operation).get("headers", {})
     res_headers = []
     for name, header in res_headers_defs.items():
       if "$ref" in header:

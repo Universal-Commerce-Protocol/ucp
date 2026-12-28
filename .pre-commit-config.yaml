@@ -79,6 +79,13 @@ repos:
         pass_filenames: false
         files: ^(source/|scripts/test_service_responses\.py$)
         stages: [pre-commit, pre-push]
+      - id: example-status-codes
+        name: Documented REST response statuses
+        entry: uv run --frozen python scripts/test_example_status_codes.py
+        language: system
+        pass_filenames: false
+        files: ^(docs/|source/|scripts/test_example_status_codes\.py$)
+        stages: [pre-commit, pre-push]
   - repo: https://github.com/streetsidesoftware/cspell-cli
     rev: v9.3.3
     hooks:
