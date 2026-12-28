@@ -994,6 +994,13 @@ acknowledged), and where the schema offers required-key `anyOf` alternatives,
 at least one alternative must be satisfied by the example's own keys. Scaffold
 data cannot satisfy missing required-key coverage.
 
+Response examples are also checked for direction. A field that a schema marks
+`ucp_response: "omit"` but the request declares, such as a payment
+instrument's `credential`, fails validation when a response example carries it,
+even though open schemas would otherwise accept it. Credentials flow platform
+to business only; see
+[Credential Flow & PCI Scope](../specification/overview/index.md#credential-flow-pci-scope).
+
 **Sub-tree with surrounding context.** Use `target=` when the example focuses
 on one field. The example is spliced into a known-valid scaffold at that
 target path; the rest uses the scaffold's defaults.

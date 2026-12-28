@@ -1940,6 +1940,20 @@ def test_json_pointer_fragments() -> None:
     )
 
 
+def test_fragment_link_text_drops_repeated_word(macros: dict) -> None:
+  """A $defs link does not repeat the word its file and def name share."""
+  output = macros["method_fields"](
+    "search_catalog", "shopping/rest.openapi.json", "shopping/catalog/rest"
+  )
+  _check(
+    "fragment_link_text_drops_repeated_word",
+    "[Catalog Search Response](" in output
+    and "Catalog Search Search Response" not in output
+    and "#catalog-search-search-response)" in output,
+    output,
+  )
+
+
 def test_escaped_pointer_composition_renders_fields(macros: dict) -> None:
   """An allOf ref traverses escaped OpenAPI path and media-type keys."""
   table = _render_synthetic_schema(
@@ -2009,6 +2023,7 @@ def main() -> int:
   test_extension_fields_direction_selects_view(macros)
   test_json_pointer_fragments()
   test_escaped_pointer_composition_renders_fields(macros)
+  test_fragment_link_text_drops_repeated_word(macros)
   return _report()
 
 
