@@ -34,6 +34,7 @@ from reference.check.regressions import (
   check_idempotency,
   check_mcp_metadata,
   check_payment_readiness,
+  check_search_filters,
 )
 from reference.check.transcripts import check_readme, check_transcripts
 
@@ -59,6 +60,10 @@ async def main(update: bool) -> None:
       transport, bundles
     )
     print(f"ok  {transport}-errors: protocol errors and error responses")
+    calls[f"{transport}-filters"] = await check_search_filters(
+      transport, bundles["core"]
+    )
+    print(f"ok  {transport}-filters: filters are applied or reported")
     await check_idempotency(transport, bundles["core"])
     print(f"ok  {transport}-idempotency: invalid keys rejected; retries safe")
     calls[f"{transport}-payment"] = await check_payment_readiness(
@@ -80,7 +85,15 @@ async def main(update: bool) -> None:
       f"ok  {transport}-conversion: reference-only conversion and lifecycle"
     )
 
-  for name in ("core", "discount", "errors", "payment", "empty", "conversion"):
+  for name in (
+    "core",
+    "discount",
+    "errors",
+    "filters",
+    "payment",
+    "empty",
+    "conversion",
+  ):
     same = calls[f"rest-{name}"] == calls[f"mcp-{name}"]
     expect(same, f"{name}: REST and MCP carried different payloads")
   print("ok  REST and MCP carried identical payloads")

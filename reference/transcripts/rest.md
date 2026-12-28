@@ -184,6 +184,7 @@ Content-Type: application/json
       "id": "prod_field_guide",
       "title": "Field Guide to Commerce Protocols",
       "description": {"plain": "An illustrated e-book on how agents and businesses trade."},
+      "categories": [{"value": "Books", "taxonomy": "merchant"}],
       "price_range": {"min": {"amount": 1800, "currency": "USD"}, "max": {"amount": 2400, "currency": "USD"}},
       "variants": [
         {
@@ -198,7 +199,8 @@ Content-Type: application/json
           "title": "Annotated edition",
           "description": {"plain": "Field Guide to Commerce Protocols, annotated edition."},
           "price": {"amount": 2400, "currency": "USD"},
-          "availability": {"available": true}
+          "availability": {"available": true},
+          "condition": ["new"]
         }
       ]
     }
