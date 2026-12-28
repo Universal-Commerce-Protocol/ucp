@@ -186,6 +186,18 @@ capabilities a Platform negotiated, so the same variant can state different
 prices to different Platforms. A response is specific to the Platform it was
 built for and is not reusable across Platforms.
 
+A Business **MAY** supply `list_price` on a purchase option for comparison
+with that option's `price`. It covers the same unit of the current purchase,
+including the same number of deliveries for a prepaid option.
+`list_price.currency` **MUST** equal the option's `price.currency`. Like
+`price`, it remains per unit regardless of line quantity. It is never charged
+or included in `totals`.
+
+Each option can have a different reference price. A variant's `list_price`
+compares with the variant's `price`; it does not supply a reference for every
+option. A Platform can still compare offered prices on the same basis when
+an option has no `list_price`.
+
 ## Recurring orders
 
 An option that results in recurring orders carries `schedules`: one or more
@@ -666,7 +678,10 @@ indicative, with no start date yet.
 
 A variant sold only on a plan lists no one-time option. Its `price` is the
 default plan's price, and a Platform that adds it without choosing gets that
-plan.
+plan. The Business supplies a separate `list_price` for each option: $20.00
+for one bag on the monthly plan and $60.00 for three bags on the quarterly
+plan. The quarterly reference is $60.00, not three times the monthly plan's
+$18.00 price.
 
 <!-- ucp:example schema=shopping/purchase_options def=get_product_response op=get_product target=$.product.variants[0] -->
 ```json
@@ -681,6 +696,7 @@ plan.
       "title": "Monthly",
       "description": { "plain": "One bag a month from the rotating selection." },
       "price": { "amount": 1800, "currency": "USD" },
+      "list_price": { "amount": 2000, "currency": "USD" },
       "schedules": [
         {
           "description": { "plain": "$18.00 plus applicable tax and shipping every month until you cancel." },
@@ -696,6 +712,7 @@ plan.
       "title": "Quarterly",
       "description": { "plain": "Three bags every three months, one for each month." },
       "price": { "amount": 5100, "currency": "USD" },
+      "list_price": { "amount": 6000, "currency": "USD" },
       "schedules": [
         {
           "description": { "plain": "$51.00 plus applicable tax and shipping every three months until you cancel." },
