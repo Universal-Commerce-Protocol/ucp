@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/trade_reference.json",
+  "title": "Trade Reference",
+  "description": "A supplier that already sells to an organization on terms and that can describe how the organization pays. At least one of `email` or `phone_number` MUST be provided, so that the Business can reach the supplier.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["id", "company_name"],
+  "anyOf": [
+    {
+      "required": ["email"]
+    },
+    {
+      "required": ["phone_number"]
+    }
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Identifier of this reference within the containing resource. The Platform assigns it."
+    },
+    "company_name": {
+      "type": "string",
+      "description": "Name of the supplier."
+    },
+    "contact_name": {
+      "type": "string",
+      "description": "Name of the person at the supplier who can answer for the account."
+    },
+    "email": {
+      "type": "string",
+      "description": "Email address of the supplier's contact."
+    },
+    "phone_number": {
+      "type": "string",
+      "description": "Phone number of the supplier's contact in E.164 format."
+    },
+    "account_number": {
+      "type": "string",
+      "description": "The organization's account number at the supplier, which helps the supplier find the account."
+    },
+    "status": {
+      "type": "string",
+      "description": "Where the Business is with this reference. Well-known values: `requested` (the Business asked the supplier and waits for an answer), `received` (the supplier answered), `unreachable` (the Business could not reach the supplier). Platforms MUST ignore a value that they do not recognize. The Business does not disclose what the supplier answered.",
+      "ucp_request": "omit"
+    }
+  }
+}
