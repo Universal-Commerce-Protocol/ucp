@@ -22,6 +22,16 @@
     "amount": {
       "$ref": "signed_amount.json",
       "ucp_request": "omit"
+    },
+    "local_amount": {
+      "$ref": "price.json",
+      "description": "The amount in the currency it is actually charged in, when that currency differs from the Checkout currency (e.g. a tax collected at the property). When present, `amount` is the indicative equivalent in the Checkout currency.",
+      "ucp_request": "omit"
+    },
+    "exchange_rate": {
+      "$ref": "exchange_rate.json",
+      "description": "Conversion used to derive `amount` from `local_amount`. Businesses SHOULD provide it whenever `local_amount` is present.",
+      "ucp_request": "omit"
     }
   },
   "allOf": [
