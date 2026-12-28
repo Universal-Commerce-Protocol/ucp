@@ -81,6 +81,7 @@ already has (see [Scoping a Question](index.md#scoping-a-question)).
     POST /ask HTTP/1.1
     Host: business.example.com
     Content-Type: application/json
+    UCP-Agent: profile="https://platform.example/profile"
 
     {
       "query": "What is your return policy for these on sale?",
@@ -134,6 +135,7 @@ Turn 1, request — a new conversation (no `conversation`):
 POST /ask HTTP/1.1
 Host: business.example.com
 Content-Type: application/json
+UCP-Agent: profile="https://platform.example/profile"
 
 {
   "query": "Is this jacket warm enough for winter?",
@@ -168,6 +170,7 @@ Turn 2, request — replay the identifier to continue:
 POST /ask HTTP/1.1
 Host: business.example.com
 Content-Type: application/json
+UCP-Agent: profile="https://platform.example/profile"
 Idempotency-Key: 7c9e6679-7425-40de-944b-e07fc1f90ae7
 
 {

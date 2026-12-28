@@ -212,6 +212,7 @@ applies to all lookups in the batch.
     POST /catalog/lookup HTTP/1.1
     Host: business.example.com
     Content-Type: application/json
+    UCP-Agent: profile="https://platform.example/profile"
 
     {
       "ids": ["prod_abc123", "prod_def456"],
@@ -367,6 +368,7 @@ on option values and returns variants matching the selection.
     POST /catalog/product HTTP/1.1
     Host: business.example.com
     Content-Type: application/json
+    UCP-Agent: profile="https://platform.example/profile"
 
     {
       "id": "prod_abc123",
