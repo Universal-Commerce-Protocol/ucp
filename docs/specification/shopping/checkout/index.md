@@ -333,6 +333,15 @@ For example, a Business sells bananas by the pound with `quantity_unit`
     { "type": "subtotal", "amount": 119 },
     { "type": "total", "amount": 119 }
   ],
+  "messages": [
+    {
+      "type": "error",
+      "code": "field_required",
+      "path": "$.buyer.email",
+      "content": "Buyer email is required",
+      "severity": "recoverable"
+    }
+  ],
   "links": []
 }
 ```
@@ -1012,6 +1021,11 @@ custom scopes are defined in [Identity Linking — Scopes](../../common/identity
 * **MUST** send a confirmation email after the checkout has been completed.
 * **SHOULD** provide accurate error messages.
 * Logic handling the checkout sessions **MUST** be deterministic.
+* **MUST** include at least one error in `messages` with `severity` of
+    `recoverable`, or an outstanding Action in `actions`, identifying what is
+    blocking `ready_for_complete` when returning `status` = `incomplete`. When
+    a blocker maps to a specific field, the Business **SHOULD** set `path` to
+    identify it.
 * **MUST** provide `continue_url` when returning `status` =
     `requires_escalation`.
 * **MUST** include at least one message with `severity` of
