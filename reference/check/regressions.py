@@ -399,3 +399,139 @@ async def check_cart_conversion(transport: str, bundle: Bundle):
     )
     calls.extend(platform.calls)
   return calls
+
+
+async def check_quantity_units(transport: str, bundle: Bundle):
+  """Refuse a sale basis the store does not sell in; never reinterpret it."""
+  item = "var_poster_pack_digital"
+
+  def line(quantity: int, **unit) -> dict:
+    asserted = {"quantity_unit": unit} if unit else {}
+    return {"item": {"id": item, **asserted}, "quantity": quantity}
+
+  each = line(1)
+  kilograms = line(150, unit="KGM", scale=2, display_text="kg")  # 1.50 kg
+
+  def refused(reply: dict, lines: list, what: str) -> None:
+    expect(reply["ucp"]["status"] == "success", f"units: {what} has no body")
+    expect(reply["line_items"] == lines, f"units: {what} changed the lines")
+    message = reply["messages"][0]
+    expect(message["code"] == "quantity_unit_mismatch", f"units: {what} code")
+    expect(message["severity"] == "recoverable", f"units: {what} severity")
+    expect(item in message["content"], f"units: {what} does not name the item")
+    expect("C62" in message["content"], f"units: {what} does not name the unit")
+
+  async with world(transport, "core") as platform:
+    for noun in ("cart", "checkout"):
+      # Asserting the store's own basis changes nothing.
+      for same in (
+        line(1, unit="C62", display_text="each"),
+        line(1, unit="C62", scale=0, display_text="piece"),
+      ):
+        body = {"line_items": [same], "buyer": BUYER}
+        made = await platform.send(f"create_{noun}", body)
+        expect("messages" not in made, f"units: {noun} refused a match")
+        expect(made["line_items"][0]["quantity"] == 1, "units: quantity")
+
+      # Create leaves out the refused line and keeps the others.
+      body = {"line_items": [kilograms, each], "buyer": BUYER}
+      mixed = await platform.send(f"create_{noun}", body)
+      refused(mixed, made["line_items"], f"create_{noun}")
+      body = {"line_items": [kilograms], "buyer": BUYER}
+      refused(await platform.send(f"create_{noun}", body), [], "only line")
+
+      # Update leaves the refused line as it was.
+      reply = await platform.send(f"update_{noun}", body, made["id"])
+      refused(reply, made["line_items"], f"update_{noun}")
+      after = await platform.send(f"get_{noun}", id=made["id"])
+      expect(after == made, f"units: a refused update changed the {noun}")
+
+      # The rest of the update applies, whether lines are named by id or not.
+      guide = {"item": {"id": "var_field_guide_standard"}, "quantity": 1}
+      renamed = {**BUYER, "first_name": "Grace"}
+      weighed = {
+        "item": {
+          **guide["item"],
+          "quantity_unit": kilograms["item"]["quantity_unit"],
+        },
+        "quantity": 150,
+      }
+      for ids in ({}, {"id": "li_1"}), ({}, {}):
+        both = await platform.send(
+          f"create_{noun}", {"line_items": [guide, each], "buyer": BUYER}
+        )
+        body = {
+          "line_items": [{**line(3), **ids[0]}, {**weighed, **ids[1]}],
+          "buyer": renamed,
+        }
+        reply = await platform.send(f"update_{noun}", body, both["id"])
+        got = [(i["item"]["id"], i["quantity"]) for i in reply["line_items"]]
+        expect(
+          got == [(item, 3), ("var_field_guide_standard", 1)],
+          f"units: update_{noun} stored {got}",
+        )
+        expect(
+          reply["buyer"] == renamed, f"units: update_{noun} lost the Buyer"
+        )
+        message = first_message(reply)
+        expect(message == ("error", "quantity_unit_mismatch"), "units: mixed")
+
+      # A refused line that was not there before is left out, also when it
+      # names an item that another line already updates.
+      for extra in (weighed, kilograms):
+        body = {"line_items": [each, extra], "buyer": BUYER}
+        reply = await platform.send(f"update_{noun}", body, made["id"])
+        expect(
+          reply["line_items"] == made["line_items"],
+          f"units: update_{noun} added a line",
+        )
+
+      # An unknown item is reported as unknown, whatever its unit.
+      unknown = {
+        "item": {**weighed["item"], "id": "var_none"},
+        "quantity": 150,
+      }
+      body = {"line_items": [unknown], "buyer": BUYER}
+      for call in (
+        (f"create_{noun}", body),
+        (f"update_{noun}", body, made["id"]),
+      ):
+        reply = await platform.send(*call)
+        message = first_message(reply)
+        expect(message == ("error", "item_unavailable"), "units: unknown item")
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/quantity-units #{index} {call['operation']}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+    return platform.calls
+
+
+async def check_component_lines(transport: str, bundle: Bundle):
+  """Ignore lines that carry `parent_id` on update: no charge, no refusal."""
+  line = {"item": {"id": "var_poster_pack_digital"}, "quantity": 1}
+  async with world(transport, "core") as platform:
+    for noun in ("cart", "checkout"):
+      made = await platform.send(
+        f"create_{noun}", {"line_items": [line], "buyer": BUYER}
+      )
+      parent = made["line_items"][0]["id"]
+      # Neither charged when the store sells the item, nor refused when not.
+      for item in ("var_poster_pack_digital", "var_none"):
+        component = {"item": {"id": item}, "quantity": 1, "parent_id": parent}
+        body = {
+          "line_items": [{"id": parent, **line}, component],
+          "buyer": BUYER,
+        }
+        reply = await platform.send(f"update_{noun}", body, made["id"])
+        expect(reply == made, f"components: {item} changed the {noun}")
+
+      # The rest of the update still applies.
+      body["line_items"][0]["quantity"] = 2
+      reply = await platform.send(f"update_{noun}", body, made["id"])
+      expect(len(reply["line_items"]) == 1, "components: line was kept")
+      expect(reply["totals"][-1]["amount"] == 1800, "components: total")
+    for index, call in enumerate(platform.calls, 1):
+      label = f"{transport}/component-lines #{index} {call['operation']}"
+      bundle.check_call(call, label)
+      bundle.check_models(call, label)
+    return platform.calls
