@@ -1157,12 +1157,15 @@ when every payment started for the Checkout is known to have failed, or
 has been voided, reversed or canceled, or the payment provider has
 reported it expired; where more than one payment was started for the
 Checkout, the Business **MAY** do so only once every such payment is so
-resolved. While any payment started for the Checkout is pending or of
-unknown outcome, or has succeeded and has not been voided or reversed,
-neither move is permitted: a pending payment, or one whose outcome is
-still unknown, keeps the Checkout in `complete_in_progress`, and the
-Business **MUST NOT** report the Checkout as `ready_for_complete`, so
-no new payment can be started for the Checkout. These conditions apply
+resolved. While any payment started for the Checkout is pending or of unknown
+outcome, or has succeeded and has not been voided or reversed, neither
+move is permitted, and the Business **MUST NOT** report the Checkout as
+`ready_for_complete`. The Checkout stays in `complete_in_progress`, except
+that the Business **MAY** move it to `completed` when the Order it returns
+tracks the collection of a pending payment the Buyer completes outside the
+session. The Business **SHOULD** do so when that payment can remain pending
+after the Checkout's `expires_at`, because the Platform stops observing the
+Checkout then. These conditions apply
 whatever the reason the Business would otherwise leave
 `complete_in_progress`; an item becoming unavailable, for example, may
 be a reason to return the Checkout to `incomplete` once the conditions
