@@ -7,7 +7,7 @@
   "$defs": {
     "merchant_authorization": {
       "title": "Merchant Authorization",
-      "description": "JWS Detached Content signature (RFC 7515 Appendix F) over the checkout response body (excluding ap2 field). Format: `<base64url-header>..<base64url-signature>`. The header MUST contain 'alg' (ES256/ES384/ES512) and 'kid' claims. The signature covers both the header and JCS-canonicalized checkout payload.",
+      "description": "JWS Detached Content signature (RFC 7515 Appendix F) over the checkout response body (excluding ap2 field). Format: `<base64url-header>..<base64url-signature>`. The Business MUST include 'alg' (an asymmetric JWS algorithm permitted by the AP2 specification) and 'kid' in the protected header. The signature covers both the header and JCS-canonicalized checkout payload.",
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
     },

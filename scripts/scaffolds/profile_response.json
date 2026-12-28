@@ -40,13 +40,13 @@
   },
   "keys": [
     {
-      "kid": "key_2026",
+      "kid": "key_2027",
       "kty": "EC",
-      "crv": "P-256",
-      "x": "WbbXwVYGdJoP4Xm3qCkGvBRcRvKtEfXDbWvPzpPS8LA",
-      "y": "sP4jHHxYqC89HBo8TjrtVOAGHfJDflYxw7MFMxuFMPY",
+      "crv": "P-384",
+      "x": "Mpwh3yCwlqrqieke-Zon9UgZFbWAQsYyKtEJ99x4tw1IDqhJPS5op5jjMCLQrzsN",
+      "y": "JLHRZO7zAgReAuEE4AdF25ClOBl3uFPfsbSEwhZtBDlmY9vAdP_4lPt0EfJRQF2r",
       "use": "sig",
-      "alg": "ES256"
+      "alg": "ES384"
     }
   ]
 }

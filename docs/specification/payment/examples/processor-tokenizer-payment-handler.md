@@ -309,7 +309,7 @@ Content-Type: application/json
 
 | Requirement | Description |
 | :---------- | :---------- |
-| **TLS/HTTPS** | All traffic to `config.endpoint` **MUST** be encrypted. |
+| **TLS/HTTPS** | Businesses and Platforms **MUST** transmit traffic to `config.endpoint` in accordance with [Security — Transport Security](../../security.md#transport-security). |
 | **Compliance** | The entity hosting `config.endpoint` **MUST** be compliant with relevant data standards for the credential type (e.g., PCI DSS for cards, GDPR for PII, etc.). |
 | **Scope Isolation** | The Platform's main application **MUST NOT** see the raw credential; only the Platform's Secure credential provider and the Tokenizer Host may see it. |
 | **Binding Validation** | The Tokenizer/Processor **MUST** verify that the `binding` submitted during final payment matches the `binding` provided during tokenization. |

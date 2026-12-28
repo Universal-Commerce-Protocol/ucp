@@ -154,7 +154,7 @@ endpoint, businesses **MUST** be compliant with relevant data security
 standards for the credential type being handled (e.g., PCI DSS for cards).
 This includes:
 
-* Secure transmission (HTTPS/TLS with strong cipher suites)
+* Secure transmission per [Security — Transport Security](../../security.md#transport-security)
 * Secure handling of sensitive data during payment processing
 * Compliance with all regulations regarding the storage and processing of financial instruments
 
@@ -443,7 +443,7 @@ As the party receiving sensitive instrument details via the `/detokenize`
 endpoint, PSPs **MUST** be **compliant** with relevant security standards
 for the credential type being handled (e.g., PCI DSS for cards). This includes:
 
-* Secure transmission (HTTPS/TLS with strong cipher suites)
+* Secure transmission per [Security — Transport Security](../../security.md#transport-security)
 * Secure handling of sensitive data during payment processing
 * Compliance with all regulations regarding the storage and processing of
   financial instruments
@@ -502,7 +502,7 @@ The platform's payment credential provider verifies that:
 | :---------- | :---------- |
 | **Compliance (credential provider)** | Platform's credential provider **MUST** be compliant with relevant standards for the credential type (e.g., PCI DSS for cards) when handling and storing sensitive instrument details. |
 | **Compliance (Receivers)** | Businesses/PSPs calling `/detokenize` **MUST** be compliant with relevant standards for the credential type when receiving sensitive data payloads. |
-| **Secure transmission** | Data transmission via `/detokenize` **MUST** use HTTPS/TLS with strong cipher suites. |
+| **Secure transmission** | Businesses and Platforms **MUST** transmit `/detokenize` requests in accordance with [Security — Transport Security](../../security.md#transport-security). |
 | **No Platform App access** | Platform applications **MUST NOT** handle sensitive data—only the compliant payment credential provider does. |
 | **Endpoint isolation** | `/detokenize` endpoint **MUST** be exposed by the payment credential provider, not the platform application. |
 | **Participant authentication** | Platform's credential provider **MUST** authenticate businesses/PSPs before accepting `/detokenize` calls. |
@@ -511,7 +511,6 @@ The platform's payment credential provider verifies that:
 | **Caller verification** | Platform **MUST** verify the authenticated caller is the participant the token was issued to (or is an authorized PSP). |
 | **Single-use** | Tokens **SHOULD** be invalidated after detokenization. |
 | **Short TTL** | Tokens **SHOULD** expire shortly. |
-| **HTTPS required** | All `/detokenize` calls must use TLS. |
 
 ---
 
