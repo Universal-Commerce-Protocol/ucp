@@ -221,8 +221,7 @@
           "properties": {
             "purchase_option": {
               "$ref": "#/$defs/purchase_option",
-              "description": "The purchase option selected for this line, as it stood at checkout: a historical record, unchanged if the catalog option later changes, whose `id` need not still resolve. Its `price` is the line's `item.price`; its `schedules` are the recurring orders agreed to. Absent when the variant carried none.",
-              "ucp_response": "optional"
+              "description": "The purchase option selected for this line, as it stood at checkout: a historical record, unchanged if the catalog option later changes, whose `id` need not still resolve. Its `price` is the line's `item.price`; its `schedules` are the recurring orders agreed to. Absent when the variant carried none."
             }
           }
         }
@@ -372,8 +371,7 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/policies_item"
-              },
-              "ucp_request": "omit"
+              }
             }
           }
         }

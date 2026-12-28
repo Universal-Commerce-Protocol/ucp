@@ -34,8 +34,7 @@
                         "description": "ID of the payment instrument in the containing Checkout associated with this device data collection Action."
                       },
                       "url": {
-                        "type": "string",
-                        "format": "uri",
+                        "$ref": "types/https_url.json",
                         "description": "URL for the invisible device data collection surface."
                       }
                     }
@@ -65,8 +64,7 @@
                         "description": "ID of the payment instrument in the containing Checkout associated with this 3DS challenge Action."
                       },
                       "url": {
-                        "type": "string",
-                        "format": "uri",
+                        "$ref": "types/https_url.json",
                         "description": "URL for the buyer-facing 3DS challenge surface."
                       }
                     }

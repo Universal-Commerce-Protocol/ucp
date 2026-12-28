@@ -65,8 +65,7 @@
               "description": "An optional rich text description of the card to display to the user (e.g., 'Visa ending in 1234, expires 12/2025')."
             },
             "card_art": {
-              "type": "string",
-              "format": "uri",
+              "$ref": "https_url.json",
               "description": "An optional URI to a rich image representing the card (e.g., card art provided by the issuer)."
             }
           }

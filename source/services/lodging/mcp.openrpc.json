@@ -19,7 +19,7 @@
   ],
   "components": {
     "schemas": {
-      "booking_session_result": {
+      "booking_result": {
         "oneOf": [
           {
             "$ref": "../../schemas/lodging/booking.json"
@@ -45,8 +45,7 @@
             ],
             "properties": {
               "profile": {
-                "type": "string",
-                "format": "uri",
+                "$ref": "../../schemas/common/types/https_url.json",
                 "description": "URL to the platform's UCP profile document."
               }
             }
@@ -62,8 +61,8 @@
   },
   "methods": [
     {
-      "name": "create_booking_session",
-      "summary": "Create a booking session",
+      "name": "create_booking",
+      "summary": "Create a booking",
       "description": "Create a new booking session.",
       "params": [
         {
@@ -84,13 +83,13 @@
       "result": {
         "name": "booking",
         "schema": {
-          "$ref": "#/components/schemas/booking_session_result"
+          "$ref": "#/components/schemas/booking_result"
         }
       }
     },
     {
-      "name": "get_booking_session",
-      "summary": "Get booking session",
+      "name": "get_booking",
+      "summary": "Get booking",
       "params": [
         {
           "name": "meta",
@@ -110,13 +109,13 @@
       "result": {
         "name": "booking",
         "schema": {
-          "$ref": "#/components/schemas/booking_session_result"
+          "$ref": "#/components/schemas/booking_result"
         }
       }
     },
     {
-      "name": "update_booking_session",
-      "summary": "Update booking session",
+      "name": "update_booking",
+      "summary": "Update booking",
       "params": [
         {
           "name": "meta",
@@ -143,13 +142,13 @@
       "result": {
         "name": "booking",
         "schema": {
-          "$ref": "#/components/schemas/booking_session_result"
+          "$ref": "#/components/schemas/booking_result"
         }
       }
     },
     {
-      "name": "complete_booking_session",
-      "summary": "Complete booking session and confirm stay reservation",
+      "name": "complete_booking",
+      "summary": "Complete booking and confirm stay reservation",
       "params": [
         {
           "name": "meta",
@@ -186,13 +185,13 @@
       "result": {
         "name": "booking",
         "schema": {
-          "$ref": "#/components/schemas/booking_session_result"
+          "$ref": "#/components/schemas/booking_result"
         }
       }
     },
     {
-      "name": "cancel_booking_session",
-      "summary": "Cancel booking session",
+      "name": "cancel_booking",
+      "summary": "Cancel booking",
       "params": [
         {
           "name": "meta",
@@ -222,7 +221,7 @@
       "result": {
         "name": "booking",
         "schema": {
-          "$ref": "#/components/schemas/booking_session_result"
+          "$ref": "#/components/schemas/booking_result"
         }
       }
     }

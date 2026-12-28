@@ -16,19 +16,25 @@
       }
     }
   ],
+  "security": [
+    {},
+    {
+      "oauth2_bearer": []
+    },
+    {
+      "api_key": []
+    },
+    {
+      "mutual_tls": []
+    }
+  ],
   "paths": {
     "/booking-sessions": {
       "post": {
-        "operationId": "create_booking_session",
-        "summary": "Create Booking Session",
+        "operationId": "create_booking",
+        "summary": "Create Booking",
         "description": "Create a new booking session.",
         "parameters": [
-          {
-            "$ref": "#/components/parameters/authorization"
-          },
-          {
-            "$ref": "#/components/parameters/x_api_key"
-          },
           {
             "$ref": "#/components/parameters/signature"
           },
@@ -49,12 +55,6 @@
           },
           {
             "$ref": "#/components/parameters/ucp_agent"
-          },
-          {
-            "$ref": "#/components/parameters/content_type"
-          },
-          {
-            "$ref": "#/components/parameters/accept"
           },
           {
             "$ref": "#/components/parameters/accept_language"
@@ -90,7 +90,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -105,16 +105,10 @@
         }
       ],
       "get": {
-        "operationId": "get_booking_session",
-        "summary": "Get Booking Session",
+        "operationId": "get_booking",
+        "summary": "Get Booking",
         "description": "Get the latest state of a booking session.",
         "parameters": [
-          {
-            "$ref": "#/components/parameters/authorization"
-          },
-          {
-            "$ref": "#/components/parameters/x_api_key"
-          },
           {
             "$ref": "#/components/parameters/signature"
           },
@@ -129,12 +123,6 @@
           },
           {
             "$ref": "#/components/parameters/ucp_agent"
-          },
-          {
-            "$ref": "#/components/parameters/content_type"
-          },
-          {
-            "$ref": "#/components/parameters/accept"
           },
           {
             "$ref": "#/components/parameters/accept_language"
@@ -160,7 +148,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -168,16 +156,10 @@
         }
       },
       "put": {
-        "operationId": "update_booking_session",
-        "summary": "Update Booking Session",
+        "operationId": "update_booking",
+        "summary": "Update Booking",
         "description": "Update is a full replacement operation. A new Update operation is not permitted while the booking session status is `complete_in_progress`. Duplicate requests remain subject to replay protection. If the Business receives a new Update request in that state, it leaves the booking session unchanged and returns the current booking session with a recoverable error message.",
         "parameters": [
-          {
-            "$ref": "#/components/parameters/authorization"
-          },
-          {
-            "$ref": "#/components/parameters/x_api_key"
-          },
           {
             "$ref": "#/components/parameters/signature"
           },
@@ -198,12 +180,6 @@
           },
           {
             "$ref": "#/components/parameters/ucp_agent"
-          },
-          {
-            "$ref": "#/components/parameters/content_type"
-          },
-          {
-            "$ref": "#/components/parameters/accept"
           },
           {
             "$ref": "#/components/parameters/accept_language"
@@ -239,7 +215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -254,16 +230,10 @@
         }
       ],
       "post": {
-        "operationId": "complete_booking_session",
-        "summary": "Complete Booking Session",
+        "operationId": "complete_booking",
+        "summary": "Complete Booking",
         "description": "Complete booking session and confirm stay reservation.",
         "parameters": [
-          {
-            "$ref": "#/components/parameters/authorization"
-          },
-          {
-            "$ref": "#/components/parameters/x_api_key"
-          },
           {
             "$ref": "#/components/parameters/signature"
           },
@@ -284,12 +254,6 @@
           },
           {
             "$ref": "#/components/parameters/ucp_agent"
-          },
-          {
-            "$ref": "#/components/parameters/content_type"
-          },
-          {
-            "$ref": "#/components/parameters/accept"
           },
           {
             "$ref": "#/components/parameters/accept_language"
@@ -325,7 +289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -340,16 +304,10 @@
         }
       ],
       "post": {
-        "operationId": "cancel_booking_session",
-        "summary": "Cancel Booking Session",
+        "operationId": "cancel_booking",
+        "summary": "Cancel Booking",
         "description": "Cancel an in-flight booking session",
         "parameters": [
-          {
-            "$ref": "#/components/parameters/authorization"
-          },
-          {
-            "$ref": "#/components/parameters/x_api_key"
-          },
           {
             "$ref": "#/components/parameters/signature"
           },
@@ -370,12 +328,6 @@
           },
           {
             "$ref": "#/components/parameters/ucp_agent"
-          },
-          {
-            "$ref": "#/components/parameters/content_type"
-          },
-          {
-            "$ref": "#/components/parameters/accept"
           },
           {
             "$ref": "#/components/parameters/accept_language"
@@ -401,7 +353,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/booking_session_response"
+                  "$ref": "#/components/schemas/booking_response"
                 }
               }
             }
@@ -411,6 +363,23 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "oauth2_bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "OAuth 2.0 access token issued by the business's authorization server, discovered via RFC 9728 protected-resource metadata where published and RFC 8414 or OpenID Connect Discovery server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). See the Identity Linking specification."
+      },
+      "api_key": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Reusable API key allocated to the platform by the business."
+      },
+      "mutual_tls": {
+        "type": "mutualTLS",
+        "description": "Mutual TLS client authentication, for high-security environments."
+      }
+    },
     "parameters": {
       "booking_id_path": {
         "name": "id",
@@ -420,24 +389,6 @@
         "schema": {
           "type": "string"
         }
-      },
-      "authorization": {
-        "name": "Authorization",
-        "in": "header",
-        "required": false,
-        "schema": {
-          "type": "string"
-        },
-        "description": "Should contain oauth token representing the following 2 schemes: 1. Platform self authenticating (client_credentials). 2. Platform authenticating on behalf of end user (authorization_code)."
-      },
-      "x_api_key": {
-        "name": "X-API-Key",
-        "in": "header",
-        "required": false,
-        "schema": {
-          "type": "string"
-        },
-        "description": "Authenticates the platform with a reusable api key allocated to the platform by the business."
       },
       "signature": {
         "name": "Signature",
@@ -504,24 +455,6 @@
         },
         "description": "Identifies the UCP agent making the call. All requests MUST include the UCP-Agent header containing the signer's profile URI using RFC 8941 Dictionary syntax. The URL MUST point to /.well-known/ucp. Format: profile=\"https://example.com/.well-known/ucp\"."
       },
-      "content_type": {
-        "name": "Content-Type",
-        "in": "header",
-        "required": false,
-        "schema": {
-          "type": "string"
-        },
-        "description": "Representation Metadata. Tells the receiver what the data in the message body actually is."
-      },
-      "accept": {
-        "name": "Accept",
-        "in": "header",
-        "required": false,
-        "schema": {
-          "type": "string"
-        },
-        "description": "Content Negotiation. The client tells the server what data formats it is capable of understanding."
-      },
       "accept_language": {
         "name": "Accept-Language",
         "in": "header",
@@ -568,7 +501,7 @@
       "booking": {
         "$ref": "../../schemas/lodging/booking.json"
       },
-      "booking_session_response": {
+      "booking_response": {
         "oneOf": [
           {
             "$ref": "../../schemas/lodging/booking.json"

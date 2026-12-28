@@ -445,14 +445,38 @@ by the profile.
 To validate payloads, implementations resolve extension schemas as follows:
 
 1. Determine the root capability from the operation (e.g., checkout operations
-    use `dev.ucp.shopping.checkout`)
+    use `dev.ucp.shopping.checkout`).
 2. For each active extension, resolve and apply its `$defs[{root_capability}]`
+    entry when present.
+3. If `$defs[{root_capability}]` is absent (for example, an extension of
+    another extension), check the extension's declared parents (`extends`) that
+    are active in the current capability set and have a matching `$defs` entry;
+    inactive parents are ignored:
+    - If **exactly one** active declared parent has a `$defs` entry, apply that
+        entry.
+    - If **two or more** active declared parents have `$defs` entries, the
+        extension **MUST** include a `$defs[{root_capability}]` entry, and
+        implementations **MUST** reject an extension without one rather than
+        choosing by declaration order.
+    - If **no** active declared parent has a `$defs` entry, implementations
+        **MUST** reject the extension.
 
-**Example:** A checkout response includes the discount extension.
+The applied entry composes onto the root capability, so for container
+capabilities it uses the root's shapes (for feeds: `record` and `manifest`).
+
+**Example (Checkout):** A checkout response includes the discount extension.
 
 - Root capability: `dev.ucp.shopping.checkout`
 - Extension schema: `discount.json`
 - Resolve: `discount.json#/$defs/dev.ucp.shopping.checkout`
+
+**Example (Catalog Feed):** A catalog feed includes an ads extension that
+declares `extends: "dev.ucp.shopping.catalog.feed"`.
+
+- Root capability: `dev.ucp.common.feed`
+- Extension schema: `ads.json`
+- Resolve: `ads.json#/$defs/dev.ucp.shopping.catalog.feed` (whose `record` shape
+    composes onto the Catalog Feed record)
 
 #### Resolution Flow
 
@@ -737,17 +761,17 @@ example:
       "com.google.pay": [
         {
           "id": "gpay_1234",
-          "version": "2024-12-03",
-          "spec": "https://developers.google.com/merchant/ucp/guides/gpay-payment-handler",
-          "schema": "https://pay.google.com/gp/p/ucp/2026-01-11/schemas/gpay_config.json"
+          "version": "{{ gpay_handler_version }}",
+          "spec": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/",
+          "schema": "https://pay.google.com/gp/p/ucp/{{ gpay_handler_version }}/schemas/config.json"
         }
       ],
       "dev.shopify.shop_pay": [
         {
           "id": "shop_pay_1234",
-          "version": "{{ ucp_version }}",
-          "spec": "https://shopify.dev/ucp/shop-pay-handler",
-          "schema": "https://shopify.dev/ucp/schemas/shop-pay-config.json",
+          "version": "{{ shop_pay_handler_version }}",
+          "spec": "https://shopify.dev/ucp/shop-pay-handler/{{ shop_pay_handler_version }}/spec.md",
+          "schema": "https://shopify.dev/ucp/shop-pay-handler/{{ shop_pay_handler_version }}/schema.json",
           "available_instruments": [
             {"type": "shop_pay"}
           ]
@@ -1076,6 +1100,34 @@ the result in the UCP response:
 
 - **Discovery or version failure** → transport error with optional `continue_url`
 - **Capability negotiation failure** → UCP response with optional `continue_url`
+
+##### Response Discrimination
+
+Application-level UCP responses use `ucp.status` as the shape discriminator:
+
+- `"success"` (default when omitted) indicates that the response carries the
+  expected resource payload.
+- `"error"` indicates that the response carries an `ErrorResponse` (`ucp`,
+  `messages`, and optional `continue_url`) instead of a resource.
+
+**Business requirements:**
+
+- When returning a resource payload, a Business **MAY** omit `ucp.status`
+  (equivalent to `"success"`); when including it, the Business **MUST** set it
+  to `"success"`.
+- When returning an `ErrorResponse`, a Business **MUST** set `ucp.status` to
+  `"error"` and **MUST NOT** include resource payload fields (neither a full
+  nor a partial resource representation).
+
+**Platform requirements:**
+
+- A Platform **MUST** determine whether a response is a resource or an
+  `ErrorResponse` from `ucp.status` before interpreting domain fields, treating
+  an omitted `ucp.status` as `"success"`.
+- When `ucp.status` is `"error"`, a Platform **MUST** interpret the response as
+  an `ErrorResponse`, **MUST** tolerate and ignore unrecognized top-level
+  fields (for forward compatibility, as with all open UCP objects), and
+  **MUST NOT** treat unrecognized fields as resource state.
 
 ##### Error Codes
 
@@ -1760,7 +1812,7 @@ splits responsibilities as follows:
 When payment is required, the payment process follows a standard 3-step lifecycle
 within UCP: **Negotiation**, **Acquisition**, and **Completion**.
 
-![High-level payment flow sequence diagram](site:specification/images/ucp-payment-flow.png)
+![High-level payment flow sequence diagram](../images/ucp-payment-flow.png)
 
 1. **Negotiation (Business → Platform):** The business advertises available payment handlers in their UCP profile. This tells the platform *how* to pay (e.g., "Use this specific payment credential provider endpoint with this public key").
 2. **Acquisition (Platform ↔ Payment Credential Provider):** The platform executes the handler's logic. This happens client-side or agent-side, directly with the payment credential provider (e.g., exchanging credentials for a network token). The business is not involved, ensuring raw data never touches the business's frontend API.
@@ -3512,7 +3564,7 @@ through `supported_versions`; see [Protocol Version](#protocol-version).
 
 ### Version Selection
 
-![High-level resolution flow sequence diagram](site:specification/images/ucp-discovery-negotiation.png)
+![High-level resolution flow sequence diagram](../images/ucp-discovery-negotiation.png)
 
 Protocol version selection chooses one complete Business profile first.
 Capability negotiation then selects active capabilities and extensions by exact

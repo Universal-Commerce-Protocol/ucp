@@ -15,8 +15,7 @@
       "required": ["profile"],
       "properties": {
         "profile": {
-          "type": "string",
-          "format": "uri-reference",
+          "$ref": "../common/types/https_url.json",
           "description": "Platform profile URI advertised to the business."
         }
       },
