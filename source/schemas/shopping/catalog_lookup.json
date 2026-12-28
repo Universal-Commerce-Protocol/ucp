@@ -134,6 +134,19 @@
         }
       }
     },
+    "detail_product_option": {
+      "description": "A product option whose values carry availability signals.",
+      "allOf": [
+        { "$ref": "types/product_option.json" },
+        {
+          "properties": {
+            "values": {
+              "items": { "$ref": "types/detail_option_value.json" }
+            }
+          }
+        }
+      ]
+    },
     "detail_product": {
       "description": "A product in a get_product response, extended with effective selections and availability signals on option values.",
       "type": "object",
@@ -146,18 +159,7 @@
         },
         "options": {
           "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["name", "values"],
-            "properties": {
-              "name": { "type": "string" },
-              "values": {
-                "type": "array",
-                "items": { "$ref": "types/detail_option_value.json" },
-                "minItems": 1
-              }
-            }
-          },
+          "items": { "$ref": "#/$defs/detail_product_option" },
           "description": "Product options with availability signals relative to the effective selections."
         }
       }

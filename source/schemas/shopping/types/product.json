@@ -32,12 +32,24 @@
       "$ref": "../../common/types/https_url.json",
       "description": "Canonical product page URL."
     },
+    "taxonomy": {
+      "type": "array",
+      "items": { "$ref": "taxonomy_reference.json" },
+      "description": "Product classifications in external or merchant vocabularies."
+    },
     "categories": {
       "type": "array",
       "items": {
         "$ref": "category.json"
       },
-      "description": "Product categories with optional taxonomy identifiers."
+      "description": "Legacy product categories. Use `taxonomy` for new integrations.",
+      "ucp_response": {
+        "transition": {
+          "from": "optional",
+          "to": "omit",
+          "description": "Use taxonomy references with id and value instead."
+        }
+      }
     },
     "price_range": {
       "$ref": "../../common/types/price_range.json",

@@ -53,12 +53,24 @@
       "$ref": "../../common/types/https_url.json",
       "description": "Canonical variant page URL."
     },
+    "taxonomy": {
+      "type": "array",
+      "items": { "$ref": "taxonomy_reference.json" },
+      "description": "Variant classifications in external or merchant vocabularies."
+    },
     "categories": {
       "type": "array",
       "items": {
         "$ref": "category.json"
       },
-      "description": "Variant categories with optional taxonomy identifiers."
+      "description": "Legacy variant categories. Use `taxonomy` for new integrations.",
+      "ucp_response": {
+        "transition": {
+          "from": "optional",
+          "to": "omit",
+          "description": "Use taxonomy references with id and value instead."
+        }
+      }
     },
     "price": {
       "$ref": "../../common/types/price.json",
