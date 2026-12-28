@@ -420,6 +420,8 @@ Upon receiving the `complete` request, the business **MUST**:
 1. **Verify Mandate:** Decode and verify the SD-JWT signature, key binding,
     and expiration per the
     [AP2 Protocol Specification](https://ap2-protocol.org/ap2/specification/).
+    Reject the request with `mandate_malformed` error code if the value
+    cannot be decoded as a credential AP2 defines.
 2. **Extract Embedded Checkout:** Extract the checkout object from the
     verified mandate claims.
 
@@ -467,6 +469,11 @@ The `ap2` object included in checkout responses.
 
 {{ extension_schema_fields('payment_ap2_mandate.json#/$defs/checkout_mandate', 'payment/extensions/ap2-mandates') }}
 
+A user-signed SD-JWT+kb, a platform provider signed SD-JWT, and a delegated
+SD-JWT chain all pass schema validation. See
+[Business Verification](#business-verification) for the checks the business
+performs on the credential.
+
 ### AP2 Complete Request
 
 The `ap2` object included in COMPLETE checkout requests.
@@ -480,6 +487,7 @@ The `ap2` object included in COMPLETE checkout requests.
 | Error Code                       | Description                                                       |
 | :------------------------------- | :---------------------------------------------------------------- |
 | `mandate_required`               | AP2 was negotiated, but the request lacks `ap2.checkout_mandate`. |
+| `mandate_malformed`              | The mandate cannot be decoded as a credential AP2 defines.        |
 | `agent_missing_key`              | Platform profile lacks a valid `keys` entry.                      |
 | `mandate_invalid_signature`      | The mandate signature cannot be verified.                         |
 | `mandate_expired`                | The mandate `exp` timestamp has passed.                           |
