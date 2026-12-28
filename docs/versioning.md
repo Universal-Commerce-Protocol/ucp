@@ -35,9 +35,15 @@ re-certifies the snapshot before publishing the updated artifacts.
 
 ## Breaking PRs
 
-* Breaking changes should include `!` in the PR title
-* Timing: We will announce the breaking change in Discussions 2 weeks
-  before the change is merged.
-* Security-sensitive fixes are the exception: the Governance Council sets
-  the disclosure timeline case by case, so a fix is not announced before it
-  is safe to disclose.
+* Breaking changes should include `!` in the PR title and require Governance
+  Council approval.
+* Breaking changes merged to `main` ship in the next quarterly dated release
+  snapshot (`YYYY-MM-DD`) and do not require a separate advance notice in
+  Discussions. Existing integrations remain pinned to their declared
+  `ucp.version` until they opt into a newer release.
+* **Exceptional breaking backports:** When the Governance Council approves a
+  breaking backport to an already-published `release/YYYY-MM-DD` branch (for
+  defects that compromise security, correctness, or interoperability), the
+  change is announced in GitHub Discussions ahead of backporting. For
+  security-sensitive fixes, the Governance Council sets the disclosure timeline
+  case by case so a fix is not announced before it is safe to disclose.
