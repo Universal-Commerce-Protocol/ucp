@@ -37,11 +37,12 @@ represented by [Catalog](../catalog/index.md), delivery choices represented by
 capability or extension that defines the structured field or operation remains
 authoritative over it.
 
-A request to change structured state — add an item, apply a discount, choose
-fulfillment, complete a checkout, or cancel an order — is handled as a separate
-operation by the capability or extension that owns it. `ask` does not perform
-that operation: the answer states that nothing changed, optionally with an
-`operation_not_performed` message (see
+If a Platform requests a change to structured state through UCP — to add an
+item, apply a discount, choose fulfillment, complete a checkout, or cancel an
+order — it uses the capability or extension that owns the operation. `ask`
+does not perform or authorize that change. If the query requests it, the
+answer states that `ask` did not perform it. If no corresponding action
+occurred, the Business may add an `operation_not_performed` message (see
 [Overview](../../common/ask/index.md#overview) and
 [Well-Known Codes](../../common/ask/index.md#well-known-codes)).
 
@@ -73,20 +74,25 @@ items can be returned.
       ]
     }
   },
-  "answer": {
-    "plain": "The Alpine Shell runs true to size. Sale items can be returned within 14 days for store credit."
-  },
-  "links": [
+  "entries": [
     {
-      "type": "product",
-      "url": "https://business.example.com/products/alpine-shell",
-      "title": "Alpine Shell Jacket",
-      "id": "gid://business.example/Product/alpine-shell"
-    },
-    {
-      "type": "refund_policy",
-      "url": "https://business.example.com/policies/refunds",
-      "title": "Refund Policy"
+      "type": "answer",
+      "content": {
+        "plain": "The Alpine Shell runs true to size. Sale items can be returned within 14 days for store credit."
+      },
+      "links": [
+        {
+          "type": "product",
+          "url": "https://business.example.com/products/alpine-shell",
+          "title": "Alpine Shell Jacket",
+          "id": "gid://business.example/Product/alpine-shell"
+        },
+        {
+          "type": "refund_policy",
+          "url": "https://business.example.com/policies/refunds",
+          "title": "Refund Policy"
+        }
+      ]
     }
   ]
 }
