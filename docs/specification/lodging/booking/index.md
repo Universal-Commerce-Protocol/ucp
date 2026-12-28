@@ -533,7 +533,8 @@ user commits to finalize the reservation.
 
 ### Cancel Booking
 
-Cancels an active booking session prior to completion.
+Cancels an active booking session prior to completion. On success, the
+Business **MUST** return the booking session with `status: "canceled"`.
 
 {{ method_fields('cancel_booking', 'lodging/rest.openapi.json', 'lodging/booking') }}
 
