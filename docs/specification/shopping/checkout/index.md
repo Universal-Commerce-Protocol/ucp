@@ -1188,9 +1188,9 @@ or on expiry, while any payment started for the Checkout is pending or of
 unknown outcome, or has succeeded and has not been voided or reversed. On
 Cancel Checkout, the Business **MAY** first ask its payment provider to
 cancel a pending payment, and reports `canceled` only once the provider
-confirms it. If the provider cannot cancel it, the Business **MUST**
-leave the Checkout unchanged and return the current Checkout with an
-error Message.
+confirms it. When a payment prevents the cancellation, the Business
+**MUST** return the current Checkout with an error Message. A later
+Cancel Checkout request can succeed once no payment prevents it.
 
 The response is the checkout object:
 
