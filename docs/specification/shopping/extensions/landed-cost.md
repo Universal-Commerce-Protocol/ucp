@@ -34,9 +34,9 @@ a common cause of refused parcels and returns.
 
 The same gap starts earlier, in the catalog, where a price does not say
 whether duties are already included, so this proposal also follows the
-`price_treatment` idea from #691, which scoped that container to tax:
-a catalog price can carry `price_treatment.duties.inclusion` so the
-price is self-describing before checkout begins. At checkout, the
+`price_treatment` idea from #691, which scoped that idea to tax: a
+catalog price can carry a `price_treatment` entry of type `duties` so
+the price is self-describing before checkout begins. At checkout, the
 extension then reports duties as a well-known `duties`
 entry in `totals[]`, separate from `tax` and `fee`, and declares the
 terms behind the amount: whether they are `ddp` or `ddu`, whether the
@@ -90,28 +90,32 @@ arise.
 
 ## Catalog Prices
 
-Following #691, which proposed `price_treatment.tax.inclusion` so a
-catalog price states whether tax is included instead of leaving the
-agent to infer it from the buyer's country, a price can carry
-`price_treatment.duties.inclusion` with the well-known values
-`included`, `excluded`, or `not_applicable`. The container leaves room
-for the tax member from #691 to sit beside `duties` without adding
-sibling fields to `price`, and an unrecognized value reads as if
-`duties` were absent. When `price_treatment` or its `duties` member is
-absent, the price makes no statement about duties and behavior is
-unchanged, so this is optional and backward-compatible.
+Following #691, which proposed stating on the catalog price whether
+tax is included instead of leaving the agent to infer it from the
+buyer's country, a price can carry `price_treatment` entries that say
+the same for duties. Each entry names its charge in `type` and states
+`inclusion` with the well-known values `included`, `excluded`, or
+`not_applicable`, and `price_treatment` is an array of these entries
+rather than a single object, because a price often has to answer for
+tax and duties at the same time and one object with one `type` could
+only answer for one of them. A type MUST NOT appear more than once in
+the array, an entry whose type or inclusion value is not recognized
+is ignored, and when there is no duties entry the price makes no
+statement about duties and behavior is unchanged, so this is optional
+and backward-compatible.
 
-A duties-inclusive catalog price, where nothing more should be owed
-for duties on delivery:
+A catalog price that includes tax but not duties, where duties may
+still be owed on delivery:
 
 <!-- ucp:example schema=common/types/price -->
 ```json
 {
   "amount": 12000,
   "currency": "EUR",
-  "price_treatment": {
-    "duties": { "inclusion": "included" }
-  }
+  "price_treatment": [
+    { "type": "tax", "inclusion": "included" },
+    { "type": "duties", "inclusion": "excluded" }
+  ]
 }
 ```
 

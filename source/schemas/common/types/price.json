@@ -19,8 +19,12 @@
       "pattern": "^[A-Z]{3}$"
     },
     "price_treatment": {
-      "$ref": "price_treatment.json",
-      "description": "How the amount should be interpreted for display and downstream calculation. When omitted, the price makes no statement about how it should be interpreted."
+      "type": "array",
+      "items": {
+        "$ref": "price_treatment.json"
+      },
+      "uniqueItems": true,
+      "description": "How the amount should be interpreted for display and downstream calculation, as one entry per charge type (for example tax and duties together). A type MUST NOT appear more than once. When omitted, or when no entry covers a charge type, the price makes no statement about that charge."
     }
   }
 }
