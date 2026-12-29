@@ -18,38 +18,38 @@
 
 ## Overview
 
-Landed cost extension lets a business declare, before checkout completes,
-how cross-border import duties are handled: included in the total
-(delivered duty paid, DDP), estimated but not charged, or due from the
-buyer on delivery (delivered duty unpaid, DDU).
+The landed cost extension lets a business declare, before checkout
+completes, how cross-border import duties are handled. Duties may
+already be included in the total under delivered duty paid (DDP) terms,
+they may be estimated but not charged, or they may still be due from the
+buyer on delivery under delivered duty unpaid (DDU) terms, and the
+declaration makes clear which of these applies.
 
 Today a checkout total shows subtotal, fulfillment, and tax, but duties
 have no well-known totals type and no declared terms. An agent therefore
 cannot tell the buyer the true cost of a cross-border order, cannot
-compare totals across businesses, and cannot warn the buyer about a
-duties bill that arrives on delivery — a common cause of refused parcels
-and returns.
+compare totals across businesses on a like-for-like basis, and cannot
+warn the buyer about a duties bill that may arrive on delivery, which is
+a common cause of refused parcels and returns.
 
-**Key features:**
-
-- Duties as a well-known `duties` entry in `totals[]`, separate from
-  `tax` and `fee`
-- Declared terms: `ddp` or `ddu`
-- Duties status: `included`, `estimated`, or `due_on_delivery`
-- Whether the duties amount is guaranteed
-- Which party is importer of record
+To close that gap, the extension reports duties as a well-known `duties`
+entry in `totals[]`, separate from `tax` and `fee`, and declares the
+terms behind the amount: whether they are `ddp` or `ddu`, whether the
+duties are `included`, `estimated`, or `due_on_delivery`, whether the
+amount is guaranteed, and which party is the importer of record.
 
 **Dependencies:**
 
 - Checkout Capability
 
-This extension is declaration only. Customs filing, tariff
-classification, and duty calculation are out of scope.
+This extension is declaration only, so customs filing, tariff
+classification, and duty calculation remain out of scope and the
+business owns the number it declares.
 
 ## Discovery
 
-Businesses advertise landed cost support in their profile. The
-capability extends checkout and order:
+Businesses advertise landed cost support in their profile, where the
+capability extends both checkout and order:
 
 <!-- ucp:example schema=profile def=business_schema extract=$.ucp.capabilities target=$.ucp.capabilities -->
 ```json
@@ -73,10 +73,11 @@ capability extends checkout and order:
 ## Schema
 
 When this capability is active, checkout and order are extended with a
-`landed_cost` object. It is response-only: the business declares the
-terms, the platform does not submit them. It SHOULD be present when the
-order crosses a customs border or duties may apply, and MAY be omitted
-for domestic orders.
+`landed_cost` object. The object is response-only, which means the
+business declares the terms and the platform does not submit them. It
+SHOULD be present when the order crosses a customs border or duties may
+apply, and it MAY be omitted for domestic orders where duties do not
+arise.
 
 ### Landed Cost Object
 
@@ -84,8 +85,9 @@ for domestic orders.
 
 ## Totals
 
-Duties that are part of the amount charged MUST be reported as a
-`duties` entry in `totals[]`, separate from `tax`:
+When duties are part of the amount charged, they MUST be reported as a
+`duties` entry in `totals[]`, separate from `tax`, so the buyer and the
+agent can see them as duties rather than as an unexplained fee:
 
 <!-- ucp:example skip reason="partial totals illustration" -->
 ```json
@@ -109,37 +111,36 @@ Duties that are part of the amount charged MUST be reported as a
 
 ## Rules
 
-**DDP (`terms: "ddp"`):** duties are included in the total. The
-business MUST report a `duties` totals entry, `duties_status` MUST be
-`included`, `importer` MUST be `business`, and the buyer MUST NOT be
-charged duties on delivery. If `duties_guaranteed` is true, the buyer
-MUST NOT be charged more for duties than the amount included, even if
-the assessed duty is higher.
+Under DDP terms (`terms: "ddp"`), duties are included in the total, so
+the business MUST report a `duties` totals entry, `duties_status` MUST
+be `included`, the `importer` MUST be `business`, and the buyer MUST NOT
+be charged duties on delivery. If `duties_guaranteed` is true, the buyer
+also MUST NOT be charged more for duties than the amount already
+included, even if the duty assessed later turns out to be higher.
 
-**DDU (`terms: "ddu"`):** duties are not included in the total and MUST
-NOT be part of the amount charged. The business SHOULD provide
-`duties_amount` as an estimate with `duties_status: "estimated"` when
-it can; otherwise `duties_status` MUST be `due_on_delivery`. Platforms
-MUST warn the buyer before completion that duties may be collected on
-delivery, showing the estimate separately from the total when present.
+Under DDU terms (`terms: "ddu"`), duties are not included in the total
+and MUST NOT be part of the amount charged. Where it can, the business
+SHOULD provide `duties_amount` as an estimate with
+`duties_status: "estimated"`; otherwise `duties_status` MUST be
+`due_on_delivery`. Either way, platforms MUST warn the buyer before
+completion that duties may be collected on delivery, and when an
+estimate is present they must show it separately from the total rather
+than folding it into the price.
 
-**Estimated duties** are informational. An estimate MUST NOT be
-included in `total` or in the amount authorized or captured.
-
-**Order:** the business MUST copy the `landed_cost` object from the
-completed checkout onto the order unchanged, so the terms agreed at
-checkout remain the record if duties are later disputed.
-
-**Refused delivery:** if a buyer refuses a DDU parcel over duties, the
-return and refund handling follows the business's return policy; this
-extension only requires that the DDU terms were declared before
-completion.
+Estimated duties are informational only, so an estimate MUST NOT be
+included in `total` or in the amount authorized or captured. When
+checkout completes, the business MUST copy the `landed_cost` object onto
+the order unchanged, so the terms agreed at checkout remain the record
+if duties are later disputed. If a buyer then refuses a DDU parcel over
+duties, the return and refund handling follows the business's return
+policy, since this extension only requires that the DDU terms were
+declared before completion.
 
 ## Open Questions
 
-1. Should a business declare supported terms (DDP, DDU, or both) in its
-   profile config, before a checkout exists?
+1. Should a business declare its supported terms, whether DDP, DDU, or
+   both, in its profile config before a checkout exists?
 2. Should `duties_amount` support a range for estimates, rather than a
    single amount?
 3. Do restricted-destination errors need a dedicated message code, or
-   does the existing error vocabulary cover them?
+   does the existing error vocabulary already cover them?
