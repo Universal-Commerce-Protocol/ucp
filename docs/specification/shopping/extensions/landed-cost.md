@@ -37,11 +37,13 @@ whether duties are already included, so this proposal also follows the
 `price_treatment` idea from #691, which scoped that idea to tax: a
 catalog price can carry a `price_treatment` entry of type `duties` so
 the price is self-describing before checkout begins. At checkout, the
-extension then reports duties as a well-known `duties`
-entry in `totals[]`, separate from `tax` and `fee`, and declares the
-terms behind the amount: whether they are `ddp` or `ddu`, whether the
-duties are `included`, `estimated`, or `due_on_delivery`, whether the
-amount is guaranteed.
+extension then reports duties as a well-known `duties` entry in
+`totals[]`, separate from `tax` and `fee`, and the entry itself declares
+the terms behind the amount: whether they are `ddp` or `ddu`, whether
+the duties are `included`, `estimated`, or `due_on_delivery`, and
+whether the amount is guaranteed. There is no separate object to keep in
+sync with the totals, because the meaning travels with the price line it
+describes.
 
 **Dependencies:**
 
@@ -77,16 +79,19 @@ capability extends both checkout and order:
 
 ## Schema
 
-When this capability is active, checkout and order are extended with a
-`landed_cost` object. The object is response-only, which means the
-business declares the terms and the platform does not submit them. It
-SHOULD be present when the order crosses a customs border or duties may
-apply, and it MAY be omitted for domestic orders where duties do not
-arise.
+When this capability is active, a `duties` entry in checkout or order
+`totals[]` carries three extra fields, `terms`, `status`, and
+`guaranteed`, alongside its `type` and `amount`. The fields are
+response-only, which means the business declares the terms and the
+platform does not submit them. A duties entry SHOULD be present when the
+order crosses a customs border or duties may apply, and it MAY be
+omitted for domestic orders where duties do not arise. There MUST be at
+most one duties entry in a `totals[]` array, so the terms for an order
+are never stated twice or in conflict.
 
-### Landed Cost Object
+### Duties Totals Entry
 
-{{ extension_schema_fields('landed_cost.json#/$defs/landed_cost_object', 'shopping/extensions/landed-cost') }}
+{{ extension_schema_fields('landed_cost.json#/$defs/duties_total', 'shopping/extensions/landed-cost') }}
 
 ## Catalog Prices
 
@@ -122,16 +127,17 @@ still be owed on delivery:
 A price with `excluded` tells the agent early that duties may still be
 added downstream or due on delivery, so it can warn the buyer and
 compare businesses before checkout rather than only at Complete. The
-catalog statement is for display and comparison, though: the itemized
-checkout `totals` breakdown and the `landed_cost` block remain
-authoritative, and a business SHOULD keep the catalog inclusion
-consistent with the terms it later declares at checkout.
+catalog statement is for display and comparison, though: the `duties`
+entry in the checkout `totals` breakdown remains authoritative for what
+is charged, and a business SHOULD keep the catalog inclusion consistent
+with the terms it later declares at checkout.
 
 ## Totals
 
 When duties are part of the amount charged, they MUST be reported as a
 `duties` entry in `totals[]`, separate from `tax`, so the buyer and the
-agent can see them as duties rather than as an unexplained fee:
+agent can see them as duties rather than as an unexplained fee, and the
+entry carries its terms with it:
 
 <!-- ucp:example skip reason="partial totals illustration" -->
 ```json
@@ -139,51 +145,83 @@ agent can see them as duties rather than as an unexplained fee:
   "totals": [
     { "type": "subtotal", "amount": 10000 },
     { "type": "fulfillment", "amount": 1500 },
-    { "type": "tax", "amount": 800 },
-    { "type": "duties", "amount": 1250 },
-    { "type": "total", "amount": 13550 }
-  ],
-  "landed_cost": {
-    "terms": "ddp",
-    "duties_status": "included",
-    "duties_guaranteed": true,
-    "duties_amount": 1250
-  }
+    { "type": "duties", "amount": 1250, "terms": "ddp", "status": "included", "guaranteed": true },
+    { "type": "tax", "amount": 2000 },
+    { "type": "total", "amount": 14750 }
+  ]
+}
+```
+
+Under DDU terms the estimate is information only, so the entry sits
+after the `total` entry and its `display_text` says plainly that it is
+not included, because it is not part of the amount the buyer pays at
+checkout:
+
+<!-- ucp:example skip reason="partial totals illustration" -->
+```json
+{
+  "totals": [
+    { "type": "subtotal", "amount": 10000 },
+    { "type": "fulfillment", "amount": 1500 },
+    { "type": "total", "amount": 11500 },
+    {
+      "type": "duties",
+      "amount": 1250,
+      "display_text": "Estimated duties due on delivery (not included)",
+      "terms": "ddu",
+      "status": "estimated",
+      "guaranteed": false
+    }
+  ]
 }
 ```
 
 ## Rules
 
 Under DDP terms (`terms: "ddp"`), duties are included in the total, so
-the business MUST report a `duties` totals entry, `duties_status` MUST
-be `included`, and the buyer MUST NOT be charged duties on delivery. If `duties_guaranteed` is true, the buyer
-also MUST NOT be charged more for duties than the amount already
-included, even if the duty assessed later turns out to be higher.
+`status` MUST be `included`, the duties amount MUST count toward the
+`total` entry like any other additive entry, and the buyer MUST NOT be
+charged duties on delivery. If `guaranteed` is true, the buyer also
+MUST NOT be charged more for duties than the amount already included,
+even if the duty assessed later turns out to be higher.
 
 Under DDU terms (`terms: "ddu"`), duties are not included in the total
 and MUST NOT be part of the amount charged. Where it can, the business
-SHOULD provide `duties_amount` as an estimate with
-`duties_status: "estimated"`; otherwise `duties_status` MUST be
-`due_on_delivery`. Either way, platforms MUST warn the buyer before
-completion that duties may be collected on delivery, and when an
-estimate is present they must show it separately from the total rather
-than folding it into the price.
+SHOULD report the estimate as the duties entry `amount` with
+`status: "estimated"`; where the amount is unknown at checkout, it MUST
+use `status: "due_on_delivery"` with `amount: 0`, where the zero means
+the amount is unknown and not that nothing is owed. Either way,
+platforms MUST warn the buyer before completion that duties may be
+collected on delivery.
 
-Estimated duties are informational only, so an estimate MUST NOT be
-included in `total` or in the amount authorized or captured. When
-checkout completes, the business MUST copy the `landed_cost` object onto
-the order unchanged, so the terms agreed at checkout remain the record
-if duties are later disputed. If a buyer then refuses a DDU parcel over
-duties, the return and refund handling follows the business's return
-policy, since this extension only requires that the DDU terms were
-declared before completion.
+An estimated or due-on-delivery duties entry is informational only, and
+this is the one exception to the totals verification sum: platforms MUST
+exclude a duties entry whose `status` is not `included` from the sum
+they check against the `total` entry, and the amount MUST NOT be
+included in `total` or in the amount authorized or captured. In other
+words, verification sums every non-`total` entry except a
+non-`included` duties entry, and a checkout MUST NOT be treated as
+having mismatched totals, or blocked from autonomous completion, only
+because such an entry is present. To keep the rendering contract
+intact, the business MUST place a non-`included` duties entry after the
+`total` entry, with `display_text` that states it is not included, so
+platforms rendering entries in order show it as a separate warning
+rather than as part of the price.
+
+When checkout completes, the business MUST copy the duties entry onto
+the order totals unchanged, so the terms agreed at checkout remain the
+record if duties are later disputed. If a buyer then refuses a DDU
+parcel over duties, the return and refund handling follows the
+business's return policy, since this extension only requires that the
+DDU terms were declared before completion.
 
 ## Open Questions
 
 1. Should a business declare its supported terms, whether DDP, DDU, or
    both, in its profile config before a checkout exists?
-2. Should `duties_amount` support a range for estimates, rather than a
-   single amount?
+2. Should an estimate support a range, rather than a single amount, and
+   should `amount` be omittable when duties are due on delivery and
+   unknown, instead of the `amount: 0` placeholder?
 3. Should the importer of record be declared in a later version, once
    the duties terms themselves are settled?
 4. Do restricted-destination errors need a dedicated message code, or
