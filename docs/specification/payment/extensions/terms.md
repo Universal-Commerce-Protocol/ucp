@@ -246,6 +246,10 @@ which the reference below relies on, does not exist yet.
   present, the Business is the only source for the invoice's amount and due
   date, and a Platform cannot check `amount` or `due_at` against other UCP
   data.
+* Some account numbers identify the account by themselves, such as a Mexican
+  CLABE, an Argentine CBU, CVU or alias, or a Brazilian Pix key. The Business
+  sends one as `account_number` and names its scheme in `account_number_type`,
+  with no `bank_code`.
 * `payee.name` is the name the payee's bank holds for the account, not a
   trading or store name. Where the Buyer's bank checks the name before a
   transfer, as under the EU's Verification of Payee or the UK's Confirmation
@@ -259,6 +263,12 @@ which the reference below relies on, does not exist yet.
   provider that financed the schedule, and **SHOULD** include it in other
   cases where the payee has one. A Platform **MUST** compare it as an exact
   string, and **MUST NOT** rely on schema validation of its `uri` format.
+
+Instructions cover payments into an account. In some markets the Buyer pays
+with a code issued for that one payment instead, such as a Brazilian boleto or
+a Pix charge with a due date, and never sees an account. A Business **MUST
+NOT** put such a code in `instructions`. How a Business presents it is not
+defined by this extension.
 
 A Business **MUST** keep the instructions readable on the Order or Booking for
 as long as the payment is outstanding, not only in the response that completes the
@@ -300,7 +310,9 @@ change to its `account` or `payee` **MUST** be reported as a
 `payment_instructions_changed` warning in `messages[]`, with `presentation:
 "disclosure"` and `path` set to the changed entry. This includes a Business
 replacing a stored instruction because its own account changed, such as a
-closed account. The Business **MUST** repeat the warning in every response
+closed account. It also includes an alias or a Pix key that the payee moves to
+another account: the value in `account_number` stays the same, but the money
+goes somewhere else. The Business **MUST** repeat the warning in every response
 while that payment is outstanding, so a Platform that did not read the Order
 or Booking in between still sees it. A Platform **MUST** get the Buyer's
 confirmation before an agent pays into a changed account.

@@ -37,8 +37,7 @@
           "description": "Legal name of the payee, as registered with its bank. Not a trading or store name."
         },
         "profile": {
-          "type": "string",
-          "format": "uri",
+          "$ref": "https_url.json",
           "description": "URL of the payee's UCP profile. REQUIRED when the payee is not the Business and has a UCP profile; otherwise SHOULD be present when the payee has one. Identifies the payee by more than a display name, so a Platform can check it against another artifact that names the same payee. Platforms MUST compare it as an exact string."
         }
       }
@@ -60,7 +59,19 @@
         "account_number": {
           "type": "string",
           "minLength": 1,
-          "description": "Account number, for destinations that don't use IBAN."
+          "description": "Account number, for destinations that don't use IBAN, including any check digit. When `account_number_type` is present, this value identifies the account by itself."
+        },
+        "account_number_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Scheme of `account_number`, drawn from an open vocabulary. Present when `account_number` identifies the account by itself, such as a Mexican CLABE or a Brazilian Pix key, so no `bank_code` is needed. Platforms MUST pass unrecognized values through unchanged.",
+          "examples": [
+            "mx_clabe",
+            "ar_cbu",
+            "ar_cvu",
+            "ar_alias",
+            "br_pix_key"
+          ]
         },
         "bank_code": {
           "type": "string",
@@ -77,9 +88,25 @@
             "bsb",
             "ifsc",
             "cnaps",
-            "clabe",
             "se_clearing",
-            "za_branch"
+            "za_branch",
+            "br_compe",
+            "br_ispb"
+          ]
+        },
+        "branch_code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Branch that holds the account, where the transfer needs it and `bank_code` names only the bank, such as a Brazilian *agência*."
+        },
+        "account_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Kind of account, drawn from an open vocabulary, where the transfer needs it. Platforms MUST pass unrecognized values through unchanged.",
+          "examples": [
+            "checking",
+            "savings",
+            "payment"
           ]
         },
         "bank_name": {
@@ -99,6 +126,9 @@
       "dependentRequired": {
         "bank_code": [
           "bank_code_type"
+        ],
+        "account_number_type": [
+          "account_number"
         ]
       }
     },

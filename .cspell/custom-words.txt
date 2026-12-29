@@ -235,3 +235,8 @@ ABNA
 ABNANL
 NWBK
 NWBKGB
+boleto
+agência
+CVU
+ispb
+compe
