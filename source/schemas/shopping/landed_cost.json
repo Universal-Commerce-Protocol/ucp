@@ -53,9 +53,6 @@
                         "properties": {
                             "duties_status": {
                                 "const": "included"
-                            },
-                            "importer": {
-                                "const": "business"
                             }
                         }
                     }
@@ -75,9 +72,6 @@
                         "properties": {
                             "duties_guaranteed": {
                                 "const": false
-                            },
-                            "importer": {
-                                "const": "buyer"
                             },
                             "terms": {
                                 "const": "ddu"
@@ -105,14 +99,6 @@
                     ],
                     "type": "string"
                 },
-                "importer": {
-                    "description": "Party acting as importer of record for customs purposes.",
-                    "enum": [
-                        "business",
-                        "buyer"
-                    ],
-                    "type": "string"
-                },
                 "terms": {
                     "description": "Delivery terms for duties. 'ddp' (delivered duty paid): duties are included in the checkout total and the buyer owes nothing on delivery. 'ddu' (delivered duty unpaid): duties are not included and may be collected from the buyer on delivery.",
                     "enum": [
@@ -125,15 +111,14 @@
             "required": [
                 "terms",
                 "duties_status",
-                "duties_guaranteed",
-                "importer"
+                "duties_guaranteed"
             ],
             "type": "object"
         }
     },
     "$id": "https://ucp.dev/schemas/shopping/landed_cost.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "Extends Checkout and Order with cross-border landed-cost terms: whether import duties are included in the total, estimated, or due on delivery, and who acts as importer of record. Declaration only; customs filing is out of scope.",
+    "description": "Extends Checkout and Order with cross-border landed-cost terms: whether import duties are included in the total, estimated, or due on delivery. Declaration only; customs filing is out of scope.",
     "name": "dev.ucp.shopping.landed_cost",
     "title": "Landed Cost Extension"
 }

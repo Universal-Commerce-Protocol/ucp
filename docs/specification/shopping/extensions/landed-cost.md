@@ -41,7 +41,7 @@ extension then reports duties as a well-known `duties`
 entry in `totals[]`, separate from `tax` and `fee`, and declares the
 terms behind the amount: whether they are `ddp` or `ddu`, whether the
 duties are `included`, `estimated`, or `due_on_delivery`, whether the
-amount is guaranteed, and which party is the importer of record.
+amount is guaranteed.
 
 **Dependencies:**
 
@@ -147,7 +147,6 @@ agent can see them as duties rather than as an unexplained fee:
     "terms": "ddp",
     "duties_status": "included",
     "duties_guaranteed": true,
-    "importer": "business",
     "duties_amount": 1250
   }
 }
@@ -157,8 +156,7 @@ agent can see them as duties rather than as an unexplained fee:
 
 Under DDP terms (`terms: "ddp"`), duties are included in the total, so
 the business MUST report a `duties` totals entry, `duties_status` MUST
-be `included`, the `importer` MUST be `business`, and the buyer MUST NOT
-be charged duties on delivery. If `duties_guaranteed` is true, the buyer
+be `included`, and the buyer MUST NOT be charged duties on delivery. If `duties_guaranteed` is true, the buyer
 also MUST NOT be charged more for duties than the amount already
 included, even if the duty assessed later turns out to be higher.
 
@@ -186,5 +184,7 @@ declared before completion.
    both, in its profile config before a checkout exists?
 2. Should `duties_amount` support a range for estimates, rather than a
    single amount?
-3. Do restricted-destination errors need a dedicated message code, or
+3. Should the importer of record be declared in a later version, once
+   the duties terms themselves are settled?
+4. Do restricted-destination errors need a dedicated message code, or
    does the existing error vocabulary already cover them?
