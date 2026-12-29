@@ -1,0 +1,139 @@
+{
+    "$defs": {
+        "dev.ucp.shopping.checkout": {
+            "allOf": [
+                {
+                    "$ref": "checkout.json"
+                },
+                {
+                    "properties": {
+                        "landed_cost": {
+                            "$ref": "#/$defs/landed_cost_object",
+                            "ucp_request": "omit"
+                        }
+                    },
+                    "type": "object"
+                }
+            ],
+            "description": "Checkout extended with cross-border landed-cost terms.",
+            "title": "Checkout with Landed Cost"
+        },
+        "dev.ucp.shopping.order": {
+            "allOf": [
+                {
+                    "$ref": "order.json"
+                },
+                {
+                    "properties": {
+                        "landed_cost": {
+                            "$ref": "#/$defs/landed_cost_object",
+                            "ucp_request": "omit"
+                        }
+                    },
+                    "type": "object"
+                }
+            ],
+            "description": "Order extended with the landed-cost terms agreed at checkout, copied unchanged from the completed checkout.",
+            "title": "Order with Landed Cost"
+        },
+        "landed_cost_object": {
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "terms": {
+                                "const": "ddp"
+                            }
+                        },
+                        "required": [
+                            "terms"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "duties_status": {
+                                "const": "included"
+                            },
+                            "importer": {
+                                "const": "business"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "duties_status": {
+                                "const": "due_on_delivery"
+                            }
+                        },
+                        "required": [
+                            "duties_status"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "duties_guaranteed": {
+                                "const": false
+                            },
+                            "importer": {
+                                "const": "buyer"
+                            },
+                            "terms": {
+                                "const": "ddu"
+                            }
+                        }
+                    }
+                }
+            ],
+            "description": "Cross-border duties terms for a checkout or order. Present only when the order crosses a customs border or duties may apply.",
+            "properties": {
+                "duties_amount": {
+                    "$ref": "../common/types/amount.json",
+                    "description": "Duties amount in ISO 4217 minor units of the checkout or order currency. When duties_status is 'included', this equals the 'duties' entry in totals[]. When 'estimated', this is the estimate shown to the buyer and MUST NOT be included in the amount charged. Omitted when duties are due on delivery and unknown."
+                },
+                "duties_guaranteed": {
+                    "description": "True if the business guarantees the duties amount: the buyer will not be charged more for duties than the amount included in the total. False if the amount is an estimate that may change.",
+                    "type": "boolean"
+                },
+                "duties_status": {
+                    "description": "How duties are treated in totals. 'included': duties are part of the total. 'estimated': a duties estimate is shown separately and is not part of the amount charged. 'due_on_delivery': duties are unknown at checkout and will be collected on delivery.",
+                    "enum": [
+                        "included",
+                        "estimated",
+                        "due_on_delivery"
+                    ],
+                    "type": "string"
+                },
+                "importer": {
+                    "description": "Party acting as importer of record for customs purposes.",
+                    "enum": [
+                        "business",
+                        "buyer"
+                    ],
+                    "type": "string"
+                },
+                "terms": {
+                    "description": "Delivery terms for duties. 'ddp' (delivered duty paid): duties are included in the checkout total and the buyer owes nothing on delivery. 'ddu' (delivered duty unpaid): duties are not included and may be collected from the buyer on delivery.",
+                    "enum": [
+                        "ddp",
+                        "ddu"
+                    ],
+                    "type": "string"
+                }
+            },
+            "required": [
+                "terms",
+                "duties_status",
+                "duties_guaranteed",
+                "importer"
+            ],
+            "type": "object"
+        }
+    },
+    "$id": "https://ucp.dev/schemas/shopping/landed_cost.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Extends Checkout and Order with cross-border landed-cost terms: whether import duties are included in the total, estimated, or due on delivery, and who acts as importer of record. Declaration only; customs filing is out of scope.",
+    "name": "dev.ucp.shopping.landed_cost",
+    "title": "Landed Cost Extension"
+}
