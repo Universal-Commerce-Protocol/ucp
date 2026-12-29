@@ -190,7 +190,28 @@ Businesses determine market assignment—including currency—based on context
 signals. Price filter values are denominated in `context.currency`; when
 the presentment currency differs, businesses SHOULD convert before applying
 (see [Price Filter](search.md#price-filter)). Response prices include
-explicit currency codes confirming the resolution.
+explicit currency codes confirming the resolution. Where duties
+treatment varies by market, `price_treatment.duties.inclusion` states
+whether the amount includes import duties as resolved for that market,
+following the `price_treatment` container proposed for tax in #691, so
+agents do not have to infer it from the country. When
+`price_treatment` or its `duties` member is absent, the price makes no
+statement about duties. During checkout, the itemized `totals`
+breakdown and the landed cost declaration remain authoritative (see
+[Landed Cost](../extensions/landed-cost.md)).
+
+A duties-inclusive catalog price:
+
+<!-- ucp:example schema=common/types/price -->
+```json
+{
+  "amount": 12000,
+  "currency": "EUR",
+  "price_treatment": {
+    "duties": { "inclusion": "included" }
+  }
+}
+```
 
 When `context.eligibility` claims are present, Businesses that accept them
 **MAY** adjust `price` / `list_price` directly for strikethrough display and

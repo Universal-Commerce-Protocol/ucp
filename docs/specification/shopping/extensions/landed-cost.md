@@ -32,7 +32,12 @@ compare totals across businesses on a like-for-like basis, and cannot
 warn the buyer about a duties bill that may arrive on delivery, which is
 a common cause of refused parcels and returns.
 
-To close that gap, the extension reports duties as a well-known `duties`
+The same gap starts earlier, in the catalog, where a price does not say
+whether duties are already included, so this proposal also follows the
+`price_treatment` idea from #691, which scoped that container to tax:
+a catalog price can carry `price_treatment.duties.inclusion` so the
+price is self-describing before checkout begins. At checkout, the
+extension then reports duties as a well-known `duties`
 entry in `totals[]`, separate from `tax` and `fee`, and declares the
 terms behind the amount: whether they are `ddp` or `ddu`, whether the
 duties are `included`, `estimated`, or `due_on_delivery`, whether the
@@ -82,6 +87,41 @@ arise.
 ### Landed Cost Object
 
 {{ extension_schema_fields('landed_cost.json#/$defs/landed_cost_object', 'shopping/extensions/landed-cost') }}
+
+## Catalog Prices
+
+Following #691, which proposed `price_treatment.tax.inclusion` so a
+catalog price states whether tax is included instead of leaving the
+agent to infer it from the buyer's country, a price can carry
+`price_treatment.duties.inclusion` with the well-known values
+`included`, `excluded`, or `not_applicable`. The container leaves room
+for the tax member from #691 to sit beside `duties` without adding
+sibling fields to `price`, and an unrecognized value reads as if
+`duties` were absent. When `price_treatment` or its `duties` member is
+absent, the price makes no statement about duties and behavior is
+unchanged, so this is optional and backward-compatible.
+
+A duties-inclusive catalog price, where nothing more should be owed
+for duties on delivery:
+
+<!-- ucp:example schema=common/types/price -->
+```json
+{
+  "amount": 12000,
+  "currency": "EUR",
+  "price_treatment": {
+    "duties": { "inclusion": "included" }
+  }
+}
+```
+
+A price with `excluded` tells the agent early that duties may still be
+added downstream or due on delivery, so it can warn the buyer and
+compare businesses before checkout rather than only at Complete. The
+catalog statement is for display and comparison, though: the itemized
+checkout `totals` breakdown and the `landed_cost` block remain
+authoritative, and a business SHOULD keep the catalog inclusion
+consistent with the terms it later declares at checkout.
 
 ## Totals
 

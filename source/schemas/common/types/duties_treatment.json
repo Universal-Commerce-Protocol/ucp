@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/duties_treatment.json",
+  "title": "Duties Treatment",
+  "description": "Duties treatment of a price amount.",
+  "type": "object",
+  "required": [
+    "inclusion"
+  ],
+  "properties": {
+    "inclusion": {
+      "type": "string",
+      "description": "Whether the amount includes import duties as resolved for the market. Well-known values: `included` (duties are part of the amount), `excluded` (duties are added downstream or may be due on delivery), `not_applicable` (no duties apply to this amount). Platforms MUST treat an unrecognized value as if `duties` were absent.",
+      "examples": [
+        "included",
+        "excluded",
+        "not_applicable"
+      ]
+    }
+  }
+}
