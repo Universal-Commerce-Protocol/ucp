@@ -46,11 +46,19 @@ are unaffected.
 ## Relationship to AP2 Mandates
 
 The [AP2 Mandates Extension](ap2-mandates.md) delivers the buyer's signed
-checkout mandate to the Business at completion. The Intent Reference extension
-carries only a reference, for authorization records the buyer's side keeps to
-itself, in any format. The two may be used together: a Platform that sends an
-AP2 mandate may also send an intent reference to a broader authorization, such
-as a spending limit that covers several purchases.
+checkout mandate to the Business at completion, and an AP2 mandate chain
+already references its parent authorizations, including broader ones such as a
+spending limit that covers several purchases. A Platform that presents an AP2
+mandate for a purchase does not send `intent_reference` for that purchase;
+anything more about the buyer's authorization goes into the mandate. An Order
+therefore carries one pointer to the buyer's authorization.
+
+The Intent Reference extension is for a Business that does not adopt AP2 and
+keeps a reference it can produce later. A Platform that creates and keeps a
+Checkout Mandate without presenting it to the Business may carry a digest of
+that mandate as `intent_reference`, and reveal the mandate when a dispute needs
+it. The scheme used for this names exactly which bytes of the mandate are
+hashed, so a reference made from the right mandate always matches it.
 
 ## Schemes
 
@@ -176,6 +184,8 @@ Platforms **MUST**:
   later be checked against it.
 * Keep personal data and the contents of the authorization record out of
   `value`.
+* Not send `intent_reference` for a purchase for which it presents an AP2
+  mandate.
 
 Platforms **SHOULD**:
 
