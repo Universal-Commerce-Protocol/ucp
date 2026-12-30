@@ -40,8 +40,36 @@
         "accepted_term": {
           "$ref": "#/$defs/payment_term",
           "description": "The payment term the Buyer accepted at checkout. Businesses MUST carry it forward so the Order states the amounts owed and when, and MUST ensure its schedule amounts sum to the Order total. The available terms are checkout state and are not projected."
+        },
+        "instructions": {
+          "type": "array",
+          "items": {
+            "$ref": "types/payment_instruction.json"
+          },
+          "description": "How the Buyer pays the payments made outside UCP, such as a bank transfer: one entry per payment, with the amount, the payee, the account and the reference to quote. Businesses MUST keep them readable for as long as the payment is outstanding.",
+          "ucp_request": "omit"
         }
       }
+    },
+    "booking_payment": {
+      "title": "Booking Payment with Terms",
+      "description": "Booking payment details: selectable payment terms, plus instructions for the payments the Buyer makes outside UCP.",
+      "allOf": [
+        { "$ref": "#/$defs/payment" },
+        {
+          "type": "object",
+          "properties": {
+            "instructions": {
+              "type": "array",
+              "items": {
+                "$ref": "types/payment_instruction.json"
+              },
+              "description": "How the Buyer pays the selected term's schedules that are paid outside UCP, such as a deposit or balance by bank transfer: one entry per payment, with the amount, the payee, the account and the reference to quote. Business-issued: a Platform MUST NOT send them, because the Booking's `payment` is sent on create, update and complete. A Business MUST return them only once the Booking's `status` is `completed`.",
+              "ucp_request": "omit"
+            }
+          }
+        }
+      ]
     },
     "dev.ucp.shopping.checkout": {
       "title": "Checkout with Payment Terms",
@@ -89,8 +117,8 @@
           "type": "object",
           "properties": {
             "payment": {
-              "$ref": "#/$defs/payment",
-              "description": "Payment details with available and selected payment terms.",
+              "$ref": "#/$defs/booking_payment",
+              "description": "Payment details with available and selected payment terms, and instructions for payments made outside UCP.",
               "ucp_request": {
                 "create": "optional",
                 "update": "optional",
