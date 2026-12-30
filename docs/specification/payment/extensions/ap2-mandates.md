@@ -317,7 +317,7 @@ compose_checkout_jwt(checkout):
 ```
 
 Wherever the
-[AP2 Protocol Specification](https://ap2-protocol.org/specification){target="_blank"}
+[AP2 Protocol Specification](https://ap2-protocol.org/ap2/specification){target="_blank"}
 or Verifiable Intent calls for a `checkout_jwt` — including the Checkout
 Mandate claim of that name, and the input to the `checkout_hash` and
 `transaction_id` computation — the UCP Checkout JWT is that value. UCP does not
