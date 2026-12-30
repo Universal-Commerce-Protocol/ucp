@@ -59,7 +59,7 @@
         "account_number": {
           "type": "string",
           "minLength": 1,
-          "description": "Account number, for destinations that don't use IBAN, including any check digit. When `account_number_type` is present, this value identifies the account by itself."
+          "description": "Account number, for destinations that don't use IBAN, including any check digit. When `account_number_type` is present, this value identifies the account by itself and may not be a number: an Argentine alias is text, and a Brazilian Pix key can be an email address or a phone number."
         },
         "account_number_type": {
           "type": "string",
