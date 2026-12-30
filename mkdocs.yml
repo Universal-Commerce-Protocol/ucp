@@ -124,6 +124,7 @@ nav:
       - Payment:
           - Extensions:
               - AP2 Mandates Extension: specification/payment/extensions/ap2-mandates.md
+              - Intent Reference Extension: specification/payment/extensions/intent-reference.md
               - Payment Authentication:
                   - Overview: specification/payment/extensions/authentication.md
                   - Device Data Collection:
@@ -328,6 +329,8 @@ plugins:
         # Payment
         specification/ap2-mandates.md:
           specification/payment/extensions/ap2-mandates.md
+        specification/intent-reference.md:
+          specification/payment/extensions/intent-reference.md
         specification/payment-authentication.md:
           specification/payment/extensions/authentication.md
         specification/payment-handler-guide.md:
@@ -684,6 +687,10 @@ plugins:
               checkout commitments (using SD-JWT+kb digital credentials and
               detached JWS signatures) between business, platform, and payment
               providers.
+          - specification/payment/extensions/intent-reference.md: >-
+              Intent Reference Extension, letting a platform attach a reference
+              to the buyer's authorization record to a checkout and carry it
+              onto the order, for payment metadata and dispute evidence.
           - specification/payment/extensions/authentication.md: >-
               Payment Authentication Extension, defining negotiation,
               payment-handler association, lifecycle, trust, and embedded
