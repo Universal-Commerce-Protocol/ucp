@@ -3,7 +3,7 @@
   "$id": "https://ucp.dev/schemas/common/payment_terms.json",
   "name": "dev.ucp.common.payment.terms",
   "title": "Payment Terms Extension",
-  "description": "Extends capabilities (e.g., checkout in retail shopping) with selectable payment terms, letting a Business offer alternative schedules for when payment for the checkout is due, and projects the accepted term onto the resulting Order.",
+  "description": "Extends capabilities (e.g., checkout in retail shopping and booking in lodging) with selectable payment terms, letting a Business offer alternative schedules for when payment is due, and carries the accepted term onto the resulting Order or completed Booking.",
   "$defs": {
     "payment_term": {
       "$ref": "types/payment_term.json"
@@ -42,6 +42,24 @@
           "description": "The payment term the Buyer accepted at checkout. Businesses MUST carry it forward so the Order states the amounts owed and when, and MUST ensure its schedule amounts sum to the Order total. The available terms are checkout state and are not projected."
         }
       }
+    },
+    "booking_payment": {
+      "title": "Booking Payment with Terms",
+      "description": "Booking payment details with selectable payment terms before completion and the accepted term once completed.",
+      "allOf": [
+        { "$ref": "#/$defs/payment" },
+        {
+          "type": "object",
+          "properties": {
+            "accepted_term": {
+              "$ref": "#/$defs/payment_term",
+              "description": "The payment term the Buyer accepted when completing the Booking. When payment terms were offered, Businesses MUST carry it on a completed Booking (`status: \"completed\"`) with schedule IDs preserved from the selected term and schedule amounts summing to the Booking total, and MUST omit `terms` and `selected_term_id`.",
+              "ucp_request": "omit",
+              "ucp_response": "optional"
+            }
+          }
+        }
+      ]
     },
     "dev.ucp.shopping.checkout": {
       "title": "Checkout with Payment Terms",
@@ -82,15 +100,15 @@
     },
     "dev.ucp.lodging.booking": {
       "title": "Booking with Payment Terms",
-      "description": "Booking extended with selectable payment terms.",
+      "description": "Booking extended with selectable payment terms before completion and the accepted payment term once completed.",
       "allOf": [
         { "$ref": "../lodging/booking.json" },
         {
           "type": "object",
           "properties": {
             "payment": {
-              "$ref": "#/$defs/payment",
-              "description": "Payment details with available and selected payment terms.",
+              "$ref": "#/$defs/booking_payment",
+              "description": "Payment details with available and selected payment terms before completion, and the accepted payment term once completed.",
               "ucp_request": {
                 "create": "optional",
                 "update": "optional",
