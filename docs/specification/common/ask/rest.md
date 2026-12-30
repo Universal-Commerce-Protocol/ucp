@@ -257,10 +257,14 @@ Use HTTP status codes for protocol-level issues that prevent request processing:
 
 ### Business Outcomes
 
-All application-level outcomes return HTTP 200 with the UCP envelope and a
-populated `answer`. Per-answer warnings or info notes ride in the optional
-`messages` array. See
+Ask business outcomes return HTTP 200 with the UCP envelope and a populated
+`answer`. Per-answer warnings or info notes ride in the optional `messages`
+array. See
 [Ask Overview](index.md#messages-and-error-handling) for message semantics.
+
+Capability-negotiation failures instead return the core UCP error result without
+`answer`, still using HTTP 200; see
+[Error Handling](../../overview/index.md#error-handling).
 
 #### Example: Answer with a Disclosure Warning
 
@@ -328,6 +332,7 @@ A conforming REST transport implementation **MUST**:
    business outcomes through the `answer` and `messages` array, and use HTTP
    error status codes only for transport-level issues (authentication, rate
    limiting, unavailability, malformed input).
-4. Return a populated `answer` on every successful response. A "can't answer"
+4. Return a populated `answer` for every Ask business outcome. A "can't answer"
    outcome is a populated `answer` that states the limitation plainly, **not**
-   an omitted field, error code, or non-2xx status.
+   an omitted field, error code, or non-2xx status. Capability-negotiation
+   failures instead return the core UCP error result without `answer`.

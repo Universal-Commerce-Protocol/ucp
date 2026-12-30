@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/https_url.json",
+  "title": "HTTPS URL",
+  "description": "An absolute HTTPS URL. The scheme is case-insensitive.",
+  "type": "string",
+  "format": "uri",
+  "pattern": "^[hH][tT][tT][pP][sS]://"
+}

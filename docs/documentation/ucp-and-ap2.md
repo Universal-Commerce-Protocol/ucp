@@ -60,6 +60,6 @@ to the specific state of the cart.
 
 **Dependencies:** Checkout capability
 
-[See here for full AP2 mandates extension](../specification/ap2-mandates.md)
+[See here for full AP2 mandates extension](../specification/payment/extensions/ap2-mandates.md)
 
 [Learn more about AP2](https://ap2-protocol.org){target="_blank"}

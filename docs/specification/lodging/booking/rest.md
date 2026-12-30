@@ -73,8 +73,9 @@ Businesses advertise REST transport availability through their UCP profile at
 
 All UCP REST endpoints are relative to the business's base URL, which is
 discovered through the UCP profile at `/.well-known/ucp`. The endpoint for the
-booking capability is defined in the `rest.endpoint` field of the
-business profile.
+booking capability is the `endpoint` of the entry with
+`"transport": "rest"` under `ucp.services["dev.ucp.lodging"]` in the business
+profile.
 
 ### Content Types
 
@@ -91,17 +92,17 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version
 
 ## Operations
 
-| Operation                                                      | Method | Endpoint                           | Description                |
-| :------------------------------------------------------------- | :----- | :--------------------------------- | :------------------------- |
-| [Create Booking Session](index.md#create-booking-session)      | `POST` | `/booking-sessions`                | Create a booking session.  |
-| [Get Booking Session](index.md#get-booking-session)            | `GET`  | `/booking-sessions/{id}`           | Get a booking session.     |
-| [Update Booking Session](index.md#update-booking-session)      | `PUT`  | `/booking-sessions/{id}`           | Update a booking session.  |
-| [Complete Booking Session](index.md#complete-booking-session)  | `POST` | `/booking-sessions/{id}/complete`  | Complete booking.          |
-| [Cancel Booking Session](index.md#cancel-booking-session)      | `POST` | `/booking-sessions/{id}/cancel`    | Cancel a booking session.  |
+| Operation                                      | Method | Endpoint                          | Description               |
+| :--------------------------------------------- | :----- | :-------------------------------- | :------------------------ |
+| [Create Booking](index.md#create-booking)      | `POST` | `/booking-sessions`               | Create a booking session. |
+| [Get Booking](index.md#get-booking)            | `GET`  | `/booking-sessions/{id}`          | Get a booking session.    |
+| [Update Booking](index.md#update-booking)      | `PUT`  | `/booking-sessions/{id}`          | Update a booking session. |
+| [Complete Booking](index.md#complete-booking)  | `POST` | `/booking-sessions/{id}/complete` | Complete booking.         |
+| [Cancel Booking](index.md#cancel-booking)      | `POST` | `/booking-sessions/{id}/cancel`   | Cancel a booking session. |
 
 ## Examples
 
-### Create Booking Session
+### Create Booking
 
 #### Single-stay Booking
 
@@ -515,7 +516,7 @@ All REST endpoints **MUST** be served over HTTPS with minimum TLS version
     }
     ```
 
-### Update Booking Session
+### Update Booking
 
 This is a full replacement operation. The Platform **MUST** send the
 entire booking session resource, including any data updates to write-only
@@ -597,14 +598,7 @@ place to set these expectations via `messages`.
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone_number": "+14155559876",
-        "birthdate": "1980-08-26",
-        "address": {
-          "street_address": "1600 Amphitheatre Pkwy",
-          "address_locality": "Mountain View",
-          "address_region": "CA",
-          "address_country": "US",
-          "postal_code": "94043"
-        }
+        "birthdate": "1980-08-26"
       },
       "travel_purpose": "leisure"
     }
@@ -729,14 +723,7 @@ place to set these expectations via `messages`.
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone_number": "+14155559876",
-        "birthdate": "1980-08-26",
-        "address": {
-          "street_address": "1600 Amphitheatre Pkwy",
-          "address_locality": "Mountain View",
-          "address_region": "CA",
-          "address_country": "US",
-          "postal_code": "94043"
-        }
+        "birthdate": "1980-08-26"
       },
       "travel_purpose": "leisure",
       "currency": "USD",
@@ -778,7 +765,7 @@ place to set these expectations via `messages`.
     }
     ```
 
-### Complete Booking Session
+### Complete Booking
 
 === "Request"
 
@@ -942,14 +929,7 @@ place to set these expectations via `messages`.
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone_number": "+14155559876",
-        "birthdate": "1980-08-26",
-        "address": {
-          "street_address": "1600 Amphitheatre Pkwy",
-          "address_locality": "Mountain View",
-          "address_region": "CA",
-          "address_country": "US",
-          "postal_code": "94043"
-        }
+        "birthdate": "1980-08-26"
       },
       "travel_purpose": "leisure",
       "currency": "USD",
@@ -997,7 +977,7 @@ place to set these expectations via `messages`.
     }
     ```
 
-### Get Booking Session
+### Get Booking
 
 === "Request"
 
@@ -1130,14 +1110,7 @@ place to set these expectations via `messages`.
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone_number": "+14155559876",
-        "birthdate": "1980-08-26",
-        "address": {
-          "street_address": "1600 Amphitheatre Pkwy",
-          "address_locality": "Mountain View",
-          "address_region": "CA",
-          "address_country": "US",
-          "postal_code": "94043"
-        }
+        "birthdate": "1980-08-26"
       },
       "travel_purpose": "leisure",
       "currency": "USD",
@@ -1184,7 +1157,7 @@ place to set these expectations via `messages`.
     }
     ```
 
-### Cancel Booking Session
+### Cancel Booking
 
 === "Request"
 
@@ -1318,14 +1291,7 @@ place to set these expectations via `messages`.
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone_number": "+14155559876",
-        "birthdate": "1980-08-26",
-        "address": {
-          "street_address": "1600 Amphitheatre Pkwy",
-          "address_locality": "Mountain View",
-          "address_region": "CA",
-          "address_country": "US",
-          "postal_code": "94043"
-        }
+        "birthdate": "1980-08-26"
       },
       "travel_purpose": "leisure",
       "currency": "USD",
@@ -1361,8 +1327,7 @@ place to set these expectations via `messages`.
           "type": "cancellation_policy",
           "url": "https://business.example.com/cancellation"
         }
-      ],
-      "continue_url": "https://business.example.com/booking-sessions/booking_123"
+      ]
     }
     ```
 
@@ -1371,7 +1336,7 @@ place to set these expectations via `messages`.
 The following headers are defined for the HTTP binding and apply to all
 operations unless otherwise noted.
 
-{{ header_fields('create_booking_session', 'lodging/rest.openapi.json') }}
+{{ header_fields('create_booking', 'lodging/rest.openapi.json') }}
 
 ### Specific Header Requirements
 
@@ -1535,7 +1500,7 @@ with HTTP 200 and the UCP envelope containing `messages`:
 }
 ```
 
-For `create_booking_session`, when no booking session can be created,
+For `create_booking`, when no booking session can be created,
 business **MUST** return HTTP 200 and the UCP envelope containing `messages`
 
 <!-- ucp:example schema=common/types/error_response op=read -->
@@ -1599,11 +1564,11 @@ for the complete signing algorithm.
 
 Response signatures are **RECOMMENDED** for:
 
-* `complete_booking_session` responses (booking confirmation)
+* `complete_booking` responses (booking confirmation)
 
 Response signatures are **OPTIONAL** for:
 
-* `create_booking_session`, `get_booking_session`, `update_booking_session`, `cancel_booking_session`
+* `create_booking`, `get_booking`, `update_booking`, `cancel_booking`
 
 **Example Signed Response:**
 
@@ -1629,7 +1594,9 @@ authentication is required, the REST transport **MAY** use:
 
 1. **Open API**: No authentication required for public operations.
 2. **API Keys**: Via `X-API-Key` header.
-3. **OAuth 2.0**: Via `Authorization: Bearer {token}` header. Identifies the
+3. **OAuth 2.0**: Via the `Authorization` header, as `Bearer {token}` or
+   `DPoP {token}` with a `DPoP` proof header for sender-constrained
+   tokens. Identifies the
    platform for agent-authenticated access, or both platform and user for
    user-authenticated access (see [Identity Linking](../../common/identity-linking/index.md)).
 4. **Mutual TLS**: For high-security environments.

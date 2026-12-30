@@ -59,7 +59,9 @@ Businesses advertise REST transport availability through their UCP profile at
 
 All UCP REST endpoints are relative to the business's base URL, which is
 discovered through the UCP profile at `/.well-known/ucp`. The endpoint for the
-order capability is defined in the `rest.endpoint` field of the business profile.
+order capability is the `endpoint` of the entry with
+`"transport": "rest"` under `ucp.services["dev.ucp.shopping"]` in the business
+profile.
 
 ### Content Types
 

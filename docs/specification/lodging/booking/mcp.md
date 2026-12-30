@@ -81,7 +81,7 @@ protocol metadata:
   "id": 1,
   "method": "tools/call",
   "params": {
-    "name": "create_booking_session",
+    "name": "create_booking",
     "arguments": {
       "meta": {
         "ucp-agent": {
@@ -100,7 +100,7 @@ protocol metadata:
 
 The `meta["ucp-agent"]` field is **required** on all requests to enable
 [capability negotiation](../../overview/index.md#negotiation-protocol). The
-`complete_booking_session` and `cancel_booking_session` operations also require
+`complete_booking` and `cancel_booking` operations also require
 `meta["idempotency-key"]` for retry safety. Platforms **MAY** include
 additional metadata fields.
 
@@ -117,19 +117,19 @@ MCP tools separate resource identification from payload data:
     resource. The `booking` object in the request payload **MUST NOT** contain
     an `id` field.
 * **Responses:** All responses **MUST** include `booking.id` as part of the full resource state.
-* **Create:** The `create_booking_session` operation does not require an `id` in the request, and the response includes the newly assigned `booking.id`.
+* **Create:** The `create_booking` operation does not require an `id` in the request, and the response includes the newly assigned `booking.id`.
 
-| Tool                       | Operation                                                           | Description                |
-| :------------------------- | :------------------------------------------------------------------ | :------------------------- |
-| `create_booking_session`   | [Create Booking Session](index.md#create-booking-session)           | Create a booking session.  |
-| `get_booking_session`      | [Get Booking Session](index.md#get-booking-session)                 | Get a booking session.     |
-| `update_booking_session`   | [Update Booking Session](index.md#update-booking-session)           | Update a booking session.  |
-| `complete_booking_session` | [Complete Booking Session](index.md#complete-booking-session)       | Complete booking.          |
-| `cancel_booking_session`   | [Cancel Booking Session](index.md#cancel-booking-session)           | Cancel a booking session.  |
+| Tool               | Operation                                     | Description               |
+| :----------------- | :-------------------------------------------- | :------------------------ |
+| `create_booking`   | [Create Booking](index.md#create-booking)     | Create a booking session. |
+| `get_booking`      | [Get Booking](index.md#get-booking)           | Get a booking session.    |
+| `update_booking`   | [Update Booking](index.md#update-booking)     | Update a booking session. |
+| `complete_booking` | [Complete Booking](index.md#complete-booking) | Complete booking.         |
+| `cancel_booking`   | [Cancel Booking](index.md#cancel-booking)     | Cancel a booking session. |
 
-### `create_booking_session`
+### `create_booking`
 
-Maps to the [Create Booking Session](index.md#create-booking-session) operation.
+Maps to the [Create Booking](index.md#create-booking) operation.
 
 #### Input Schema
 
@@ -150,7 +150,7 @@ Maps to the [Create Booking Session](index.md#create-booking-session) operation.
       "id": 1,
       "method": "tools/call",
       "params": {
-        "name": "create_booking_session",
+        "name": "create_booking",
         "arguments": {
           "meta": {
             "ucp-agent": {
@@ -356,9 +356,9 @@ Maps to the [Create Booking Session](index.md#create-booking-session) operation.
     }
     ```
 
-### `get_booking_session`
+### `get_booking`
 
-Maps to the [Get Booking Session](index.md#get-booking-session) operation.
+Maps to the [Get Booking](index.md#get-booking) operation.
 
 #### Input Schema
 
@@ -368,9 +368,9 @@ Maps to the [Get Booking Session](index.md#get-booking-session) operation.
 
 {{ schema_fields('booking_resp', 'lodging/booking/mcp') }}
 
-### `update_booking_session`
+### `update_booking`
 
-Maps to the [Update Booking Session](index.md#update-booking-session) operation.
+Maps to the [Update Booking](index.md#update-booking) operation.
 
 #### Input Schema
 
@@ -393,7 +393,7 @@ Maps to the [Update Booking Session](index.md#update-booking-session) operation.
       "id": 3,
       "method": "tools/call",
       "params": {
-        "name": "update_booking_session",
+        "name": "update_booking",
         "arguments": {
           "meta": {
             "ucp-agent": {
@@ -616,9 +616,9 @@ Maps to the [Update Booking Session](index.md#update-booking-session) operation.
     }
     ```
 
-### `complete_booking_session`
+### `complete_booking`
 
-Maps to the [Complete Booking Session](index.md#complete-booking-session) operation.
+Maps to the [Complete Booking](index.md#complete-booking) operation.
 
 #### Input Schema
 
@@ -643,7 +643,7 @@ Maps to the [Complete Booking Session](index.md#complete-booking-session) operat
       "id": 2,
       "method": "tools/call",
       "params": {
-        "name": "complete_booking_session",
+        "name": "complete_booking",
         "arguments": {
           "meta": {
             "ucp-agent": {
@@ -856,9 +856,9 @@ Maps to the [Complete Booking Session](index.md#complete-booking-session) operat
     }
     ```
 
-### `cancel_booking_session`
+### `cancel_booking`
 
-Maps to the [Cancel Booking Session](index.md#cancel-booking-session) operation.
+Maps to the [Cancel Booking](index.md#cancel-booking) operation.
 
 #### Input Schema
 
@@ -1010,7 +1010,7 @@ as JSON-RPC `result` with `structuredContent` containing the UCP envelope and
 }
 ```
 
-For `create_booking_session`, when no booking session can be created,
+For `create_booking`, when no booking session can be created,
 JSON-RPC `result` with `structuredContent` containing the UCP envelope and `messages`:
 
 <!-- ucp:example schema=common/types/error_response op=read direction=response extract=$.result.structuredContent -->
@@ -1057,7 +1057,7 @@ signature mechanism as REST. The signature is applied at the HTTP layer:
 | `UCP-Agent`              | Yes      | Signer identity (profile URL)            |
 | `Idempotency-Key`        | Cond.*   | Unique key for replay protection         |
 
-\* Required for `complete_booking_session` and `cancel_booking_session`
+\* Required for `complete_booking` and `cancel_booking`
 
 **Example Signed Request:**
 
@@ -1071,7 +1071,7 @@ Content-Digest: sha-256=:RK/0qy18MlBSVnWgjwz6lZEWjP/lF5HF9bvEF8FabDg=:
 Signature-Input: sig1=("@method" "@authority" "@path" "content-digest" "content-type" "ucp-agent" "idempotency-key");keyid="platform-2026"
 Signature: sig1=:MEUCIQDXyK9N3p5Rt...:
 
-{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"complete_booking_session","arguments":{"id":"booking_123","booking":{"payment":{...}, ...}}}}
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"complete_booking","arguments":{"id":"booking_123","booking":{"payment":{...}, ...}}}}
 ```
 
 The `Content-Digest` binds the JSON-RPC body to the signature. No JSON
@@ -1084,11 +1084,11 @@ for details.
 
 Response signatures are **RECOMMENDED** for:
 
-* `complete_booking_session` responses (booking confirmation)
+* `complete_booking` responses (booking confirmation)
 
 Response signatures are **OPTIONAL** for:
 
-* `create_booking_session`, `get_booking_session`, `update_booking_session`, `cancel_booking_session`
+* `create_booking`, `get_booking`, `update_booking`, `cancel_booking`
 
 **Example Signed Response:**
 
