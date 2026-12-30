@@ -39,18 +39,29 @@
                 {
                     "if": {
                         "properties": {
-                            "terms": {
-                                "const": "ddp"
+                            "price_treatment": {
+                                "properties": {
+                                    "terms": {
+                                        "const": "ddp"
+                                    }
+                                },
+                                "required": [
+                                    "terms"
+                                ]
                             }
                         },
                         "required": [
-                            "terms"
+                            "price_treatment"
                         ]
                     },
                     "then": {
                         "properties": {
-                            "status": {
-                                "const": "included"
+                            "price_treatment": {
+                                "properties": {
+                                    "status": {
+                                        "const": "included"
+                                    }
+                                }
                             }
                         }
                     }
@@ -58,18 +69,29 @@
                 {
                     "if": {
                         "properties": {
-                            "status": {
-                                "const": "included"
+                            "price_treatment": {
+                                "properties": {
+                                    "status": {
+                                        "const": "included"
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
                             }
                         },
                         "required": [
-                            "status"
+                            "price_treatment"
                         ]
                     },
                     "then": {
                         "properties": {
-                            "terms": {
-                                "const": "ddp"
+                            "price_treatment": {
+                                "properties": {
+                                    "terms": {
+                                        "const": "ddp"
+                                    }
+                                }
                             }
                         }
                     }
@@ -77,21 +99,32 @@
                 {
                     "if": {
                         "properties": {
-                            "status": {
-                                "const": "estimated"
+                            "price_treatment": {
+                                "properties": {
+                                    "status": {
+                                        "const": "estimated"
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
                             }
                         },
                         "required": [
-                            "status"
+                            "price_treatment"
                         ]
                     },
                     "then": {
                         "properties": {
-                            "guaranteed": {
-                                "const": false
-                            },
-                            "terms": {
-                                "const": "ddu"
+                            "price_treatment": {
+                                "properties": {
+                                    "guaranteed": {
+                                        "const": false
+                                    },
+                                    "terms": {
+                                        "const": "ddu"
+                                    }
+                                }
                             }
                         }
                     }
@@ -99,12 +132,19 @@
                 {
                     "if": {
                         "properties": {
-                            "status": {
-                                "const": "due_on_delivery"
+                            "price_treatment": {
+                                "properties": {
+                                    "status": {
+                                        "const": "due_on_delivery"
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
                             }
                         },
                         "required": [
-                            "status"
+                            "price_treatment"
                         ]
                     },
                     "then": {
@@ -112,50 +152,67 @@
                             "amount": {
                                 "const": 0
                             },
-                            "guaranteed": {
-                                "const": false
-                            },
-                            "terms": {
-                                "const": "ddu"
+                            "price_treatment": {
+                                "properties": {
+                                    "guaranteed": {
+                                        "const": false
+                                    },
+                                    "terms": {
+                                        "const": "ddu"
+                                    }
+                                }
                             }
                         }
                     }
                 }
             ],
-            "description": "A duties entry in totals[], carrying the cross-border duties terms with the amount. Present only when the order crosses a customs border or duties may apply. When status is not 'included', the amount is informational only: it MUST NOT count toward the total entry, the totals verification sum, or the amount authorized or captured.",
+            "description": "A duties entry in totals[], carrying the cross-border duties terms in a price_treatment sub-object with the amount. Present only when the order crosses a customs border or duties may apply. When price_treatment.status is not 'included', the amount is informational only: it MUST NOT count toward the total entry, the totals verification sum, or the amount authorized or captured.",
             "properties": {
                 "amount": {
                     "$ref": "../common/types/amount.json",
-                    "description": "Duties amount in ISO 4217 minor units of the checkout or order currency. When status is 'included', this is charged and counts toward the total. When 'estimated', this is the estimate shown to the buyer and MUST NOT be included in the total or the amount charged. When 'due_on_delivery', the amount is unknown at checkout and this MUST be 0, which means unknown rather than nothing owed.",
+                    "description": "Duties amount in ISO 4217 minor units of the checkout or order currency. When price_treatment.status is 'included', this is charged and counts toward the total. When 'estimated', this is the estimate shown to the buyer and MUST NOT be included in the total or the amount charged. When 'due_on_delivery', the amount is unknown at checkout and this MUST be 0, which means unknown rather than nothing owed.",
                     "ucp_request": "omit"
                 },
                 "display_text": {
-                    "description": "Text to display against the amount. For a duties entry whose status is not 'included', this MUST state that the amount is not included in the total, and the entry MUST appear after the total entry.",
+                    "description": "Text to display against the amount. For a duties entry whose price_treatment.status is not 'included', this MUST state that the amount is not included in the total, and the entry MUST appear after the total entry.",
                     "type": "string",
                     "ucp_request": "omit"
                 },
-                "guaranteed": {
-                    "description": "True if the business guarantees the duties amount: the buyer will not be charged more for duties than the amount included in the total. False if the amount is an estimate that may change.",
-                    "type": "boolean",
-                    "ucp_request": "omit"
-                },
-                "status": {
-                    "description": "How duties are treated in totals. 'included': duties are part of the total. 'estimated': a duties estimate is shown separately and is not part of the amount charged. 'due_on_delivery': duties are unknown at checkout and will be collected on delivery.",
-                    "enum": [
-                        "included",
-                        "estimated",
-                        "due_on_delivery"
+                "price_treatment": {
+                    "description": "How the duties amount should be treated. The row's type is already 'duties', so this sub-object carries no type of its own; it groups the terms behind the amount on the price line it describes. This is distinct from the catalog price_treatment array, whose entries name their charge in type because a catalog price answers for tax and duties at once.",
+                    "properties": {
+                        "guaranteed": {
+                            "description": "True if the business guarantees the duties amount: the buyer will not be charged more for duties than the amount included in the total. False if the amount is an estimate that may change.",
+                            "type": "boolean",
+                            "ucp_request": "omit"
+                        },
+                        "status": {
+                            "description": "How duties are treated in totals. 'included': duties are part of the total. 'estimated': a duties estimate is shown separately and is not part of the amount charged. 'due_on_delivery': duties are unknown at checkout and will be collected on delivery.",
+                            "enum": [
+                                "included",
+                                "estimated",
+                                "due_on_delivery"
+                            ],
+                            "type": "string",
+                            "ucp_request": "omit"
+                        },
+                        "terms": {
+                            "description": "Delivery terms for duties. 'ddp' (delivered duty paid): duties are included in the checkout total and the buyer owes nothing on delivery. 'ddu' (delivered duty unpaid): duties are not included and may be collected from the buyer on delivery.",
+                            "enum": [
+                                "ddp",
+                                "ddu"
+                            ],
+                            "type": "string",
+                            "ucp_request": "omit"
+                        }
+                    },
+                    "required": [
+                        "terms",
+                        "status",
+                        "guaranteed"
                     ],
-                    "type": "string",
-                    "ucp_request": "omit"
-                },
-                "terms": {
-                    "description": "Delivery terms for duties. 'ddp' (delivered duty paid): duties are included in the checkout total and the buyer owes nothing on delivery. 'ddu' (delivered duty unpaid): duties are not included and may be collected from the buyer on delivery.",
-                    "enum": [
-                        "ddp",
-                        "ddu"
-                    ],
-                    "type": "string",
+                    "title": "Duties Price Treatment",
+                    "type": "object",
                     "ucp_request": "omit"
                 },
                 "type": {
@@ -168,9 +225,7 @@
             "required": [
                 "type",
                 "amount",
-                "terms",
-                "status",
-                "guaranteed"
+                "price_treatment"
             ],
             "title": "Duties Totals Entry",
             "type": "object"
