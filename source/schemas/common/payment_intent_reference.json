@@ -19,7 +19,8 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 512,
-          "description": "The reference, encoded as the scheme defines (e.g., a lowercase hexadecimal SHA-256 digest of the authorization record). It MUST NOT contain personal data or the contents of the authorization record."
+          "pattern": "^[\\x21-\\x7E]{1,512}$",
+          "description": "The reference, encoded as the scheme defines (e.g., a lowercase hexadecimal SHA-256 digest of the authorization record). Visible ASCII only, with no spaces or control characters; a scheme that needs other characters encodes them. It MUST NOT contain personal data or the contents of the authorization record. The value is opaque data: readers compare or check it and never treat it as text to interpret or follow."
         }
       }
     },

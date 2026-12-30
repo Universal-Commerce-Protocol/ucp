@@ -35,7 +35,9 @@ reference.
 This extension adds one property, `intent_reference`, to Checkout and to Order:
 
 * `scheme` — a reverse-domain identifier naming the evidence format.
-* `value` — the reference itself, typically a digest of the record.
+* `value` — the reference itself, typically a digest of the record: 1 to 512
+  visible ASCII characters (`0x21` to `0x7E`), with no spaces or control
+  characters.
 
 Authorization, capture and settlement are unchanged. A Platform that does not
 send `intent_reference`, and a Business that does not support this extension,
@@ -183,6 +185,9 @@ Platforms **SHOULD**:
 * Use a scheme whose `value` is a digest, so the reference reveals nothing about
   the authorization record.
 
+A scheme that needs characters outside visible ASCII encodes them, for example
+as hexadecimal or base64url.
+
 ## Business responsibilities
 
 Businesses **MUST**:
@@ -193,6 +198,8 @@ Businesses **MUST**:
 * Carry the `intent_reference` in effect at completion onto the Order, and not
   change it for the life of the Order.
 * Accept a reference whose scheme they do not recognize.
+* Reject a request whose `intent_reference.value` is not 1 to 512 visible ASCII
+  characters, as a whole, rather than accept the request without the reference.
 
 Businesses **SHOULD**:
 
@@ -202,6 +209,14 @@ Businesses **SHOULD**:
 Businesses **MAY**:
 
 * Include the reference in dispute evidence.
+
+## Reading a reference
+
+`value` is opaque data. People and software that read a reference, including in
+order records, payment metadata and dispute evidence, **MUST** compare or check
+it and **MUST NOT** treat it as text to interpret or follow. The pattern on
+`value` keeps out spaces and control characters; it cannot keep out words
+written without spaces, so this rule applies to every value.
 
 ## Out of scope
 
