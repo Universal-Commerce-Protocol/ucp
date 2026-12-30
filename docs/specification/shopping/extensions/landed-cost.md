@@ -38,12 +38,13 @@ whether duties are already included, so this proposal also follows the
 catalog price can carry a `price_treatment` entry of type `duties` so
 the price is self-describing before checkout begins. At checkout, the
 extension then reports duties as a well-known `duties` entry in
-`totals[]`, separate from `tax` and `fee`, and the entry itself declares
-the terms behind the amount: whether they are `ddp` or `ddu`, whether
-the duties are `included`, `estimated`, or `due_on_delivery`, and
-whether the amount is guaranteed. There is no separate object to keep in
-sync with the totals, because the meaning travels with the price line it
-describes.
+`totals[]`, separate from `tax` and `fee`, and the entry declares the
+terms behind the amount in a `price_treatment` sub-object: whether they
+are `ddp` or `ddu`, whether the duties are `included`, `estimated`, or
+`due_on_delivery`, and whether the amount is guaranteed. The sub-object
+carries no `type` of its own, because the row's type is already
+`duties`, and there is no separate block to keep in sync with the
+totals, because the meaning travels with the price line it describes.
 
 **Dependencies:**
 
@@ -80,8 +81,11 @@ capability extends both checkout and order:
 ## Schema
 
 When this capability is active, a `duties` entry in checkout or order
-`totals[]` carries three extra fields, `terms`, `status`, and
-`guaranteed`, alongside its `type` and `amount`. The fields are
+`totals[]` carries a `price_treatment` sub-object with `terms`,
+`status`, and `guaranteed`, alongside its `type` and `amount`. Unlike
+the catalog `price_treatment` array, whose entries name their charge in
+`type`, this sub-object has no `type` inside it, because the row itself
+already says `duties`. The fields are
 response-only, which means the business declares the terms and the
 platform does not submit them. A duties entry SHOULD be present when the
 order crosses a customs border or duties may apply, and it MAY be
@@ -145,7 +149,11 @@ entry carries its terms with it:
   "totals": [
     { "type": "subtotal", "amount": 10000 },
     { "type": "fulfillment", "amount": 1500 },
-    { "type": "duties", "amount": 1250, "terms": "ddp", "status": "included", "guaranteed": true },
+    {
+      "type": "duties",
+      "amount": 1250,
+      "price_treatment": { "terms": "ddp", "status": "included", "guaranteed": true }
+    },
     { "type": "tax", "amount": 2000 },
     { "type": "total", "amount": 14750 }
   ]
@@ -168,9 +176,7 @@ checkout:
       "type": "duties",
       "amount": 1250,
       "display_text": "Estimated duties due on delivery (not included)",
-      "terms": "ddu",
-      "status": "estimated",
-      "guaranteed": false
+      "price_treatment": { "terms": "ddu", "status": "estimated", "guaranteed": false }
     }
   ]
 }
@@ -178,25 +184,25 @@ checkout:
 
 ## Rules
 
-Under DDP terms (`terms: "ddp"`), duties are included in the total, so
-`status` MUST be `included`, the duties amount MUST count toward the
+Under DDP terms (`price_treatment.terms: "ddp"`), duties are included in the total, so
+`price_treatment.status` MUST be `included`, the duties amount MUST count toward the
 `total` entry like any other additive entry, and the buyer MUST NOT be
-charged duties on delivery. If `guaranteed` is true, the buyer also
+charged duties on delivery. If `price_treatment.guaranteed` is true, the buyer also
 MUST NOT be charged more for duties than the amount already included,
 even if the duty assessed later turns out to be higher.
 
-Under DDU terms (`terms: "ddu"`), duties are not included in the total
+Under DDU terms (`price_treatment.terms: "ddu"`), duties are not included in the total
 and MUST NOT be part of the amount charged. Where it can, the business
 SHOULD report the estimate as the duties entry `amount` with
-`status: "estimated"`; where the amount is unknown at checkout, it MUST
-use `status: "due_on_delivery"` with `amount: 0`, where the zero means
+`price_treatment.status: "estimated"`; where the amount is unknown at checkout, it MUST
+use `price_treatment.status: "due_on_delivery"` with `amount: 0`, where the zero means
 the amount is unknown and not that nothing is owed. Either way,
 platforms MUST warn the buyer before completion that duties may be
 collected on delivery.
 
 An estimated or due-on-delivery duties entry is informational only, and
 this is the one exception to the totals verification sum: platforms MUST
-exclude a duties entry whose `status` is not `included` from the sum
+exclude a duties entry whose `price_treatment.status` is not `included` from the sum
 they check against the `total` entry, and the amount MUST NOT be
 included in `total` or in the amount authorized or captured. In other
 words, verification sums every non-`total` entry except a
