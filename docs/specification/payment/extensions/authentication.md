@@ -33,9 +33,10 @@ The extension is named:
 dev.ucp.common.payment.authentication
 ```
 
-It extends `dev.ucp.shopping.checkout`. Negotiating this extension activates the
-complete contract for both Action types. A Business **MUST NOT** emit either type
-unless this extension is active for the Checkout.
+It extends `dev.ucp.shopping.checkout`, `dev.ucp.lodging.booking`, and
+`dev.ucp.food.checkout`. Negotiating this extension activates the complete
+contract for both Action types. A Business **MUST NOT** emit either type unless
+this extension is active for the session.
 
 The extension standardizes only the Platform-facing interaction. It does not
 re-specify EMV 3DS, carry EMV 3DS messages, report authentication outcomes, or
@@ -56,7 +57,11 @@ Businesses and Platforms advertise this extension in their profiles:
       "dev.ucp.common.payment.authentication": [
         {
           "version": "{{ ucp_version }}",
-          "extends": "dev.ucp.shopping.checkout",
+          "extends": [
+            "dev.ucp.shopping.checkout",
+            "dev.ucp.lodging.booking",
+            "dev.ucp.food.checkout"
+          ],
           "spec": "https://ucp.dev/{{ ucp_version }}/specification/payment/extensions/authentication",
           "schema": "https://ucp.dev/{{ ucp_version }}/schemas/common/payment_authentication.json"
         }
@@ -78,8 +83,10 @@ context established by the payment attempt, and Platform policy.
 
 ## Runtime Shape
 
-Actions are keyed by type in the Checkout response. For example, a device data
-collection step can be followed by a challenge in a later response:
+Actions are keyed by type in the extended capability response
+(`dev.ucp.shopping.checkout`, `dev.ucp.lodging.booking`, or
+`dev.ucp.food.checkout`). For example, a device data collection step can be
+followed by a challenge in a later response:
 
 <!-- ucp:example schema=common/payment_authentication def=dev.ucp.shopping.checkout op=read -->
 ```json
