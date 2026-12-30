@@ -228,6 +228,11 @@ it and **MUST NOT** treat it as text to interpret or follow. The pattern on
 `value` keeps out spaces and control characters; it cannot keep out words
 written without spaces, so this rule applies to every value.
 
+A matching value identifies the record the Order points to. Before relying on
+that record, a reader **MUST** verify it under its scheme's rules, including any
+signatures, since a record changed or signed by the wrong key can still carry a
+matching value.
+
 ## Out of scope
 
 This extension does not define any evidence format, how an authorization record
