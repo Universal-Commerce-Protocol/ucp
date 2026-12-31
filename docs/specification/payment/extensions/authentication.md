@@ -33,9 +33,11 @@ The extension is named:
 dev.ucp.common.payment.authentication
 ```
 
-It extends `dev.ucp.shopping.checkout`. Negotiating this extension activates the
-complete contract for both Action types. A Business **MUST NOT** emit either type
-unless this extension is active for the Checkout.
+It extends Shopping Checkout (`dev.ucp.shopping.checkout`), Lodging Booking
+(`dev.ucp.lodging.booking`), and Food Checkout (`dev.ucp.food.checkout`).
+Negotiating this extension activates the complete contract for both Action
+types. A Business **MUST NOT** emit either type unless this extension is active
+for the Checkout.
 
 The extension standardizes only the Platform-facing interaction. It does not
 re-specify EMV 3DS, carry EMV 3DS messages, report authentication outcomes, or
@@ -56,7 +58,11 @@ Businesses and Platforms advertise this extension in their profiles:
       "dev.ucp.common.payment.authentication": [
         {
           "version": "{{ ucp_version }}",
-          "extends": "dev.ucp.shopping.checkout",
+          "extends": [
+            "dev.ucp.shopping.checkout",
+            "dev.ucp.lodging.booking",
+            "dev.ucp.food.checkout"
+          ],
           "spec": "https://ucp.dev/{{ ucp_version }}/specification/payment/extensions/authentication",
           "schema": "https://ucp.dev/{{ ucp_version }}/schemas/common/payment_authentication.json"
         }
@@ -91,7 +97,11 @@ collection step can be followed by a challenge in a later response:
       "dev.ucp.common.payment.authentication": [
         {
           "version": "{{ ucp_version }}",
-          "extends": "dev.ucp.shopping.checkout"
+          "extends": [
+            "dev.ucp.shopping.checkout",
+            "dev.ucp.lodging.booking",
+            "dev.ucp.food.checkout"
+          ]
         }
       ]
     },

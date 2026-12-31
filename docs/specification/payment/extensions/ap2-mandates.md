@@ -19,9 +19,10 @@
 ## Overview
 
 The AP2 Mandates extension enables the secure exchange of user intents and
-authorizations using **Verifiable Digital Credentials**. It extends the
-standard Shopping Service Checkout capability to support the
-**[AP2 Protocol](https://ap2-protocol.org/){ target="_blank" }**.
+authorizations using **Verifiable Digital Credentials**. It extends Shopping
+Checkout (`dev.ucp.shopping.checkout`), Lodging Booking
+(`dev.ucp.lodging.booking`), and Food Checkout (`dev.ucp.food.checkout`) to
+support the **[AP2 Protocol](https://ap2-protocol.org/){ target="_blank" }**.
 
 When this capability is negotiated and active, it transforms a standard
 checkout session into a cryptographically bound agreement:
@@ -84,7 +85,11 @@ Businesses declare support by adding `dev.ucp.common.payment.ap2_mandate` to the
           "version": "{{ ucp_version }}",
           "spec": "https://ucp.dev/{{ ucp_version }}/specification/payment/extensions/ap2-mandates",
           "schema": "https://ucp.dev/{{ ucp_version }}/schemas/common/payment_ap2_mandate.json",
-          "extends": "dev.ucp.shopping.checkout",
+          "extends": [
+            "dev.ucp.shopping.checkout",
+            "dev.ucp.lodging.booking",
+            "dev.ucp.food.checkout"
+          ],
           "config": {
             "vp_formats_supported": {
               "dc+sd-jwt": { }

@@ -31,8 +31,11 @@
 ## Overview
 
 The Split Payments extension lets buyers pay with more than one payment
-instrument in a single checkout. Businesses declare the instrument
-combinations they support in `allowed_combinations`.
+instrument in a single checkout. It extends Shopping Checkout
+(`dev.ucp.shopping.checkout`), Lodging Booking (`dev.ucp.lodging.booking`),
+and Food Checkout (`dev.ucp.food.checkout`); the examples in this document
+use Shopping Checkout. Businesses declare the instrument combinations they
+support in `allowed_combinations`.
 
 Each instrument is submitted in one of two modes:
 
@@ -140,7 +143,9 @@ gift cards alone, and (c) two credit cards:
         "spec": "https://ucp.dev/{{ ucp_version }}/specification/payment/extensions/split-payments",
         "schema": "https://ucp.dev/{{ ucp_version }}/schemas/common/payment_split_payments.json",
         "extends": [
-          "dev.ucp.shopping.checkout"
+          "dev.ucp.shopping.checkout",
+          "dev.ucp.lodging.booking",
+          "dev.ucp.food.checkout"
         ],
         "config": {
           "allowed_combinations": [
