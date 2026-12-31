@@ -116,8 +116,9 @@ key in the top-level `keys` array in their profile.
 3. If `dev.ucp.common.payment.ap2_mandate` is present in the intersection:
     * The business **MUST** include `ap2.merchant_authorization` in all
         checkout responses.
-    * The business **MUST NOT** accept a `complete_checkout` request that
-        lacks `ap2.checkout_mandate`.
+    * The business **MUST NOT** accept a completion request
+        (`complete_checkout`, or `complete_booking` for Lodging) that lacks
+        `ap2.checkout_mandate`.
     * The platform **MUST** verify the business's signature before presenting
         the checkout to the user.
 
@@ -370,7 +371,7 @@ private key associated with their payment credential.
 The business trusts the Credential Issuer (Bank) and verifies the user's Key
 Binding (+kb) signature.
 
-### Step 3: Submission (`complete_checkout`)
+### Step 3: Submission (`complete_checkout` or `complete_booking`)
 
 Once the mandates are generated, the platform submits them in the completion
 request:

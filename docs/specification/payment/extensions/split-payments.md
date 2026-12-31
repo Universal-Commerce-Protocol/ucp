@@ -491,6 +491,10 @@ and charged the credit card for the remaining $40.
     { "type": "total", "amount": 4200 }
   ],
   "links": [],
+  "order": {
+    "id": "ord_food_456",
+    "tracking_url": "https://food.example.com/orders/ord_food_456"
+  },
   "payment": {
     "instruments": [
       {
@@ -653,7 +657,7 @@ cards in an `immediate` group, exactly one card.
 
 **Inbound:**
 
-<!-- ucp:example schema=shopping/checkout op=complete direction=request extract=$.payment target=$.payment -->
+<!-- ucp:example schema=lodging/booking op=complete direction=request extract=$.payment target=$.payment -->
 ```json
 {
   "payment": {
@@ -676,9 +680,9 @@ cards in an `immediate` group, exactly one card.
 }
 ```
 
-**Outbound (completed checkout):**
+**Outbound (completed booking):**
 
-<!-- ucp:example schema=shopping/checkout extract=$.payment target=$.payment -->
+<!-- ucp:example schema=lodging/booking extract=$.payment target=$.payment -->
 ```json
 {
   "payment": {

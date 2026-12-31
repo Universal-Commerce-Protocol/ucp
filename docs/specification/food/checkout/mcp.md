@@ -162,6 +162,8 @@ prices them and asks for a fulfillment method.
         * `dev.ucp.food.fulfillment`: [Fulfillment](../extensions/fulfillment.md)
         * `dev.ucp.food.tip`: [Tip](../extensions/tip.md)
         * `dev.ucp.common.payment.ap2_mandate`: [AP2 Mandates](../../payment/extensions/ap2-mandates.md)
+        * `dev.ucp.common.payment.split_payments`: [Split Payments](../../payment/extensions/split-payments.md)
+        * `dev.ucp.common.payment.authentication`: [Payment Authentication](../../payment/extensions/authentication.md)
 
 #### Output Schema
 
@@ -422,6 +424,8 @@ Message.
         * `dev.ucp.food.fulfillment`: [Fulfillment](../extensions/fulfillment.md)
         * `dev.ucp.food.tip`: [Tip](../extensions/tip.md)
         * `dev.ucp.common.payment.ap2_mandate`: [AP2 Mandates](../../payment/extensions/ap2-mandates.md)
+        * `dev.ucp.common.payment.split_payments`: [Split Payments](../../payment/extensions/split-payments.md)
+        * `dev.ucp.common.payment.authentication`: [Payment Authentication](../../payment/extensions/authentication.md)
 
 #### Output Schema
 
@@ -651,6 +655,8 @@ returns the order confirmation.
     Contains `payment` and optional `signals`.
     * Extensions (Optional):
         * `dev.ucp.common.payment.ap2_mandate`: [AP2 Mandates](../../payment/extensions/ap2-mandates.md)
+        * `dev.ucp.common.payment.split_payments`: [Split Payments](../../payment/extensions/split-payments.md)
+        * `dev.ucp.common.payment.authentication`: [Payment Authentication](../../payment/extensions/authentication.md)
 
 #### Output Schema
 
