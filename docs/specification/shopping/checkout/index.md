@@ -440,7 +440,7 @@ following operation contract applies:
 
 | Operation | Contract |
 | :-------- | :------- |
-| Get Checkout | The Platform **MAY** invoke Get Checkout; the Business's response is authoritative. The Platform **MAY** repeat Get Checkout with bounded backoff set by the Action contract or Platform policy, and **MUST** stop polling at `expires_at`. After that, it **MAY** still send a single Get Checkout request when it needs the outcome, for example when the Buyer asks. |
+| Get Checkout | The Platform **MAY** invoke Get Checkout; the Business's response is authoritative. The Platform **MAY** repeat Get Checkout with bounded backoff set by the Action contract or Platform policy, and **MUST** stop polling at `expires_at`. After that, it **MAY** still send individual Get Checkout requests when it needs the outcome, for example each time the Buyer asks, but **MUST NOT** resume polling. |
 | Update Checkout | The Platform **MUST NOT** start a new Update Checkout operation. Duplicate requests remain subject to [Replay Protection](../../signatures.md#replay-protection). If the Business receives a new Update Checkout request, it **MUST** leave the Checkout unchanged and return the current Checkout with a recoverable error Message. |
 | Complete Checkout | The Platform **MUST NOT** start a new Complete Checkout operation during `complete_in_progress`. See [Complete Checkout](#complete-checkout) for the narrow lost-response recovery retry. |
 | Cancel Checkout | The Platform **MUST** follow the fallback, handoff, and cancellation race rules below before attempting Cancel Checkout. |
@@ -1125,12 +1125,13 @@ The response is the checkout object:
 The Platform **MUST NOT** use Complete Checkout to poll or resume accepted
 processing. If the Platform does not receive a response to Complete Checkout, it
 **SHOULD** use Get Checkout with bounded backoff to obtain the current state and
-**MUST** stop polling at `expires_at`. After that, it **MAY** still send a
-single Get Checkout request when it needs the outcome, for example when the
-Buyer asks. Only if Get Checkout still does not establish whether the Business
-processed the original request, the Platform **MAY** submit the identical
-original Complete Checkout request again with the same idempotency key. The
-Platform **MUST NOT** use a new idempotency key for that retry.
+**MUST** stop polling at `expires_at`. After that, it **MAY** still send
+individual Get Checkout requests when it needs the outcome, for example each
+time the Buyer asks, but **MUST NOT** resume polling. Only if Get Checkout still
+does not establish whether the Business processed the original request, the
+Platform **MAY** submit the identical original Complete Checkout request again
+with the same idempotency key. The Platform **MUST NOT** use a new idempotency
+key for that retry.
 A genuinely new Complete Checkout operation after the Checkout returns to
 `ready_for_complete`
 **MUST** use a fresh idempotency key, even if the payload is unchanged.
@@ -1142,9 +1143,10 @@ handoff could still continue the Checkout.
 
 * If the response to Cancel Checkout is lost, the Platform **SHOULD** repeat the
     identical request with the same idempotency key.
-* If the Business refuses because a payment is pending or its outcome is
-    unknown, the Platform **SHOULD** follow it with Get Checkout. A new cancel
-    attempt **MUST** use a fresh idempotency key.
+* If the Business refuses, the Platform **SHOULD** follow it with Get Checkout.
+    If that reports `completed`, the order was placed. If a payment is pending
+    or its outcome is unknown, the Platform **MAY** try to cancel again later. A
+    new cancel attempt **MUST** use a fresh idempotency key.
 * If the last Get Checkout before `expires_at` still reports
     `complete_in_progress`, expiry alone does not tell the Platform whether the
     order was placed.
