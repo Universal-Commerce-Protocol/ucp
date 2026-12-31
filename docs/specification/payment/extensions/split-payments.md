@@ -31,8 +31,10 @@
 ## Overview
 
 The Split Payments extension lets buyers pay with more than one payment
-instrument in a single checkout. Businesses declare the instrument
-combinations they support in `allowed_combinations`.
+instrument in a single checkout or booking. It extends
+`dev.ucp.shopping.checkout`, `dev.ucp.lodging.booking`, and
+`dev.ucp.food.checkout`. Businesses declare the instrument combinations they
+support in `allowed_combinations`.
 
 Each instrument is submitted in one of two modes:
 
@@ -140,7 +142,9 @@ gift cards alone, and (c) two credit cards:
         "spec": "https://ucp.dev/{{ ucp_version }}/specification/payment/extensions/split-payments",
         "schema": "https://ucp.dev/{{ ucp_version }}/schemas/common/payment_split_payments.json",
         "extends": [
-          "dev.ucp.shopping.checkout"
+          "dev.ucp.shopping.checkout",
+          "dev.ucp.lodging.booking",
+          "dev.ucp.food.checkout"
         ],
         "config": {
           "allowed_combinations": [
@@ -187,14 +191,14 @@ platform MUST re-read them on every response.
 A deposit-and-balance stay, for example, resolves to "up to two gift cards
 toward today's deposit, and exactly one card":
 
-<!-- ucp:example schema=shopping/checkout extract=$.ucp target=$.ucp -->
+<!-- ucp:example schema=lodging/booking extract=$.ucp target=$.ucp -->
 ```json
 {
   "ucp": {
     "version": "{{ ucp_version }}",
     "status": "success",
     "capabilities": {
-      "dev.ucp.shopping.checkout": [{ "version": "{{ ucp_version }}" }],
+      "dev.ucp.lodging.booking": [{ "version": "{{ ucp_version }}" }],
       "dev.ucp.common.payment.split_payments": [
         {
           "version": "{{ ucp_version }}",
@@ -407,6 +411,112 @@ Neither instrument includes `amount` — the business determines both.
 The business queried the gift card's balance ($10), charged it in full,
 and charged the credit card for the remaining $40.
 
+### Restaurant Gift Card + Credit Card (Food Checkout)
+
+> "Apply my $15 restaurant gift card and put the rest of the $42 dinner order on my card."
+
+**Inbound (`dev.ucp.food.checkout` complete request):**
+
+<!-- ucp:example schema=common/payment_split_payments def=dev.ucp.food.checkout op=complete direction=request extract=$.payment target=$.payment -->
+```json
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_gc_food_1",
+        "handler_id": "example_handler_1",
+        "type": "gift_card",
+        "credential": { "type": "gift_card", "token": "gc_cafe_789" }
+      },
+      {
+        "id": "pi_card_food_1",
+        "handler_id": "example_handler_1",
+        "type": "card",
+        "credential": { "type": "card", "token": "tok_visa_xxxx" }
+      }
+    ]
+  }
+}
+```
+
+**Outbound (`dev.ucp.food.checkout` completed response, $42 order):**
+
+<!-- ucp:example schema=common/payment_split_payments def=dev.ucp.food.checkout op=read -->
+```json
+{
+  "ucp": {
+    "version": "{{ ucp_version }}",
+    "status": "success",
+    "capabilities": {
+      "dev.ucp.food.checkout": [{ "version": "{{ ucp_version }}" }],
+      "dev.ucp.common.payment.split_payments": [{ "version": "{{ ucp_version }}" }]
+    },
+    "payment_handlers": {
+      "com.example.payments": [
+        { "id": "example_handler_1", "version": "{{ ucp_version }}" }
+      ]
+    }
+  },
+  "id": "chk_food_123",
+  "status": "completed",
+  "currency": "USD",
+  "food_establishment": {
+    "id": "est_cafe_1",
+    "name": "Neighborhood Cafe",
+    "address": {
+      "street_address": "100 Main St",
+      "address_locality": "Austin",
+      "address_region": "TX",
+      "address_country": "US",
+      "postal_code": "78701"
+    }
+  },
+  "line_items": [
+    {
+      "id": "li_dinner_1",
+      "dish": {
+        "id": "dish_salmon",
+        "title": "Grilled Salmon",
+        "price": 4200
+      },
+      "quantity": 1,
+      "totals": [
+        { "type": "subtotal", "amount": 4200 },
+        { "type": "total", "amount": 4200 }
+      ]
+    }
+  ],
+  "totals": [
+    { "type": "subtotal", "amount": 4200 },
+    { "type": "total", "amount": 4200 }
+  ],
+  "links": [],
+  "order": {
+    "id": "ord_food_456",
+    "tracking_url": "https://food.example.com/orders/ord_food_456"
+  },
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_gc_food_1",
+        "handler_id": "example_handler_1",
+        "type": "gift_card",
+        "amount": 1500
+      },
+      {
+        "id": "pi_card_food_1",
+        "handler_id": "example_handler_1",
+        "type": "card",
+        "amount": 2700
+      }
+    ]
+  }
+}
+```
+
+The restaurant queried the gift card balance ($15), redeemed it in full, and
+charged the remaining $27 to the credit card.
+
 ### Loyalty Points + Credit Card
 
 > "Use 500 of my 2000 loyalty points ($5 equivalent), credit card for the rest."
@@ -547,7 +657,7 @@ cards in an `immediate` group, exactly one card.
 
 **Inbound:**
 
-<!-- ucp:example schema=shopping/checkout op=complete direction=request extract=$.payment target=$.payment -->
+<!-- ucp:example schema=lodging/booking op=complete direction=request extract=$.payment target=$.payment -->
 ```json
 {
   "payment": {
@@ -570,9 +680,9 @@ cards in an `immediate` group, exactly one card.
 }
 ```
 
-**Outbound (completed checkout):**
+**Outbound (completed booking):**
 
-<!-- ucp:example schema=shopping/checkout extract=$.payment target=$.payment -->
+<!-- ucp:example schema=lodging/booking extract=$.payment target=$.payment -->
 ```json
 {
   "payment": {

@@ -19,8 +19,9 @@
 ## Overview
 
 The AP2 Mandates extension enables the secure exchange of user intents and
-authorizations using **Verifiable Digital Credentials**. It extends the
-standard Shopping Service Checkout capability to support the
+authorizations using **Verifiable Digital Credentials**. It extends
+`dev.ucp.shopping.checkout`, `dev.ucp.lodging.booking`, and
+`dev.ucp.food.checkout` to support the
 **[AP2 Protocol](https://ap2-protocol.org/){ target="_blank" }**.
 
 When this capability is negotiated and active, it transforms a standard
@@ -62,6 +63,10 @@ and the platform.
 
 Businesses declare support by adding `dev.ucp.common.payment.ap2_mandate` to their
 `capabilities` list in `/.well-known/ucp`.
+
+Businesses set `extends` to the parent capability (or array of capabilities)
+they support: `dev.ucp.shopping.checkout`, `dev.ucp.lodging.booking`, and/or
+`dev.ucp.food.checkout`.
 
 **Business Profile Example:**
 
@@ -111,8 +116,9 @@ key in the top-level `keys` array in their profile.
 3. If `dev.ucp.common.payment.ap2_mandate` is present in the intersection:
     * The business **MUST** include `ap2.merchant_authorization` in all
         checkout responses.
-    * The business **MUST NOT** accept a `complete_checkout` request that
-        lacks `ap2.checkout_mandate`.
+    * The business **MUST NOT** accept a completion request
+        (`complete_checkout`, or `complete_booking` for Lodging) that lacks
+        `ap2.checkout_mandate`.
     * The platform **MUST** verify the business's signature before presenting
         the checkout to the user.
 
@@ -277,6 +283,9 @@ a completion request without mandates **MUST** result in a session failure.
 The platform initiates the session. The business returns the `Checkout` object
 with `ap2.merchant_authorization` embedded in the response body.
 
+The `ap2` field shape is identical across `dev.ucp.shopping.checkout`,
+`dev.ucp.lodging.booking`, and `dev.ucp.food.checkout`:
+
 {{ extension_schema_fields('payment_ap2_mandate.json#/$defs/dev.ucp.shopping.checkout', 'payment/extensions/ap2-mandates') }}
 
 **Example Response:**
@@ -362,7 +371,7 @@ private key associated with their payment credential.
 The business trusts the Credential Issuer (Bank) and verifies the user's Key
 Binding (+kb) signature.
 
-### Step 3: Submission (`complete_checkout`)
+### Step 3: Submission (`complete_checkout` or `complete_booking`)
 
 Once the mandates are generated, the platform submits them in the completion
 request:
