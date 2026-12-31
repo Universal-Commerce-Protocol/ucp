@@ -722,7 +722,7 @@ before shipment:
       "description": { "plain": "Reserve your sofa with a deposit." },
       "schedules": [
         {
-          "id": "sched_first_night",
+          "id": "sched_deposit",
           "type": "immediate",
           "description": { "plain": "Due today when you order." },
           "amount": 30000
