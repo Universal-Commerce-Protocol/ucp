@@ -39,7 +39,7 @@
       "properties": {
         "accepted_term": {
           "$ref": "#/$defs/payment_term",
-          "description": "The payment term the Buyer accepted at checkout. Businesses MUST carry it forward so the Order states the amounts owed and when, and MUST ensure its schedule amounts sum to the Order total. The available terms are checkout state and are not projected."
+          "description": "The payment term the Buyer accepted at checkout. Businesses MUST carry it forward so the Order states the amounts owed and when, MUST ensure its schedule amounts sum to the Order total, and MUST preserve the schedule IDs of the selected term. The available terms are checkout state and are not projected."
         }
       }
     },
@@ -113,6 +113,41 @@
                 "create": "optional",
                 "update": "optional",
                 "complete": "required"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["status"],
+            "properties": {
+              "status": { "const": "completed" }
+            }
+          },
+          "then": {
+            "properties": {
+              "payment": {
+                "not": {
+                  "anyOf": [
+                    { "required": ["terms"] },
+                    { "required": ["selected_term_id"] }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["status"],
+            "properties": {
+              "status": { "not": { "const": "completed" } }
+            }
+          },
+          "then": {
+            "properties": {
+              "payment": {
+                "not": { "required": ["accepted_term"] }
               }
             }
           }

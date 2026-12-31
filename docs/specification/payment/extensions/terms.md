@@ -241,14 +241,18 @@ An obligation disclosed at checkout does not end at checkout: it records money
 still owed, not context. Where a disclosure governed the term the Buyer
 accepted, the Business **MUST** return that disclosure on the Order or completed
 Booking with its `path` set to `$.payment.accepted_term`, and **MUST** use the
-same target in the `applies_to` of any policy paired with it. A Business
+same target in the `applies_to` of any policy paired with it. A disclosure or
+policy that targeted a schedule of the selected term, such as
+`$.payment.terms[i].schedules[j]`, **MUST** instead target the schedule with the
+same `id` under `$.payment.accepted_term.schedules`. A Business
 **MUST NOT** return disclosures attached to terms the Buyer did not accept.
 
 `applies_to` and `path` resolve against the response they appear in, so a target
-that named the right node on the Checkout does not necessarily name it on the
-Order; an Order's line items, for instance, are current-state data whose
-positions need not match. A Business **MUST** ensure that every target it emits
-resolves to the intended node on the response that carries it.
+that named the right node on the Checkout or Booking does not necessarily name
+it on the Order or completed Booking; an Order's line items, for instance, are
+current-state data whose positions need not match. A Business **MUST** ensure
+that every target it emits resolves to the intended node on the response that
+carries it.
 
 ## Out of scope
 
@@ -333,6 +337,10 @@ if payment terms were offered, the Business **MUST** return
 preserved in `accepted_term` so any `schedule_id` read before completion
 continues to name the same schedule.
 
+A Business **MUST NOT** return `payment.accepted_term` while the Booking's
+`status` is anything other than `completed`, and **MUST NOT** return `terms`
+or `selected_term_id` once the Booking is `completed`.
+
 Like `order_payment.accepted_term`, `booking_payment.accepted_term` is optional
 in JSON Schema because a Business may omit payment terms entirely on a Booking
 that has no terms to offer.
@@ -360,7 +368,7 @@ The two terms have **different payable amounts**. Each term's schedules sum to
 what that term is payable at, and only the selected one is bound to the checkout
 total.
 
-**Checkout response fragment — the terms on offer.** The Buyer has not chosen
+**Booking response fragment: the terms on offer.** The Buyer has not chosen
 yet, so the Business defaults to paying now, and says so:
 
 <!-- ucp:example schema=common/payment_terms def=payment op=read direction=response -->
@@ -410,7 +418,7 @@ yet, so the Business defaults to paying now, and says so:
 The $50 the pay-now term saves is stated where the purchase is priced, as its
 own entry in `checkout.totals`:
 
-<!-- ucp:example schema=shopping/checkout target=$.totals -->
+<!-- ucp:example schema=lodging/booking target=$.totals -->
 ```json
 [
   { "type": "subtotal", "amount": 120000 },
@@ -428,15 +436,15 @@ own entry in `checkout.totals`:
 }
 ```
 
-**Checkout response — recomputed and authoritative:**
+**Booking response: recomputed and authoritative:**
 
-<!-- ucp:example schema=common/payment_terms def=dev.ucp.shopping.checkout op=update direction=response -->
+<!-- ucp:example schema=common/payment_terms def=dev.ucp.lodging.booking op=update direction=response -->
 ```json
 {
   "ucp": {
     "version": "{{ ucp_version }}",
     "capabilities": {
-      "dev.ucp.shopping.checkout": [{ "version": "{{ ucp_version }}" }],
+      "dev.ucp.lodging.booking": [{ "version": "{{ ucp_version }}" }],
       "dev.ucp.common.payment.terms": [{ "version": "{{ ucp_version }}" }]
     },
     "payment_handlers": {
@@ -449,10 +457,38 @@ own entry in `checkout.totals`:
       ]
     }
   },
-  "id": "checkout_123",
+  "id": "bks_7c1",
   "status": "incomplete",
   "currency": "USD",
-  "line_items": [],
+  "property": {
+    "id": "pp_grand_hotel",
+    "name": "Grand Hotel"
+  },
+  "stays": [
+    {
+      "id": "stay_king_3n",
+      "accommodation_type": {
+        "id": "at_deluxe_king",
+        "title": "Deluxe King"
+      },
+      "rate_plan": {
+        "id": "rp_flex",
+        "title": "Flexible Rate"
+      },
+      "occupancy": {
+        "adults": 2,
+        "total": 2
+      },
+      "stay_dates": {
+        "start_date": "2026-09-01",
+        "end_date": "2026-09-04"
+      },
+      "totals": [
+        { "type": "subtotal", "amount": 120000 },
+        { "type": "total", "amount": 120000 }
+      ]
+    }
+  ],
   "links": [
     { "type": "terms_of_service", "url": "https://example.com/tos" }
   ],
@@ -503,7 +539,7 @@ own entry in `checkout.totals`:
 }
 ```
 
-Because the pay-now discount no longer applies, `checkout.totals` reports
+Because the pay-now discount no longer applies, `totals` reports
 $1,200 — the sum of the selected term's two schedules — and the `discount` entry
 that carried the $50 saving is gone. Had the Buyer selected `pt_pay_now`, the
 checkout total would be $1,150, composed with that entry. The terms are
@@ -513,7 +549,7 @@ term.
 
 The deposit terms live in a policy that targets the term they apply to:
 
-<!-- ucp:example schema=shopping/checkout target=$.policies -->
+<!-- ucp:example schema=lodging/booking target=$.policies -->
 ```json
 [
   {
@@ -528,7 +564,7 @@ The deposit terms live in a policy that targets the term they apply to:
 
 **Complete request — completing under fully deferred payment terms:**
 
-When completing a checkout with a selected payment term that requires no upfront
+When completing a booking with a selected payment term that requires no upfront
 payment capture or payment instruments, `selected_term_id` is omitted and the
 Platform sends an empty `payment` object:
 
@@ -640,9 +676,9 @@ omitted, the schedule `id`s preserved, and the deposit policy re-targeted to
 }
 ```
 
-For Shopping Checkouts, the accepted term travels onto the resulting Order in
-the same `payment.accepted_term` structure, and the deposit disclosure moves
-with the term it governs:
+A Shopping Checkout works the same way, except that the accepted term travels
+onto the resulting Order. A retail Order paid as a deposit now and the balance
+before shipment:
 
 <!-- ucp:example schema=common/payment_terms def=dev.ucp.shopping.order op=read direction=response -->
 ```json
@@ -656,14 +692,14 @@ with the term it governs:
   },
   "id": "order_9f2",
   "checkout_id": "checkout_7c1",
-  "permalink_url": "https://hotel.example.com/orders/9f2",
+  "permalink_url": "https://shop.example.com/orders/9f2",
   "currency": "USD",
   "line_items": [
     {
-      "id": "li_room",
+      "id": "li_sofa",
       "item": {
-        "id": "room_deluxe",
-        "title": "Deluxe King, 3 nights",
+        "id": "prod_linen_sofa",
+        "title": "Linen Sofa",
         "price": 120000
       },
       "quantity": { "original": 1, "total": 1, "fulfilled": 0 },
@@ -682,22 +718,22 @@ with the term it governs:
   "payment": {
     "accepted_term": {
       "id": "pt_deposit_balance",
-      "title": "First night now, balance at check-in",
-      "description": { "plain": "Hold your room with one night's rate." },
+      "title": "Deposit now, balance before shipment",
+      "description": { "plain": "Reserve your sofa with a deposit." },
       "schedules": [
         {
           "id": "sched_first_night",
           "type": "immediate",
-          "description": { "plain": "Due today when you book." },
+          "description": { "plain": "Due today when you order." },
           "amount": 30000
         },
         {
           "id": "sched_balance",
           "type": "deferred",
           "description": {
-            "plain": "Due at check-in on September 1, 2026 at 3:00 PM PDT."
+            "plain": "Due before shipment on October 1, 2026."
           },
-          "due_at": "2026-09-01T15:00:00-07:00",
+          "due_at": "2026-10-01T00:00:00Z",
           "amount": 90000
         }
       ]
@@ -708,7 +744,7 @@ with the term it governs:
       "type": "com.example.policy.deposit_forfeiture",
       "applies_to": ["$.payment.accepted_term"],
       "description": {
-        "plain": "The $300 deposit is non-refundable within 48 hours of arrival."
+        "plain": "The $300 deposit is non-refundable once production starts."
       }
     }
   ]
