@@ -440,7 +440,7 @@ following operation contract applies:
 
 | Operation | Contract |
 | :-------- | :------- |
-| Get Checkout | The Platform **MAY** invoke Get Checkout; the Business's response is authoritative. The Platform **MAY** repeat Get Checkout with bounded backoff set by the Action contract or Platform policy, and **MUST** stop repeated requests at `expires_at`. |
+| Get Checkout | The Platform **MAY** invoke Get Checkout; the Business's response is authoritative. The Platform **MAY** repeat Get Checkout with bounded backoff set by the Action contract or Platform policy, and **MUST** stop polling at `expires_at`. After that, it **MAY** still send individual Get Checkout requests when it needs the outcome, for example each time the Buyer asks, but **MUST NOT** resume polling. |
 | Update Checkout | The Platform **MUST NOT** start a new Update Checkout operation. Duplicate requests remain subject to [Replay Protection](../../signatures.md#replay-protection). If the Business receives a new Update Checkout request, it **MUST** leave the Checkout unchanged and return the current Checkout with a recoverable error Message. |
 | Complete Checkout | The Platform **MUST NOT** start a new Complete Checkout operation during `complete_in_progress`. See [Complete Checkout](#complete-checkout) for the narrow lost-response recovery retry. |
 | Cancel Checkout | The Platform **MUST** follow the fallback, handoff, and cancellation race rules below before attempting Cancel Checkout. |
@@ -470,7 +470,7 @@ Checkout within a timeout set by the Action contract or Platform policy before
 no fallback can continue the Checkout and `continue_url` is available, the
 Platform **SHOULD** use it to hand off the Checkout to the Buyer. The Platform
 **MUST NOT** attempt Cancel Checkout while either fallback or handoff can still
-continue the Checkout.
+continue the Checkout, unless the Buyer no longer wants the order.
 
 If neither fallback nor handoff can continue, the Platform **SHOULD** use Get
 Checkout to retrieve the latest state and attempt Cancel Checkout only if it
@@ -1068,9 +1068,12 @@ or that no other checkout-state inputs accompany `cart_id`.
 
 ### Get Checkout
 
-It provides the latest state of the checkout resource. After cancellation or
-completion it is up to the business on what to return (i.e this can be a long
-lived state or expire after a particular TTL - resulting in a 'not found'
+It provides the latest state of the checkout resource. Get Checkout **SHOULD**
+keep returning a Checkout that is still `complete_in_progress` after
+`expires_at`. After cancellation or completion, it **SHOULD** continue to report
+the final `status` for at least as long as the Business stores idempotency
+results. Beyond that it is up to the business on what to return (i.e this can be
+a long lived state or expire after a particular TTL - resulting in a 'not found'
 error). From the platform there is no specific enforcement for a TTL of the
 checkout.
 
@@ -1122,13 +1125,34 @@ The response is the checkout object:
 The Platform **MUST NOT** use Complete Checkout to poll or resume accepted
 processing. If the Platform does not receive a response to Complete Checkout, it
 **SHOULD** use Get Checkout with bounded backoff to obtain the current state and
-**MUST** stop at `expires_at`. Only if Get Checkout still does not establish
-whether the Business processed the original request, the Platform **MAY** submit
-the identical original Complete Checkout request again with the same idempotency
-key. The Platform **MUST NOT** use a new idempotency key for that retry.
+**MUST** stop polling at `expires_at`. After that, it **MAY** still send
+individual Get Checkout requests when it needs the outcome, for example each
+time the Buyer asks, but **MUST NOT** resume polling. Only if Get Checkout still
+does not establish whether the Business processed the original request, the
+Platform **MAY** submit the identical original Complete Checkout request again
+with the same idempotency key. The Platform **MUST NOT** use a new idempotency
+key for that retry.
 A genuinely new Complete Checkout operation after the Checkout returns to
 `ready_for_complete`
 **MUST** use a fresh idempotency key, even if the payload is unchanged.
+
+If the response to Complete Checkout is missing and the Buyer no longer wants
+the order, the Platform **MUST NOT** submit that request again and **SHOULD**
+use [Cancel Checkout](#cancel-checkout). This also applies while a fallback or a
+handoff could still continue the Checkout.
+
+* If the response to Cancel Checkout is lost, the Platform **SHOULD** repeat the
+    identical request with the same idempotency key.
+* If the Business refuses, the Platform **SHOULD** follow it with Get Checkout.
+    If that reports `completed`, the order was placed. If a payment is pending
+    or its outcome is unknown, the Platform **MAY** try to cancel again later. A
+    new cancel attempt **MUST** use a fresh idempotency key.
+* If the last Get Checkout before `expires_at` still reports
+    `complete_in_progress`, expiry alone does not tell the Platform whether the
+    order was placed.
+* The Platform **MUST NOT** tell the Buyer that the order was not placed unless
+    the Business has reported `status: canceled`. A "not found" response does
+    not establish that.
 
 At the time of order persistence, fields from `Checkout` **MAY** be used
 to construct the order representation (i.e. information like `line_items`,
