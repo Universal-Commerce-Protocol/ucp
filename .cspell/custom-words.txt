@@ -225,3 +225,5 @@ WebMCP
 DPoP
 dpop
 algs
+Incoterms
+omittable

@@ -95,6 +95,7 @@ nav:
           - Extensions:
               - Fulfillment: specification/shopping/extensions/fulfillment.md
               - Discounts: specification/shopping/extensions/discount.md
+              - Landed Cost: specification/shopping/extensions/landed-cost.md
               - Buyer Consent:
                   specification/shopping/extensions/buyer-consent.md
               - Return Policy:
@@ -607,6 +608,11 @@ plugins:
               discounts, allocation method stacking orders, rejected code
               message handling, and automatic or provisional eligibility
               promotions.
+          - specification/shopping/extensions/landed-cost.md: >-
+              Landed Cost Extension, declaring cross-border duties terms
+              (DDP/DDU), status, and guarantee on the duties totals entry
+              in checkout and order, with duties as a well-known totals
+              type.
           - specification/shopping/extensions/buyer-consent.md: >-
               Buyer Consent Extension, defining data schemas for transmitting
               buyer privacy choices (analytics, marketing, personalization) to

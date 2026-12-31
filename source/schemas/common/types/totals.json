@@ -39,7 +39,7 @@
       {
         "if": {
           "properties": {
-            "type": { "not": { "enum": ["subtotal", "items_discount", "discount", "fulfillment", "tax", "fee", "total"] } }
+            "type": { "not": { "enum": ["subtotal", "items_discount", "discount", "fulfillment", "tax", "duties", "fee", "total"] } }
           },
           "required": ["type"]
         },

@@ -1,0 +1,282 @@
+{
+    "$defs": {
+        "dev.ucp.shopping.checkout": {
+            "allOf": [
+                {
+                    "$ref": "checkout.json"
+                },
+                {
+                    "properties": {
+                        "totals": {
+                            "$ref": "#/$defs/totals_with_duties"
+                        }
+                    },
+                    "type": "object"
+                }
+            ],
+            "description": "Checkout extended with cross-border duties terms on the duties totals entry.",
+            "title": "Checkout with Landed Cost"
+        },
+        "dev.ucp.shopping.order": {
+            "allOf": [
+                {
+                    "$ref": "order.json"
+                },
+                {
+                    "properties": {
+                        "totals": {
+                            "$ref": "#/$defs/totals_with_duties"
+                        }
+                    },
+                    "type": "object"
+                }
+            ],
+            "description": "Order extended with the duties terms agreed at checkout, copied unchanged from the completed checkout totals.",
+            "title": "Order with Landed Cost"
+        },
+        "duties_total": {
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "price_treatment": {
+                                "properties": {
+                                    "terms": {
+                                        "const": "ddp"
+                                    }
+                                },
+                                "required": [
+                                    "terms"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "price_treatment"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "price_treatment": {
+                                "properties": {
+                                    "status": {
+                                        "const": "included"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "price_treatment": {
+                                "properties": {
+                                    "status": {
+                                        "const": "included"
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "price_treatment"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "price_treatment": {
+                                "properties": {
+                                    "terms": {
+                                        "const": "ddp"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "price_treatment": {
+                                "properties": {
+                                    "status": {
+                                        "const": "estimated"
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "price_treatment"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "price_treatment": {
+                                "properties": {
+                                    "guaranteed": {
+                                        "const": false
+                                    },
+                                    "terms": {
+                                        "not": {
+                                            "const": "ddp"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "price_treatment": {
+                                "properties": {
+                                    "status": {
+                                        "const": "due_on_delivery"
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "price_treatment"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "amount": {
+                                "const": 0
+                            },
+                            "price_treatment": {
+                                "properties": {
+                                    "guaranteed": {
+                                        "const": false
+                                    },
+                                    "terms": {
+                                        "not": {
+                                            "const": "ddp"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "description": "A duties entry in totals[], carrying the cross-border duties terms in a price_treatment sub-object with the amount. Present only when the order crosses a customs border or duties may apply. When price_treatment.status is not 'included', the amount is informational only: it MUST NOT count toward the total entry, the totals verification sum, or the amount authorized or captured.",
+            "properties": {
+                "amount": {
+                    "$ref": "../common/types/amount.json",
+                    "description": "Duties amount in ISO 4217 minor units of the checkout or order currency. When price_treatment.status is 'included', this is charged and counts toward the total. When 'estimated', this is the estimate shown to the buyer and MUST NOT be included in the total or the amount charged. When 'due_on_delivery', the amount is unknown at checkout and this MUST be 0, which means unknown rather than nothing owed.",
+                    "ucp_request": "omit"
+                },
+                "display_text": {
+                    "description": "Text to display against the amount. For a duties entry whose price_treatment.status is not 'included', this MUST state that the amount is not included in the total, and the entry MUST appear after the total entry.",
+                    "type": "string",
+                    "ucp_request": "omit"
+                },
+                "price_treatment": {
+                    "description": "How the duties amount should be treated. The row's type is already 'duties', so this sub-object carries no type of its own; it groups the terms behind the amount on the price line it describes. This is distinct from the catalog price_treatment array, whose entries name their charge in type because a catalog price answers for tax and duties at once.",
+                    "properties": {
+                        "guaranteed": {
+                            "description": "True if the business guarantees the duties amount: the buyer will not be charged more for duties than the amount included in the total. False if the amount is an estimate that may change.",
+                            "type": "boolean",
+                            "ucp_request": "omit"
+                        },
+                        "status": {
+                            "description": "How duties are treated in totals. Well-known values: `included` (duties are part of the total), `estimated` (a duties estimate is shown separately and is not part of the amount charged), `due_on_delivery` (duties are unknown at checkout and will be collected on delivery). Businesses MAY use additional values; platforms MUST treat an unrecognized value as not included in the total.",
+                            "examples": [
+                                "included",
+                                "estimated",
+                                "due_on_delivery"
+                            ],
+                            "type": "string",
+                            "ucp_request": "omit"
+                        },
+                        "terms": {
+                            "description": "Delivery terms for duties. Well-known values: `ddp` (delivered duty paid: duties are included in the checkout total and the buyer owes nothing on delivery), `ddu` (delivered duty unpaid: duties are not included and may be collected from the buyer on delivery). Businesses MAY use additional values, for example `dap`, the Incoterms successor to DDU. Platforms MUST NOT treat an unrecognized value as duties included; `status` governs whether duties are part of the total.",
+                            "examples": [
+                                "ddp",
+                                "ddu"
+                            ],
+                            "type": "string",
+                            "ucp_request": "omit"
+                        }
+                    },
+                    "required": [
+                        "terms",
+                        "status",
+                        "guaranteed"
+                    ],
+                    "title": "Duties Price Treatment",
+                    "type": "object",
+                    "ucp_request": "omit"
+                },
+                "type": {
+                    "const": "duties",
+                    "description": "Cost category. The duties entry is separate from tax and fee so its meaning is not hidden.",
+                    "type": "string",
+                    "ucp_request": "omit"
+                }
+            },
+            "required": [
+                "type",
+                "amount",
+                "price_treatment"
+            ],
+            "title": "Duties Totals Entry",
+            "type": "object"
+        },
+        "totals_with_duties": {
+            "allOf": [
+                {
+                    "contains": {
+                        "properties": {
+                            "type": {
+                                "const": "duties"
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ]
+                    },
+                    "maxContains": 1,
+                    "minContains": 0
+                }
+            ],
+            "description": "Checkout or order totals. At most one duties entry, so the duties terms for an order are never stated twice or in conflict.",
+            "items": {
+                "allOf": [
+                    {
+                        "if": {
+                            "properties": {
+                                "type": {
+                                    "const": "duties"
+                                }
+                            },
+                            "required": [
+                                "type"
+                            ]
+                        },
+                        "then": {
+                            "$ref": "#/$defs/duties_total"
+                        }
+                    }
+                ]
+            },
+            "type": "array"
+        }
+    },
+    "$id": "https://ucp.dev/schemas/shopping/landed_cost.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Extends Checkout and Order so the duties entry in totals[] declares the cross-border duties terms: whether import duties are included in the total, estimated, or due on delivery. Declaration only; customs filing is out of scope.",
+    "name": "dev.ucp.shopping.landed_cost",
+    "title": "Landed Cost Extension"
+}

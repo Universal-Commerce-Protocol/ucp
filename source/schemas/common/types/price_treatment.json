@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucp.dev/schemas/common/types/price_treatment.json",
+  "title": "Price Treatment",
+  "description": "One treatment statement about a price amount: what kind of charge it concerns and whether that charge is already included. A price carries these as an array so tax and duties can be stated together, one entry per type.",
+  "type": "object",
+  "required": [
+    "type",
+    "inclusion"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "What kind of charge this entry concerns. Well-known values: `tax` (tax such as VAT or GST, following #691), `duties` (import duties). Platforms MUST ignore an entry whose type they do not recognize.",
+      "examples": [
+        "tax",
+        "duties"
+      ]
+    },
+    "inclusion": {
+      "type": "string",
+      "description": "Whether the amount includes the charge named by `type`, as resolved for the market. Well-known values: `included` (the charge is part of the amount), `excluded` (the charge is added downstream or may be due on delivery), `not_applicable` (the charge does not apply to this amount). Platforms MUST treat an unrecognized value as if the entry were absent.",
+      "examples": [
+        "included",
+        "excluded",
+        "not_applicable"
+      ]
+    }
+  }
+}

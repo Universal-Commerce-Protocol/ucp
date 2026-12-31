@@ -11,7 +11,7 @@
   "properties": {
     "type": {
       "type": "string",
-      "description": "Cost category. Well-known values: subtotal, items_discount, discount, fulfillment, tax, fee, total. Businesses MAY use additional values.",
+      "description": "Cost category. Well-known values: subtotal, items_discount, discount, fulfillment, tax, duties, fee, total. Businesses MAY use additional values.",
       "ucp_request": "omit"
     },
     "display_text": {
@@ -30,7 +30,7 @@
       "then": { "properties": { "amount": { "exclusiveMaximum": 0 } } }
     },
     {
-      "if": { "properties": { "type": { "enum": ["subtotal", "fulfillment", "tax", "fee"] } }, "required": ["type"] },
+      "if": { "properties": { "type": { "enum": ["subtotal", "fulfillment", "tax", "duties", "fee"] } }, "required": ["type"] },
       "then": { "properties": { "amount": { "minimum": 0 } } }
     }
   ]

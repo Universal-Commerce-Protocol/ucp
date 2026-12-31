@@ -1610,6 +1610,7 @@ escalate and ask for buyer review via `continue_url`.
 | `items_discount`  | −    | Item Discounts   | Rollup of line-item discounts; nested components excluded    |
 | `fulfillment`     | +    | Shipping         | Shipping, delivery, or pickup charges                        |
 | `tax`             | +    | Tax              | Tax charges                                                  |
+| `duties`          | +    | Duties           | Import duties (see Landed Cost extension)                    |
 | `fee`             | +    | Fee              | Fees and surcharges                                          |
 | `total`           | =    | Total            | Authoritative grand total (exactly one)                      |
 
@@ -1617,7 +1618,7 @@ When `display_text` is provided, platforms MUST use it. When omitted on a
 well-known type, platforms SHOULD use the default label above. The sign
 convention for well-known types is schema-enforced: subtractive types
 (discount, items_discount) MUST have negative amounts; additive types
-(subtotal, fulfillment, tax, fee) MUST have non-negative amounts.
+(subtotal, fulfillment, tax, duties, fee) MUST have non-negative amounts.
 
 The `type` field is an open string — businesses MAY use values beyond the
 well-known set. Unknown types MUST include `display_text` (schema-enforced)
@@ -1632,7 +1633,9 @@ Platforms **MUST NOT** include them in verification sums over `line_items[]`
 #### Repeating Types
 
 All types except `subtotal` and `total` MAY appear multiple times —
-for example, multi-jurisdiction tax lines or itemized fees.
+for example, multi-jurisdiction tax lines or itemized fees. The one
+exception is `duties`: when the Landed Cost extension is active, at
+most one duties entry may appear, so its terms are never stated twice.
 
 #### Sub-Lines (`lines`)
 
