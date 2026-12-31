@@ -109,6 +109,15 @@ The `meta["ucp-agent"]` field is **required** on all requests to enable
 `meta["idempotency-key"]` for retry safety. Platforms **MAY** include
 additional metadata fields.
 
+### Idempotency
+
+Servers **MUST** apply the idempotency contract defined in
+[Message Signatures — Replay Protection](../../signatures.md#replay-protection)
+to `complete_checkout` and `cancel_checkout`. Over MCP, a key reused with a
+mismatched request surfaces as the JSON-RPC error the
+[error registry](../../overview/index.md#error-handling) maps from HTTP `409`
+(`-32000`).
+
 ## Tools
 
 In an MCP binding, each exposed UCP operation maps to one MCP tool.
