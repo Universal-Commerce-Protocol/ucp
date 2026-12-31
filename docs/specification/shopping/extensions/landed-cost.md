@@ -39,10 +39,17 @@ catalog price can carry a `price_treatment` entry of type `duties` so
 the price is self-describing before checkout begins. At checkout, the
 extension then reports duties as a well-known `duties` entry in
 `totals[]`, separate from `tax` and `fee`, and the entry declares the
-terms behind the amount in a `price_treatment` sub-object: whether they
-are `ddp` or `ddu`, whether the duties are `included`, `estimated`, or
-`due_on_delivery`, and whether the amount is guaranteed. The sub-object
-carries no `type` of its own, because the row's type is already
+terms behind the amount in a `price_treatment` sub-object: the delivery
+terms, with well-known values `ddp` and `ddu`, whether the duties are
+`included`, `estimated`, or `due_on_delivery`, and whether the amount is
+guaranteed. Both `terms` and `status` are open strings with those
+well-known values rather than closed enums, so a later terms value such
+as `dap`, the Incoterms successor to DDU, can be added without breaking
+strict validators; a platform that does not recognize a `terms` value
+must not treat duties as included, and an unrecognized `status` is
+treated as not included, because `status` governs whether duties are
+part of the total. The sub-object carries
+no `type` of its own, because the row's type is already
 `duties`, and there is no separate block to keep in sync with the
 totals, because the meaning travels with the price line it describes.
 
@@ -143,7 +150,7 @@ When duties are part of the amount charged, they MUST be reported as a
 agent can see them as duties rather than as an unexplained fee, and the
 entry carries its terms with it:
 
-<!-- ucp:example skip reason="partial totals illustration" -->
+<!-- ucp:example schema=common/types/totals extract=$.totals -->
 ```json
 {
   "totals": [
@@ -165,7 +172,7 @@ after the `total` entry and its `display_text` says plainly that it is
 not included, because it is not part of the amount the buyer pays at
 checkout:
 
-<!-- ucp:example skip reason="partial totals illustration" -->
+<!-- ucp:example schema=common/types/totals extract=$.totals -->
 ```json
 {
   "totals": [

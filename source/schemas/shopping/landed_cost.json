@@ -122,7 +122,9 @@
                                         "const": false
                                     },
                                     "terms": {
-                                        "const": "ddu"
+                                        "not": {
+                                            "const": "ddp"
+                                        }
                                     }
                                 }
                             }
@@ -158,7 +160,9 @@
                                         "const": false
                                     },
                                     "terms": {
-                                        "const": "ddu"
+                                        "not": {
+                                            "const": "ddp"
+                                        }
                                     }
                                 }
                             }
@@ -187,8 +191,8 @@
                             "ucp_request": "omit"
                         },
                         "status": {
-                            "description": "How duties are treated in totals. 'included': duties are part of the total. 'estimated': a duties estimate is shown separately and is not part of the amount charged. 'due_on_delivery': duties are unknown at checkout and will be collected on delivery.",
-                            "enum": [
+                            "description": "How duties are treated in totals. Well-known values: `included` (duties are part of the total), `estimated` (a duties estimate is shown separately and is not part of the amount charged), `due_on_delivery` (duties are unknown at checkout and will be collected on delivery). Businesses MAY use additional values; platforms MUST treat an unrecognized value as not included in the total.",
+                            "examples": [
                                 "included",
                                 "estimated",
                                 "due_on_delivery"
@@ -197,8 +201,8 @@
                             "ucp_request": "omit"
                         },
                         "terms": {
-                            "description": "Delivery terms for duties. 'ddp' (delivered duty paid): duties are included in the checkout total and the buyer owes nothing on delivery. 'ddu' (delivered duty unpaid): duties are not included and may be collected from the buyer on delivery.",
-                            "enum": [
+                            "description": "Delivery terms for duties. Well-known values: `ddp` (delivered duty paid: duties are included in the checkout total and the buyer owes nothing on delivery), `ddu` (delivered duty unpaid: duties are not included and may be collected from the buyer on delivery). Businesses MAY use additional values, for example `dap`, the Incoterms successor to DDU. Platforms MUST NOT treat an unrecognized value as duties included; `status` governs whether duties are part of the total.",
+                            "examples": [
                                 "ddp",
                                 "ddu"
                             ],
@@ -243,7 +247,8 @@
                             "type"
                         ]
                     },
-                    "maxContains": 1
+                    "maxContains": 1,
+                    "minContains": 0
                 }
             ],
             "description": "Checkout or order totals. At most one duties entry, so the duties terms for an order are never stated twice or in conflict.",
