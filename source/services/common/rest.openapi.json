@@ -22,6 +22,9 @@
       "oauth2_bearer": []
     },
     {
+      "oauth2_dpop": []
+    },
+    {
       "api_key": []
     },
     {
@@ -35,6 +38,7 @@
         "summary": "Search Locations",
         "description": "Search for physical locations using query text, explicit spatial relations, and structured filters.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/content_digest" },
@@ -75,6 +79,7 @@
         "summary": "Batch Lookup Locations",
         "description": "Lookup one or more physical Locations by supported identifiers, optionally refined by explicit spatial relations and structured filters.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/content_digest" },
@@ -115,6 +120,7 @@
         "summary": "Ask the business a question",
         "description": "Ask the Business about its resources, policies, and services, including questions other capabilities cannot answer. Returns a text answer with related links; pass resource identifiers to ground the question in Business resources across commerce domains, such as a product, location, cart, order, or booking.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/content_digest" },
@@ -156,7 +162,12 @@
       "oauth2_bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "OAuth 2.0 access token issued by the business's authorization server, discovered via RFC 9728 protected-resource metadata where published and RFC 8414 or OpenID Connect Discovery server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). See the Identity Linking specification."
+        "description": "OAuth 2.0 access token issued by the business's authorization server, discovered via RFC 9728 protected-resource metadata where published and RFC 8414 or OpenID Connect Discovery server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). Used when the token response's `token_type` is `Bearer`. See the Identity Linking specification."
+      },
+      "oauth2_dpop": {
+        "type": "http",
+        "scheme": "DPoP",
+        "description": "DPoP-bound OAuth 2.0 access token (RFC 9449), sent with a proof in the `DPoP` header. Used when the token response's `token_type` is `DPoP`. Covers the same platform and end-user cases as a `Bearer` token. See Sender-Constrained Tokens in the Identity Linking specification."
       },
       "api_key": {
         "type": "apiKey",
@@ -170,6 +181,15 @@
       }
     },
     "parameters": {
+      "dpop": {
+        "name": "DPoP",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "RFC 9449 DPoP proof JWT. Required when presenting a DPoP-bound access token with the `DPoP` authentication scheme."
+      },
       "signature": {
         "name": "Signature",
         "in": "header",

@@ -22,6 +22,9 @@
       "oauth2_bearer": []
     },
     {
+      "oauth2_dpop": []
+    },
+    {
       "api_key": []
     },
     {
@@ -35,6 +38,9 @@
         "summary": "Create Checkout",
         "description": "Create a new checkout session.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/dpop"
+          },
           {
             "$ref": "#/components/parameters/signature"
           },
@@ -106,6 +112,9 @@
         "description": "Get the latest state of a checkout session.",
         "parameters": [
           {
+            "$ref": "#/components/parameters/dpop"
+          },
+          {
             "$ref": "#/components/parameters/signature"
           },
           {
@@ -156,6 +165,9 @@
         "summary": "Update Checkout",
         "description": "Update Checkout is a full replacement operation. A new Update Checkout operation is not permitted while Checkout status is `complete_in_progress`. Duplicate requests remain subject to Replay Protection. If the Business receives a new Update Checkout request in that state, it leaves the Checkout unchanged and returns the current Checkout with a recoverable error Message.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/dpop"
+          },
           {
             "$ref": "#/components/parameters/signature"
           },
@@ -227,6 +239,9 @@
         "description": "Place the order",
         "parameters": [
           {
+            "$ref": "#/components/parameters/dpop"
+          },
+          {
             "$ref": "#/components/parameters/signature"
           },
           {
@@ -295,6 +310,9 @@
         "description": "Cancel a checkout session",
         "parameters": [
           {
+            "$ref": "#/components/parameters/dpop"
+          },
+          {
             "$ref": "#/components/parameters/signature"
           },
           {
@@ -353,6 +371,7 @@
         "summary": "Create Cart",
         "description": "Create a new cart session.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/content_digest" },
@@ -397,6 +416,7 @@
         "summary": "Get Cart",
         "description": "Get the latest state of a cart session.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/request_id" },
@@ -426,6 +446,7 @@
         "summary": "Update Cart",
         "description": "Update a cart session.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/content_digest" },
@@ -470,6 +491,7 @@
         "summary": "Cancel Cart",
         "description": "Cancel a cart session. Returns the cart state at time of cancellation.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/content_digest" },
@@ -503,6 +525,7 @@
         "summary": "Search Catalog",
         "description": "Search for products in the business's catalog.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/content_digest" },
@@ -543,6 +566,7 @@
         "summary": "Batch Lookup Catalog Items",
         "description": "Lookup one or more products by ID with explicit market context. Supports batch lookups of multiple items in a single request.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/content_digest" },
@@ -585,12 +609,14 @@
         "operationId": "get_order",
         "security": [
           { "oauth2_bearer": [] },
+          { "oauth2_dpop": [] },
           { "api_key": [] },
           { "mutual_tls": [] }
         ],
         "summary": "Get Order",
         "description": "Get the current state of an order. Returns the full order entity as a current-state snapshot. The business MUST authenticate requests using any supported UCP mechanism (API key, OAuth 2.0, mutual TLS, or RFC 9421 HTTP Message Signatures via `Signature` and `Signature-Input` below).",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/request_id" },
@@ -622,6 +648,7 @@
         "summary": "Get Product Details",
         "description": "Retrieve complete product detail by identifier. Returns a singular product with a relevant set of variants, exact pricing, and real-time availability. Supports interactive option selection via `selected` and `preferences` parameters for variant narrowing and availability signals.",
         "parameters": [
+          { "$ref": "#/components/parameters/dpop" },
           { "$ref": "#/components/parameters/signature" },
           { "$ref": "#/components/parameters/signature_input" },
           { "$ref": "#/components/parameters/content_digest" },
@@ -706,7 +733,12 @@
       "oauth2_bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "OAuth 2.0 access token issued by the business's authorization server, discovered via RFC 9728 protected-resource metadata where published and RFC 8414 or OpenID Connect Discovery server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). See the Identity Linking specification."
+        "description": "OAuth 2.0 access token issued by the business's authorization server, discovered via RFC 9728 protected-resource metadata where published and RFC 8414 or OpenID Connect Discovery server metadata. Covers both platform self-authentication (client_credentials) and platform authentication on behalf of an end user (authorization_code). Used when the token response's `token_type` is `Bearer`. See the Identity Linking specification."
+      },
+      "oauth2_dpop": {
+        "type": "http",
+        "scheme": "DPoP",
+        "description": "DPoP-bound OAuth 2.0 access token (RFC 9449), sent with a proof in the `DPoP` header. Used when the token response's `token_type` is `DPoP`. Covers the same platform and end-user cases as a `Bearer` token. See Sender-Constrained Tokens in the Identity Linking specification."
       },
       "api_key": {
         "type": "apiKey",
@@ -746,6 +778,15 @@
         "schema": {
           "type": "string"
         }
+      },
+      "dpop": {
+        "name": "DPoP",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "RFC 9449 DPoP proof JWT. Required when presenting a DPoP-bound access token with the `DPoP` authentication scheme."
       },
       "signature": {
         "name": "Signature",

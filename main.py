@@ -94,6 +94,11 @@ PROTOCOL_NAMESPACES = ("common", "transports")
 # Variant suffixes accepted by `schema_fields` (e.g. `cart_create_req`).
 _REQUEST_OPERATIONS = ("create", "update", "complete", "read")
 
+# Registered spellings of HTTP authentication scheme names that
+# str.capitalize() gets wrong, keyed by the lowercased name. Scheme names are
+# case-insensitive, so a service definition may spell one in any case.
+_HTTP_AUTH_SCHEME_NAMES = {"dpop": "DPoP"}
+
 # Matches `https://ucp.dev/schemas/<path>.json` style `$id`s and refs.
 _SCHEMA_URL_RE = re.compile(r"/schemas/(.+\.json)$")
 
@@ -950,7 +955,8 @@ def _security_header_rows(data: dict, operation: dict) -> list[dict]:
     if kind == "http":
       header = "Authorization"
       auth = scheme.get("scheme", "")
-      prefix = f"`{auth.capitalize()}` credentials. " if auth else ""
+      label = _HTTP_AUTH_SCHEME_NAMES.get(auth.lower(), auth.capitalize())
+      prefix = f"`{label}` credentials. " if auth else ""
     elif kind in ("oauth2", "openIdConnect"):
       header = "Authorization"
       prefix = "`Bearer` access token. "

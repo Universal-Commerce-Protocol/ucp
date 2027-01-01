@@ -1385,6 +1385,40 @@ def test_security_header_rows_follow_requirements() -> None:
   )
 
 
+def test_security_header_rows_name_the_scheme() -> None:
+  """The Authorization row names each scheme by its registered spelling."""
+  main = sys.modules["main"]
+
+  def description(*http_schemes: str) -> str:
+    schemes = {
+      s: {"type": "http", "scheme": s, "description": "Token."}
+      for s in http_schemes
+    }
+    data = {
+      "security": [{s: []} for s in http_schemes],
+      "components": {"securitySchemes": schemes},
+    }
+    rows = main._security_header_rows(data, {})
+    return "|".join(r["description"] for r in rows)
+
+  cases = [
+    ("bearer", description("bearer"), "`Bearer` credentials. Token."),
+    ("registered_case", description("DPoP"), "`DPoP` credentials. Token."),
+    ("lower_case", description("dpop"), "`DPoP` credentials. Token."),
+    (
+      "alternatives_share_the_row",
+      description("bearer", "DPoP"),
+      "`Bearer` credentials. Token. `DPoP` credentials. Token.",
+    ),
+  ]
+  wrong = [name for name, got, want in cases if got != want]
+  _check(
+    "security_header_rows_name_the_scheme",
+    not wrong,
+    f"wrong: {wrong}",
+  )
+
+
 def test_content_header_rows_follow_media_types() -> None:
   """Content-Type needs a request body; Accept comes from a 2xx response."""
   main = sys.modules["main"]
@@ -1999,6 +2033,7 @@ def main() -> int:
   test_corpus_cross_file_refs_are_linked_or_named(macros)
   test_header_tables_list_each_header_once(macros)
   test_security_header_rows_follow_requirements()
+  test_security_header_rows_name_the_scheme()
   test_content_header_rows_follow_media_types()
   test_declared_header_parameter_keeps_single_row(macros)
   test_inline_object_subsection_extraction(macros)
