@@ -38,10 +38,13 @@ becomes the one deciding whether an invoice is payable.
 This extension adds one object, `reconciliation`, to the Order:
 
 - `receipts[]`: what the Buyer accepted and rejected, per line, per delivery.
+- `returns[]`: accepted quantity the Buyer later sends back.
 - `invoices[]`: what the Business bills, either Order lines or one schedule of
   the accepted [payment term](../../payment/extensions/terms.md).
+- `invoices[].credit_notes[]`: what the Business takes off an invoice.
 - `invoices[].match`: the result of fixed, ordered checks of each invoice
-  against the Order and its receipts, with a stated tolerance.
+  against the Order and its receipts, with a stated tolerance, and per line
+  what is matched, held and releasable.
 - `invoices[].hold`: when the match fails, what failed and what happens next.
 
 A Business that does not advertise this extension behaves exactly as it does
@@ -97,6 +100,10 @@ Businesses advertise the extension in their profile:
 
 {{ extension_schema_fields('b2b_reconciliation.json#/$defs/reconciliation', 'shopping/extensions/b2b-reconciliation') }}
 
+### Order Line
+
+{{ extension_schema_fields('b2b_reconciliation.json#/$defs/order_line_item', 'shopping/extensions/b2b-reconciliation') }}
+
 ### Tolerance
 
 {{ extension_schema_fields('b2b_reconciliation.json#/$defs/tolerance', 'shopping/extensions/b2b-reconciliation') }}
@@ -109,6 +116,14 @@ Businesses advertise the extension in their profile:
 
 {{ extension_schema_fields('b2b_reconciliation.json#/$defs/receipt_line', 'shopping/extensions/b2b-reconciliation') }}
 
+### Goods Return
+
+{{ extension_schema_fields('b2b_reconciliation.json#/$defs/return', 'shopping/extensions/b2b-reconciliation') }}
+
+### Return Line
+
+{{ extension_schema_fields('b2b_reconciliation.json#/$defs/return_line', 'shopping/extensions/b2b-reconciliation') }}
+
 ### Invoice
 
 {{ extension_schema_fields('b2b_reconciliation.json#/$defs/invoice', 'shopping/extensions/b2b-reconciliation') }}
@@ -117,9 +132,21 @@ Businesses advertise the extension in their profile:
 
 {{ extension_schema_fields('b2b_reconciliation.json#/$defs/invoice_line', 'shopping/extensions/b2b-reconciliation') }}
 
+### Credit Note
+
+{{ extension_schema_fields('b2b_reconciliation.json#/$defs/credit_note', 'shopping/extensions/b2b-reconciliation') }}
+
+### Credit Note Line
+
+{{ extension_schema_fields('b2b_reconciliation.json#/$defs/credit_note_line', 'shopping/extensions/b2b-reconciliation') }}
+
 ### Match Result
 
 {{ extension_schema_fields('b2b_reconciliation.json#/$defs/match_result', 'shopping/extensions/b2b-reconciliation') }}
+
+### Line Match Result
+
+{{ extension_schema_fields('b2b_reconciliation.json#/$defs/line_match', 'shopping/extensions/b2b-reconciliation') }}
 
 ### Invoice Hold
 
@@ -138,9 +165,20 @@ A receipt records one delivery from the Buyer's side. The Buyer authors it.
 - Accepted and rejected quantities add up across receipts. For each line, the
   sum of `accepted` and `rejected` over all receipts **MUST NOT** exceed the
   line's `quantity.fulfilled`.
-- A line's **accepted quantity** is the sum of its `accepted` values. The
-  Order's **accepted value** is the sum, over lines, of accepted quantity times
-  the line's `item.price`, plus the line's settlement when it counts.
+- Rejected quantity never counts as accepted. Its `disposition` says where it
+  went: `returned`, `retained` or `disposed`. A `retained` unit becomes
+  billable only through a [resolution](#holds), because the records cannot
+  show what the parties agreed for it.
+- A **return** lowers accepted quantity after a receipt accepted it. The Buyer
+  authors it, under the same rules as a receipt. For each line, returns
+  **MUST NOT** add up to more than the sum of its `accepted` values, and a
+  return that names a receipt **MUST NOT** exceed what that receipt
+  accepted. Returns are not Order `adjustments[]`: they change the evidence
+  the match reads, so they reopen it.
+- A line's **accepted quantity** is the sum of its `accepted` values less its
+  returned quantity. The Order's **accepted value** is the sum, over lines, of
+  accepted quantity times the line's `item.price`, plus the line's settlement
+  when it counts.
 - A line's **settlement** is the `total` of each `completed` Order adjustment
   that settles only that line's price by measurement: one `line_items[]` entry
   for the line, with `quantity: 0` and a `measure` (catch weight, as in the
@@ -149,12 +187,15 @@ A receipt records one delivery from the Buyer's side. The Buyer authors it.
   gets a hold.
 - Goods are **received in full** when, for every line with
   `quantity.total` above 0, accepted plus rejected equals `quantity.total`.
+- A line with `receipt_required: false` needs no receipt. It counts as
+  received in full, and its accepted quantity is read as `quantity.total`.
 
 ## Matching
 
 The Business runs the match when it adds an invoice and again whenever the
-Order's receipts change. The match uses only records on the Order: line items,
-receipts, earlier invoices, the accepted payment term and the tolerance.
+Order's receipts, returns or credit notes change, or a line's `approved_amount`
+changes. The match uses only records on the Order: line items, receipts,
+returns, earlier invoices, the accepted payment term and the tolerance.
 
 - The match **MUST** be computed by running the checks below. It **MUST NOT**
   be decided by an agent's judgment, on either side.
@@ -170,12 +211,54 @@ Checks run in this order. The first failure is reported in
 | Check | Fails when |
 | --- | --- |
 | `bill_target_exists` | `schedule_id` names no schedule of the accepted term, or a `line_items[].id` names no Order line |
-| `trigger_occurred` | the billed goods or milestone are not yet due: a line invoice bills a line with no accepted quantity, or a schedule invoice comes before its trigger is on the Order (see [Schedule triggers](#schedule-triggers)) |
+| `trigger_occurred` | the billed goods or milestone are not yet due: a line invoice bills a line with `receipt_required` true and no accepted quantity, or a schedule invoice comes before its trigger is on the Order (see [Schedule triggers](#schedule-triggers)) |
 | `currency_match` | `currency` differs from the Order `currency` |
 | `invoice_id_unique` | this Order already carries a non-void invoice with the same `id`. One invoice number MAY cover several Orders of the same Buyer, each Order carrying its share |
-| `already_billed` | the schedule is already billed by an invoice that is not `void`. For an `on_shipment` schedule, only when earlier non-void invoices already add up to the schedule's `amount` |
-| `quantity_match` | on any line, quantity billed by this and earlier non-void invoices exceeds accepted quantity by more than `tolerance.quantity` |
-| `amount_match` | `amount` differs from the expected amount by more than `tolerance.amount` |
+| `already_billed` | the schedule is already billed by an earlier invoice. For an `on_shipment` schedule, only when earlier invoices already add up to the schedule's `amount`. An earlier invoice counts with the larger of what it bills net of credit notes and its `approved_amount`, and a `void` invoice counts only its `approved_amount` |
+| `quantity_match` | on any line with `receipt_required` true, quantity billed by this and earlier non-void invoices, net of credit notes, exceeds accepted quantity by more than `tolerance.quantity` |
+| `price_match` | on any invoice line, net of credit notes, `amount` differs from `quantity` times `item.price`, plus the line's settlement if this invoice includes it, by more than `quantity` times the allowed unit-price difference |
+| `amount_match` | `amount`, net of credit notes, differs from the expected amount by more than the allowed amount difference |
+
+`price_match` runs before `amount_match`, so 8 units billed at $62.50 against
+a $50.00 price fail on price, not as one amount difference that hides the
+quantity. Schedule invoices skip `price_match`.
+
+### Awaiting receipt
+
+When the first failing check is `trigger_occurred` on a line invoice or
+`quantity_match`, and on every failing line the billed quantity is no more
+than `quantity.total` less rejected and returned quantity, the only shortfall
+is goods not yet received. The result is then `awaiting_receipt`, with the
+check in `failed_check`, and the invoice `status` is `awaiting_receipt`.
+
+- It is not a dispute. It carries no `hold` and needs no resolution.
+- The invoice is not payable. The next receipt re-runs the match.
+- If any billed unit is rejected or returned, the result is `failed`.
+
+### Line results
+
+For a line invoice, `match.line_items[]` carries one result per invoice line,
+net of credit notes. Each billed unit is supported by at most one accepted
+unit, allocated in this order:
+
+1. An invoice line that names a `receipt_id` draws on that receipt's accepted
+   quantity for the line, less returns that name the receipt.
+2. An invoice line without one draws on the Order line's pooled accepted
+   quantity, less what step 1 took.
+3. Within each step, invoice lines with an `approved_amount` above 0 draw
+   first, then the rest in `issued_at` order.
+
+Units drawn are `matched_quantity`, the rest `held_quantity`. The
+`releasable_amount` is what may still be paid for the line, so a credit note,
+a replacement receipt or a re-run never releases the same unit twice. When
+`approved_amount` exceeds `matched_amount`, the difference is reported as
+`paid_above_support`.
+
+Six units on receipt R1 billed by invoice A (paid, $300.00) and four on R2
+billed by invoice B: if a return lowers R1 to five, A reports $50.00 paid
+above support and B's four units stay matched against R2. Without
+`receipt_id`, both draw on the pooled nine with A first, because it is paid,
+so B has three units ($150.00) matched and one held.
 
 ### Schedule triggers
 
@@ -227,23 +310,34 @@ All rounding is half to even, in minor units.
 ### Tolerance
 
 `reconciliation.tolerance` is agreed between Buyer and Business and applies to
-every invoice on the Order. Both values default to 0. The Business **MUST**
-report the tolerance it applied in each `match.tolerance`.
+every invoice on the Order. All values default to 0. The allowed amount
+difference is the larger of `amount` and `amount_percent` of the expected
+amount. The allowed unit-price difference is the larger of `price` and
+`price_percent` of `item.price`. Percentages round half to even, in minor
+units. The Business **MUST** report the tolerance it applied in each
+`match.tolerance`.
 
 ## Holds
 
 An invoice whose match fails is `held`. A Business **MAY** also hold a matched
 invoice for review, with `failed.check: "review"`.
 
-- A held invoice is never payable. A Business **MUST** refuse payment against
-  it, and a Platform **MUST NOT** start payment for it, whatever an agent
-  decides.
+- The held part of an invoice is never payable. A Business **MUST** refuse
+  payment on a held invoice above its lines' `releasable_amount`, and a
+  Platform **MUST NOT** start such a payment, whatever an agent decides.
+- Whether to pay the releasable part before the hold ends is the Buyer's
+  policy. A matched or releasable amount is a finding, not an authorization
+  to pay.
 - `hold.failed` says what failed. `hold.next_action` says what happens next,
   so an agent waits, or asks for a corrected invoice, instead of retrying.
-- A hold ends only through a `resolution` that both Buyer and Business
-  confirmed. An agent on either side **MAY** propose a resolution to its
-  principal. It **MUST NOT** release a hold or mark a held invoice payable on
-  its own.
+- A hold ends when a re-run of the match returns `matched`, or through a
+  `resolution`. An outcome that only raises what the Business is paid, the
+  Buyer accepting the variance with `withdrawn`, needs only the Buyer's
+  confirmation. Every other outcome lowers what the Business is owed and
+  needs both Buyer and Business.
+- A resolution is confirmed by principals. An agent on either side **MAY**
+  propose a resolution to its principal. It **MUST NOT** confirm one, release
+  a hold or mark a held invoice payable on its own.
 - After an `upheld` resolution the invoice is `void`. The Business may issue
   a new invoice under a new `id`.
 
@@ -314,6 +408,16 @@ matches.
           "result": "matched",
           "expected_amount": 1056000,
           "tolerance": { "amount": 0, "quantity": 0 },
+          "line_items": [
+            {
+              "id": "li_sheet",
+              "matched_quantity": 480,
+              "held_quantity": 0,
+              "matched_amount": 1056000,
+              "held_amount": 0,
+              "releasable_amount": 1056000
+            }
+          ],
           "matched_at": "2026-11-21T08:00:05Z"
         }
       }
@@ -407,6 +511,27 @@ becomes payable at the adjusted amount.
 }
 ```
 
+## Conformance cases
+
+Candidate Phase 3 scenarios from the #1153 discussion. One Order line of 10
+units at $50.00, tolerance 0. Each row states only what the match finds.
+Whether to pay, hold back or recover money is the Buyer's decision and is
+not part of the finding.
+
+| # | Records | Expected finding |
+| --- | --- | --- |
+| 1 | 10 accepted; invoice bills 10 for $500.00 | `matched`; 10 matched, $500.00 releasable |
+| 2 | 6 accepted so far; invoice bills 10 | `awaiting_receipt` on `quantity_match`; 6 matched ($300.00), 4 held ($200.00), no hold |
+| 3 | 6 accepted, then 3 accepted and 1 rejected `returned`; invoice bills 10 | `failed` on `quantity_match`, expected 9, actual 10; 9 matched ($450.00), 1 held ($50.00) |
+| 4 | 10 accepted; invoice bills 8 for $500.00 | `failed` on `price_match`, expected 5000, actual 6250 per unit; 8 matched ($400.00), $100.00 held |
+| 5 | As case 3, but the rejected unit is `retained` | `failed` on `quantity_match`; the unit ($50.00) stays held until a resolution |
+| 6 | 10 accepted; invoice for 10 matched; then a return of 1 | re-run `failed` on `quantity_match`, expected 9, actual 10; the earlier match no longer stands |
+| 7 | As case 3, then a $50.00 credit note for 1 unit | `matched`; net billed 9 for $450.00 |
+| 8 | Line with `receipt_required: false`; invoice bills 10 for $500.00, no receipt | `trigger_occurred` and `quantity_match` skip the line; `matched` two-way against the Order |
+| 9 | As case 3 with $450.00 approved, then a $50.00 credit note | `matched`; releasable $0.00, nothing more to pay on the invoice |
+| 10 | As case 9, then a replacement receipt accepts 1 | `matched`; net billed 9, releasable $0.00, nothing more released |
+| 11 | As case 3 with $450.00 approved, then a return lowers accepted quantity to 8 | `failed` on `quantity_match`; 8 matched ($400.00), $50.00 paid above support |
+
 ## Open questions for the Technical Council
 
 1. **Namespace.** `dev.ucp.shopping`, or a namespace owned by the B2B
@@ -428,5 +553,6 @@ becomes payable at the adjusted amount.
 5. **Tolerance ownership.** Fixed per Order as here, or carried per Buyer
    account (for example from
    [#1047](https://github.com/Universal-Commerce-Protocol/ucp/issues/1047))?
-6. **Returns.** Should a return after a payable invoice reopen the match, or
-   stay in `adjustments[]`?
+6. **Returns.** Resolved in this draft: a Buyer-authored return lowers
+   accepted quantity and reopens the match (see [Receipts](#receipts)). It
+   does not live in `adjustments[]`.
