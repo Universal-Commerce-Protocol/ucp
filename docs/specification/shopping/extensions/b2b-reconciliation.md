@@ -165,6 +165,9 @@ A receipt records one delivery from the Buyer's side. The Buyer authors it.
 - Accepted and rejected quantities add up across receipts. For each line, the
   sum of `accepted` and `rejected` over all receipts **MUST NOT** exceed the
   line's `quantity.fulfilled`.
+- A replacement for rejected or returned units is a new shipment. The
+  Business records it like any other, so it raises `quantity.fulfilled`,
+  which can then exceed `quantity.total`. Its receipt counts like any other.
 - Rejected quantity never counts as accepted. Its `disposition` says where it
   went: `returned`, `retained` or `disposed`. A `retained` unit becomes
   billable only through a [resolution](#holds), because the records cannot
@@ -186,7 +189,7 @@ A receipt records one delivery from the Buyer's side. The Buyer authors it.
   its `quantity.total`. Otherwise it is left out, and a Business that bills it
   gets a hold.
 - Goods are **received in full** when, for every line with
-  `quantity.total` above 0, accepted plus rejected equals `quantity.total`.
+  `quantity.total` above 0, accepted plus rejected is at least `quantity.total`.
 - A line with `receipt_required: false` needs no receipt. It counts as
   received in full, and its accepted quantity is read as `quantity.total`.
 
